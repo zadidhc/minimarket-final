@@ -176,6 +176,33 @@ docker compose ps
 | `minimarket-backend` en estado *unhealthy* | Error al iniciar el backend (por ejemplo, la base de datos aún no responde o falla `prisma generate`) | Revisar `docker compose logs backend --tail 50` y volver a ejecutar `docker compose up -d` |
 | Ver los errores del backend | — | `docker compose logs backend --tail 50` |
 
+<!-- INICIO: HERRAMIENTAS_DESARROLLO -->
+### Herramientas utilizadas durante el desarrollo (opcionales)
+
+Durante la elaboración del miniproducto se utilizaron **Visual Studio Code** y **Antigravity** como entornos de desarrollo y edición del código. Son herramientas de trabajo, **no forman parte de la arquitectura del sistema ni son necesarias para ejecutarlo**. El repositorio puede abrirse con cualquier editor compatible con TypeScript; para reproducir la aplicación, el procedimiento principal utiliza Docker Compose.
+<!-- FIN: HERRAMIENTAS_DESARROLLO -->
+
+<!-- INICIO: ENTORNO_LOCAL_VSCODE_PRISMA -->
+### VS Code: dependencias locales y cliente Prisma (opcional)
+
+**Para ejecutar el miniproducto mediante Docker Compose no necesitas instalar Node.js, npm ni PostgreSQL en Windows.** Los contenedores instalan sus propias dependencias y el backend genera su cliente Prisma al iniciarse. Sin embargo, si abres el codigo en **VS Code sobre Windows**, TypeScript puede mostrar errores como `Cannot find module '@prisma/adapter-pg'` o propiedades de Prisma no reconocidas cuando faltan las dependencias locales o el cliente generado.
+
+Para disponer del analisis completo en VS Code, desde la raiz del repositorio ejecuta:
+
+```powershell
+cd backend
+npm ci
+npx prisma generate
+cd ..
+```
+
+`npm ci` instala exactamente las dependencias del archivo `package-lock.json`; `npx prisma generate` crea el cliente en `backend/src/generated/prisma/`, carpeta **generada e ignorada por Git**. No modifica el esquema SQL ni ejecuta migraciones. Si tambien deseas analizar el frontend localmente en VS Code, puedes instalar sus dependencias con `cd frontend; npm ci`.
+
+Despues, en VS Code ejecuta **TypeScript: Restart TS Server** desde `Ctrl+Shift+P` (o reinicia el editor). Como verificacion independiente del editor, con Docker levantado ejecuta `docker compose exec -T backend npm run typecheck`. Una comprobacion correcta dentro del contenedor indica que TypeScript valida alli, aunque el editor local todavia deba actualizar sus dependencias.
+
+**Avisos de npm:** durante `npm ci` pueden aparecer advertencias de `allow-scripts`, de financiacion de paquetes o de vulnerabilidades detectadas por `npm audit`. La instalacion y la generacion de Prisma pueden terminar correctamente aun con avisos; estos **no significan que las vulnerabilidades esten resueltas**. Para revisar los paquetes afectados utiliza `npm audit` y, para evaluar dependencias de ejecucion, `npm audit --omit=dev`, desde `backend/`. No ejecutes `npm audit fix --force` sin evaluar los cambios de versiones y repetir las pruebas.
+<!-- FIN: ENTORNO_LOCAL_VSCODE_PRISMA -->
+
 ## Inicio de sesión
 
 El login es un módulo propio (`backend/src/modules/auth/`) con la misma arquitectura hexagonal que el catálogo. Usa las tablas `users` y `roles` que ya existen en el Esquema de datos; **no modifica el esquema**.
