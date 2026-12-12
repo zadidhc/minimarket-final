@@ -61,14 +61,18 @@ function Field({id,label,required=false,hint,error,children,full=false}:{id:Fiel
 const promotionNow=(p:Product)=>p.promotionalPrice!=null&&!!p.promotionStartAt&&!!p.promotionEndAt&&Date.now()>=new Date(p.promotionStartAt).getTime()&&Date.now()<=new Date(p.promotionEndAt).getTime();
 
 export default function App({user,onLogout,welcome=''}:{user:SessionUser;onLogout:()=>void;welcome?:string}){
+ // Confirmación para cerrar sesión y para descartar formularios con cambios.
  const [confirmLogout,setConfirmLogout]=useState(false);
+ const [confirmDiscard,setConfirmDiscard]=useState(false);
  const [cats,setCats]=useState<Category[]>([]);const [items,setItems]=useState<Product[]>([]);const [total,setTotal]=useState(0);
  const [query,setQuery]=useState('');const [searchTerm,setSearchTerm]=useState('');const [cat,setCat]=useState('');const [status,setStatus]=useState('ACTIVO');const [page,setPage]=useState(1);
  const [editing,setEditing]=useState<Product|null>(null);const [form,setForm]=useState<FormData>(initial);const [promo,setPromo]=useState(false);const [screen,setScreen]=useState<'list'|'form'>('list');
- const [message,setMessage]=useState(welcome);const [error,setError]=useState('');const [loading,setLoading]=useState(false);const [saving,setSaving]=useState(false);const [reload,setReload]=useState(0);
+ const [message,setMessage]=useState(welcome);const [error,setError]=useState('');const [formError,setFormError]=useState('');const [loading,setLoading]=useState(false);const [saving,setSaving]=useState(false);const [reload,setReload]=useState(0);
  const [confirmDisable,setConfirmDisable]=useState<Product|null>(null);const [disabling,setDisabling]=useState(false);
- const [touched,setTouched]=useState<FieldName[]>([]);const [submitted,setSubmitted]=useState(false);const baseline=useRef('');const heading=useRef<HTMLHeadingElement>(null);const summary=useRef<HTMLDivElement>(null);
+ const [touched,setTouched]=useState<FieldName[]>([]);const [submitted,setSubmitted]=useState(false);const baseline=useRef('');const heading=useRef<HTMLHeadingElement>(null);const summary=useRef<HTMLDivElement>(null);const formErrorRef=useRef<HTMLDivElement>(null);
  const validation=validate(form,promo);const visibleErrors=Object.fromEntries(Object.entries(validation).filter(([key])=>submitted||touched.includes(key as FieldName))) as Errors;
+ // Compara los valores actuales con los del momento en que se abrió el formulario.
+ const hasUnsavedChanges=screen==='form'&&JSON.stringify({next:form,isPromo:promo})!==baseline.current;
  const pages=Math.max(1,Math.ceil(total/10));
  const load=()=>setReload(x=>x+1);
  useEffect(()=>{api<Category[]>('/categories').then(setCats).catch(e=>setError(e.message))},[]);
@@ -77,19 +81,21 @@ export default function App({user,onLogout,welcome=''}:{user:SessionUser;onLogou
  useEffect(()=>{heading.current?.focus()},[screen]);
  const edit=(p:Product|null)=>{
   const next:FormData=p?{categoryId:p.categoryId,name:p.name,description:p.description||'',barcode:p.barcode||'',unitOfMeasure:p.unitOfMeasure,salePrice:String(p.salePrice),promotionalPrice:p.promotionalPrice==null?'':String(p.promotionalPrice),promotionStartAt:toLocal(p.promotionStartAt),promotionEndAt:toLocal(p.promotionEndAt),imageUrl:p.imageUrl||'',tracksExpiration:p.tracksExpiration,defaultVatAffectation:p.defaultVatAffectation}:{...initial};
-  const isPromo=p?.promotionalPrice!=null;setEditing(p);setError('');setMessage('');setTouched([]);setSubmitted(false);setForm(next);setPromo(isPromo);baseline.current=JSON.stringify({next,isPromo});setScreen('form');window.scrollTo(0,0);
+  const isPromo=p?.promotionalPrice!=null;setEditing(p);setError('');setFormError('');setConfirmDiscard(false);setMessage('');setTouched([]);setSubmitted(false);setForm(next);setPromo(isPromo);baseline.current=JSON.stringify({next,isPromo});setScreen('form');window.scrollTo(0,0);
  };
  const change=(key:keyof FormData,value:string|boolean)=>setForm(old=>({...old,[key]:value}));
  const mark=(key:FieldName)=>setTouched(old=>old.includes(key)?old:[...old,key]);
  const props=(key:FieldName)=>({id:key,'aria-invalid':Boolean(visibleErrors[key]) as boolean,'aria-describedby':`${key}-help`,onBlur:()=>mark(key)});
  const togglePromo=(value:boolean)=>{setPromo(value);if(!value)setForm(old=>({...old,promotionalPrice:'',promotionStartAt:'',promotionEndAt:''}))};
- const cancel=()=>{const changed=JSON.stringify({next:form,isPromo:promo})!==baseline.current;if(!changed||window.confirm('¿Descartar los cambios y volver al listado?')){setScreen('list');setError('');setSubmitted(false);setTouched([])}};
+ // Si el formulario cambió, se usa el modal del sistema en lugar de window.confirm.
+ const leaveForm=()=>{setConfirmDiscard(false);setScreen('list');setError('');setFormError('');setSubmitted(false);setTouched([])};
+ const cancel=()=>{if(saving)return;if(hasUnsavedChanges){setConfirmDiscard(true);return}leaveForm()};
  const save=async(e:FormEvent<HTMLFormElement>)=>{
   e.preventDefault();if(saving)return;setSubmitted(true);const errors=validate(form,promo);if(Object.keys(errors).length){requestAnimationFrame(()=>summary.current?.focus());return}
-  setSaving(true);setError('');const promoPrice=promo?Number(form.promotionalPrice):null;
+  setSaving(true);setFormError('');const promoPrice=promo?Number(form.promotionalPrice):null;
   const payload={...form,name:form.name.trim(),salePrice:Number(form.salePrice),promotionalPrice:promoPrice,promotionStartAt:promo?new Date(form.promotionStartAt).toISOString():null,promotionEndAt:promo?new Date(form.promotionEndAt).toISOString():null};
-  try{const result=await api<Product>(editing?`/products/${editing.id}`:'/products',{method:editing?'PUT':'POST',body:JSON.stringify(payload)});setScreen('list');setPage(1);setMessage(`Producto «${result.name}» (${result.code}) ${editing?'actualizado':'registrado'} correctamente.`);load();window.scrollTo(0,0)}
-  catch(e){setError(e instanceof Error?e.message:'No se pudo guardar el producto. Tus datos se conservaron.')}finally{setSaving(false)}
+  try{const result=await api<Product>(editing?`/products/${editing.id}`:'/products',{method:editing?'PUT':'POST',body:JSON.stringify(payload)});setFormError('');setScreen('list');setPage(1);setMessage(`Producto «${result.name}» (${result.code}) ${editing?'actualizado':'registrado'} correctamente.`);load();window.scrollTo(0,0)}
+  catch(e){setFormError(e instanceof Error?e.message:'No se pudo guardar el producto. Tus datos se conservaron.');requestAnimationFrame(()=>formErrorRef.current?.focus())}finally{setSaving(false)}
  };
  const changeStatus=async(p:Product)=>{
   if(p.status==='ACTIVO'){setConfirmDisable(p);return}
@@ -107,7 +113,7 @@ export default function App({user,onLogout,welcome=''}:{user:SessionUser;onLogou
  const buttonActions=(p:Product)=> <div className="table-actions"><button type="button" className="btn-edit" onClick={()=>edit(p)} aria-label={`Editar ${p.name}`}><Icon name="edit"/> Editar</button><button type="button" className={p.status==='ACTIVO'?'btn-disable':'btn-reactivate'} onClick={()=>changeStatus(p)} aria-label={`${p.status==='ACTIVO'?'Desactivar':'Reactivar'} ${p.name}`}><Icon name={p.status==='ACTIVO'?'archive':'restore'}/> {p.status==='ACTIVO'?'Desactivar':'Reactivar'}</button></div>;
  return <>
   <a href="#contenido" className="skip">Saltar al contenido</a>
-  <header className="head"><div className="container brand-row"><strong className="brand"><span className="brand-mark">▣</span> Minimarket</strong><span className="brand-section">Administración del catálogo</span><div className="session-box"><span className="session-user">{user.fullName} <span className="muted">({user.username})</span></span><button type="button" className="btn-logout" onClick={()=>setConfirmLogout(true)}><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><path d="m16 17 5-5-5-5"/><path d="M21 12H9"/></svg>Cerrar sesión</button></div></div></header>
+  <header className="head"><div className="container brand-row"><strong className="brand"><span className="brand-mark">▣</span> Minimarket</strong><span className="brand-section">Administración del catálogo</span><div className="session-box"><span className="session-user">{user.fullName} <span className="muted">({user.username})</span></span><button type="button" className="btn-logout" disabled={saving} onClick={()=>setConfirmLogout(true)}><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><path d="m16 17 5-5-5-5"/><path d="M21 12H9"/></svg>Cerrar sesión</button></div></div></header>
   <main id="contenido" className="container main-content" tabIndex={-1}>
    {message&&<div className="notice" role="status"><span><Icon name="check"/> {message}</span><button type="button" className="btn-close" onClick={()=>setMessage('')} aria-label="Cerrar mensaje"><Icon name="x"/></button></div>}
    {error&&<div className="alert" role="alert"><span><Icon name="info"/> {error}</span><button type="button" className="btn-close" onClick={()=>setError('')} aria-label="Cerrar error"><Icon name="x"/></button></div>}
@@ -122,9 +128,11 @@ export default function App({user,onLogout,welcome=''}:{user:SessionUser;onLogou
     {!loading&&pages>1&&<nav className="pagination" aria-label="Paginación de productos"><button className="page-btn" disabled={page<=1} onClick={()=>setPage(x=>x-1)}><Icon name="arrow-left"/> Anterior</button><span>Página <strong>{page}</strong> de <strong>{pages}</strong></span><button className="page-btn" disabled={page>=pages} onClick={()=>setPage(x=>x+1)}>Siguiente <Icon name="arrow-right"/></button></nav>}
     {!loading&&pages===1&&total>0&&<p className="single-page" aria-live="polite">Todos los resultados se muestran en esta página.</p>}
    </>:<>
-    <button type="button" className="back" onClick={cancel}><Icon name="arrow-left"/> Volver al listado</button>
+    <button type="button" className="back" disabled={saving} onClick={cancel}><Icon name="arrow-left"/> Volver al listado</button>
     <div className="form-title"><p className="eyebrow">Catálogo de productos</p><h1 ref={heading} tabIndex={-1}>{editing?'Editar producto':'Nuevo producto'}</h1><p className="subtitle">Los campos marcados con <strong>*</strong> son obligatorios. El código interno se genera automáticamente al registrar.</p></div>
     <form className="product-form" onSubmit={save} noValidate>
+     {/* Los errores del servidor se muestran junto al formulario, no en el buscador. */}
+     {formError&&<div className="alert form-api-error" role="alert" tabIndex={-1} ref={formErrorRef}><span><Icon name="info"/> {formError}</span><button type="button" className="btn-close" onClick={()=>setFormError('')} aria-label="Cerrar error"><Icon name="x"/></button></div>}
      {submitted&&Object.keys(validation).length>0&&<div className="form-summary" id="form-errors" ref={summary} role="alert" tabIndex={-1}><strong>Revisa {Object.keys(validation).length===1?'el campo señalado':'los campos señalados'} antes de guardar.</strong><ul>{Object.entries(validation).map(([key,msg])=><li key={key}><a href={`#${key}`}>{msg}</a></li>)}</ul></div>}
      <fieldset><legend>1. Identificación</legend><p className="group-intro">Datos para reconocer el producto y encontrarlo rápidamente en el catálogo.</p><div className="fields">
       {editing&&<div className="field"><label htmlFor="internalCode">Código interno</label><input id="internalCode" value={editing.code} disabled/><p className="field-hint">Se asignó al registrar y no cambia al editar.</p></div>}
@@ -143,10 +151,20 @@ export default function App({user,onLogout,welcome=''}:{user:SessionUser;onLogou
       {promo&&<div className="fields promo-fields"><Field id="promotionalPrice" label="Precio promocional (S/)" required error={visibleErrors.promotionalPrice} hint="Debe ser igual o menor que el precio normal."><input {...props('promotionalPrice')} type="number" inputMode="decimal" min="0.01" max="9999.99" step="0.01" value={form.promotionalPrice} placeholder="0.00" onChange={e=>change('promotionalPrice',e.target.value)}/></Field><div className="field field-placeholder" aria-hidden="true"/><Field id="promotionStartAt" label="Inicio de la promoción" required error={visibleErrors.promotionStartAt}><input {...props('promotionStartAt')} type="datetime-local" value={form.promotionStartAt} onChange={e=>change('promotionStartAt',e.target.value)}/></Field><Field id="promotionEndAt" label="Fin de la promoción" required error={visibleErrors.promotionEndAt}><input {...props('promotionEndAt')} type="datetime-local" value={form.promotionEndAt} onChange={e=>change('promotionEndAt',e.target.value)}/></Field><p className="field-hint field-full">Las fechas se interpretan en el horario local del dispositivo.</p></div>}
      </fieldset>
      <fieldset><legend>4. Control de vencimiento</legend><label className="check-row" htmlFor="tracksExpiration"><input id="tracksExpiration" type="checkbox" checked={form.tracksExpiration} onChange={e=>change('tracksExpiration',e.target.checked)}/><span><strong>Controlar vencimiento por lote</strong><small>Activa esta opción si el producto tiene fecha de vencimiento. Los lotes y sus fechas se registran al ingresar mercadería o inventario inicial.</small></span></label></fieldset>
-     <div className="form-actions"><button type="button" className="btn-cancel" onClick={cancel}>Cancelar</button><button type="submit" disabled={saving} className="primary btn-save"><Icon name="check"/>{saving?'Guardando…':editing?'Guardar cambios':'Registrar producto'}</button></div>
+     <div className="form-actions"><button type="button" className="btn-cancel" onClick={cancel} disabled={saving}>Cancelar</button><button type="submit" disabled={saving} className="primary btn-save"><Icon name="check"/>{saving?'Guardando…':editing?'Guardar cambios':'Registrar producto'}</button></div>
     </form>
    </>}
   </main>
+  <ConfirmDialog
+   open={confirmDiscard}
+   title="¿Descartar los cambios?"
+   message="Los cambios del producto aún no se han guardado. Si continúas, se perderán."
+   confirmLabel="Descartar cambios"
+   cancelLabel="Seguir editando"
+   variant="warning"
+   onCancel={()=>setConfirmDiscard(false)}
+   onConfirm={leaveForm}
+  />
   <ConfirmDialog
    open={confirmDisable!==null}
    title="Desactivar producto"
@@ -161,10 +179,10 @@ export default function App({user,onLogout,welcome=''}:{user:SessionUser;onLogou
   <ConfirmDialog
    open={confirmLogout}
    title="¿Cerrar sesión?"
-   message={screen==='form'&&JSON.stringify({next:form,isPromo:promo})!==baseline.current?<>Tienes cambios sin guardar en el formulario del producto. <strong>Si cierras sesión, se perderán.</strong></>:'Tendrás que volver a ingresar tu usuario y contraseña para administrar el catálogo.'}
+   message={hasUnsavedChanges?<>Tienes cambios sin guardar en el formulario del producto. <strong>Si cierras sesión, se perderán.</strong></>:'Tendrás que volver a ingresar tu usuario y contraseña para administrar el catálogo.'}
    confirmLabel="Cerrar sesión"
    cancelLabel="Cancelar"
-   variant={screen==='form'&&JSON.stringify({next:form,isPromo:promo})!==baseline.current?'warning':'default'}
+   variant={hasUnsavedChanges?'warning':'default'}
    onCancel={()=>setConfirmLogout(false)}
    onConfirm={()=>{setConfirmLogout(false);onLogout()}}
   />
