@@ -63,3 +63,5 @@ Corrección para que el backend arranque con `docker compose up -d --build` sin 
 - `E4-02-pruebas-typecheck.png`: `docker compose exec backend npm test` (2 archivos, 7 pruebas aprobadas) y `npm run typecheck` sin errores.
 - `E4-03-modos-persistencia.png`: selección de `PrismaCatalogRepository` (por defecto) y de `MemoryCatalogRepository` (`PERSISTENCE=memory`), y conteo de categorías y productos con `scripts-prisma-read.ts`.
 - `E4-04-sistema-funcionando.png`: catálogo en `http://localhost:5173` funcionando con los datos de PostgreSQL.
+
+- [Indice de evidencias complementarias](INDICE_EVIDENCIAS_FINALES.md)

@@ -5,6 +5,7 @@ import { LoginPage } from './components/auth/LoginPage';
 
 const LOGIN_PATH = '/login';
 const PRODUCTS_PATH = '/productos';
+const isProductPath = (path: string) => path === PRODUCTS_PATH || path === '/productos/nuevo' || /^\/productos\/editar\/[^/]+$/.test(path);
 
 /**
  * Navegacion de dos pantallas sin dependencias adicionales.
@@ -34,12 +35,13 @@ export default function Root() {
     return () => window.removeEventListener('popstate', onPopState);
   }, []);
 
-  // /login requiere no tener sesion; /productos requiere una sesion.
-  // Tambien corrige / y cualquier ruta desconocida.
+  // La sesión permite acceder al listado, a nuevo y a editar, incluso tras F5.
+  // Sin sesión, todas las rutas protegidas regresan al inicio de sesión.
   useEffect(() => {
-    const expectedPath = session ? PRODUCTS_PATH : LOGIN_PATH;
-    if (pathname !== expectedPath) {
-      navigate(expectedPath, true);
+    if (!session && pathname !== LOGIN_PATH) {
+      navigate(LOGIN_PATH, true);
+    } else if (session && !isProductPath(pathname)) {
+      navigate(PRODUCTS_PATH, true);
     }
   }, [pathname, session]);
 
@@ -74,5 +76,5 @@ export default function Root() {
     }
   };
 
-  return session ? <App user={session.user} onLogout={logout} welcome={welcome} /> : <LoginPage notice={notice} onLogin={login} />;
+  return session ? <App user={session.user} onLogout={logout} pathname={pathname} navigate={navigate} welcome={welcome} /> : <LoginPage notice={notice} onLogin={login} />;
 }
