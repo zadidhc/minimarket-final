@@ -1,5 +1,7 @@
+import {t,useLocale,localDateLocale} from './i18n';
 import {useEffect,useRef,useState,type FormEvent,type ReactNode} from 'react';
 import {ConfirmDialog} from './components/ui/ConfirmDialog';
+import {ArticoButton,StatusSwitch,FieldHelp} from './components/artico/Controls';
 import {authHeader,notifySessionExpired,type SessionUser} from './auth/session';
 
 type Category={id:string;name:string};
@@ -88,9 +90,9 @@ function Icon({name,size=17}:{name:'search'|'plus'|'edit'|'archive'|'restore'|'a
 }
 function Field({id,label,required=false,hint,error,children,full=false}:{id:FieldName;label:string;required?:boolean;hint?:string;error?:string;children:ReactNode;full?:boolean}){
  return <div className={`field${full?' field-full':''}${error?' field-error':''}`}>
-  <label htmlFor={id}>{label}{required&&<span className="required" aria-label="obligatorio"> *</span>}</label>
+  <div className="artico-field-label"><label htmlFor={id}>{t(label)}{required&&<span className="required" aria-label={t("obligatorio")}> *</span>}</label>{hint&&<FieldHelp title={label}>{hint}</FieldHelp>}</div>
   {children}
-  {error?<p className="field-feedback" id={`${id}-help`}>{error}</p>:hint?<p className="field-hint" id={`${id}-help`}>{hint}</p>:null}
+  {error?<p className="field-feedback" id={`${id}-help`}>{t(error)}</p>:hint?<p className="sr-only" id={`${id}-help`}>{t(hint)}</p>:null}
  </div>;
 }
 // MINIMARKET_IMAGENES_V1: URL guardada y representada visualmente con alternativa si falla.
@@ -100,9 +102,9 @@ function ProductPhoto({url,name,preview=false}:{url:string|null|undefined;name:s
  const valid=/^https?:\/\/\S+/i.test(link);
  const visible=valid&&!failed;
  return <div className={`product-photo${preview?' product-photo-preview':''}${visible?'':' product-photo-empty'}`}>
-  {visible?<img src={link} alt={`Fotografía de ${name||'producto'}`} loading={preview?'eager':'lazy'} onError={()=>setFailed(true)}/>:
+  {visible?<img src={link} alt={t(`Fotografía de ${name||'producto'}`)} loading={preview?'eager':'lazy'} onError={()=>setFailed(true)}/>:
    <span className="product-photo-fallback" aria-hidden="true">▧</span>}
-  {preview&&!visible&&<span className="product-photo-message" role="status">{valid?'No se pudo cargar esta imagen. Comprueba que sea un enlace directo y público.':'Escribe una dirección http:// o https:// de imagen.'}</span>}
+  {preview&&!visible&&<span className="product-photo-message" role="status">{t(valid?'No se pudo cargar esta imagen. Comprueba que sea un enlace directo y público.':'Escribe una dirección http:// o https:// de imagen.')}</span>}
  </div>;
 }
 
@@ -202,90 +204,93 @@ export default function App({user,onLogout,pathname,navigate,welcome=''}:{user:S
   catch(e){setFormError(e instanceof Error?e.message:'No se pudo guardar el producto. Tus datos se conservaron.');requestAnimationFrame(()=>formErrorRef.current?.focus())}finally{setSaving(false)}
  };
  const changeStatus=async(p:Product)=>{
+  if(disabling||loading)return;
   if(p.status==='ACTIVO'){setConfirmDisable(p);return}
-  setError('');try{await api(`/products/${p.id}/status`,{method:'PATCH',body:JSON.stringify({status:'ACTIVO'})});setMessage(`Producto «${p.name}» reactivado correctamente.`);load()}
+  setDisabling(true);setError('');
+  try{await api(`/products/${p.id}/status`,{method:'PATCH',body:JSON.stringify({status:'ACTIVO'})});setItems(old=>old.map(item=>item.id===p.id?{...item,status:'ACTIVO'}:item));setMessage(`Producto «${p.name}» reactivado correctamente.`);load()}
   catch(e){setError(e instanceof Error?e.message:'No se pudo actualizar el estado.')}
+  finally{setDisabling(false)}
  };
  const confirmDisableProduct=async()=>{
   if(!confirmDisable||disabling)return;
   const target=confirmDisable;setDisabling(true);setError('');
-  try{await api(`/products/${target.id}/status`,{method:'PATCH',body:JSON.stringify({status:'INACTIVO'})});setConfirmDisable(null);setMessage(`Producto «${target.name}» desactivado correctamente.`);load()}
+  try{await api(`/products/${target.id}/status`,{method:'PATCH',body:JSON.stringify({status:'INACTIVO'})});setItems(old=>old.map(item=>item.id===target.id?{...item,status:'INACTIVO'}:item));setConfirmDisable(null);setMessage(`Producto «${target.name}» desactivado correctamente.`);load()}
   catch(e){setConfirmDisable(null);setError(e instanceof Error?e.message:'No se pudo actualizar el estado.')}
   finally{setDisabling(false)}
  };
  const filterReset=()=>{setQuery('');setSearchTerm('');setCat('');setStatus('ACTIVO');setPage(1)};
- const buttonActions=(p:Product)=> <div className="table-actions"><button type="button" className="btn-edit" onClick={()=>edit(p)} aria-label={`Editar ${p.name}`}><Icon name="edit"/> Editar</button><button type="button" className={p.status==='ACTIVO'?'btn-disable':'btn-reactivate'} onClick={()=>changeStatus(p)} aria-label={`${p.status==='ACTIVO'?'Desactivar':'Reactivar'} ${p.name}`}><Icon name={p.status==='ACTIVO'?'archive':'restore'}/> {p.status==='ACTIVO'?'Desactivar':'Reactivar'}</button></div>;
+ const buttonActions=(p:Product)=> <div className="table-actions"><ArticoButton compact variant="secondary" icon="edit" onClick={()=>edit(p)} aria-label={t(`Editar ${p.name}`)}>{t("Editar")}</ArticoButton></div>;
+ const productStatus=(p:Product)=><StatusSwitch value={p.status} label={`Estado de ${p.name}`} onToggle={()=>changeStatus(p)} disabled={disabling||loading}/>;
  return <>
-  <a href="#contenido" className="skip">Saltar al contenido</a>
-  <header className="head"><div className="container brand-row"><strong className="brand"><span className="brand-mark">▣</span> Minimarket</strong><span className="brand-section">Administración del catálogo</span><div className="session-box"><span className="session-user">{user.fullName} <span className="muted">({user.username})</span></span><button type="button" className="btn-logout" disabled={saving} onClick={()=>setConfirmLogout(true)}><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><path d="m16 17 5-5-5-5"/><path d="M21 12H9"/></svg>Cerrar sesión</button></div></div></header>
+  <a href="#contenido" className="skip">{t("Saltar al contenido")}</a>
   <main id="contenido" className="container main-content" tabIndex={-1}>
-   {message&&<div className="notice" role="status"><span><Icon name="check"/> {message}</span><button type="button" className="btn-close" onClick={()=>setMessage('')} aria-label="Cerrar mensaje"><Icon name="x"/></button></div>}
-   {error&&<div className="alert" role="alert"><span><Icon name="info"/> {error}</span><button type="button" className="btn-close" onClick={()=>setError('')} aria-label="Cerrar error"><Icon name="x"/></button></div>}
+   {message&&<div className="notice" role="status"><span><Icon name="check"/> {t(message)}</span><button type="button" className="btn-close" onClick={()=>setMessage('')} aria-label={t("Cerrar mensaje")}><Icon name="x"/></button></div>}
+   {error&&<div className="alert" role="alert"><span><Icon name="info"/> {t(error)}</span><button type="button" className="btn-close" onClick={()=>setError('')} aria-label={t("Cerrar error")}><Icon name="x"/></button></div>}
    {screen==='list'?<>
-    <div className="top"><div><p className="eyebrow">Gestión de catálogo</p><h1 ref={heading} tabIndex={-1}>Productos</h1><p className="subtitle">Consulta y administra los productos del minimarket.</p></div><button className="primary btn-add" type="button" onClick={()=>edit(null)}><Icon name="plus" size={19}/> Nuevo producto</button></div>
-    <section className="filters" aria-label="Buscar y filtrar productos"><div className="filter-group filter-search"><label htmlFor="search">Buscar producto</label><div className="searchbox"><Icon name="search" size={21}/><input id="search" type="search" value={query} placeholder="Nombre, código o código de barras" onChange={e=>{setQuery(e.target.value);setPage(1)}}/></div></div><div className="filter-group"><label htmlFor="category-filter">Categoría</label><select id="category-filter" value={cat} onChange={e=>{setCat(e.target.value);setPage(1)}}><option value="">Todas las categorías</option>{cats.map(c=><option value={c.id} key={c.id}>{c.name}</option>)}</select></div><div className="filter-group"><label htmlFor="status-filter">Estado</label><select id="status-filter" value={status} onChange={e=>{setStatus(e.target.value);setPage(1)}}><option value="ACTIVO">Activos</option><option value="INACTIVO">Inactivos</option><option value="TODOS">Todos</option></select></div></section>
-    <div className="result-row"><p className="result" aria-live="polite">{loading?'Cargando productos…':`${total} ${total===1?'producto encontrado':'productos encontrados'}`}</p>{(query||cat||status!=='ACTIVO')&&<button className="btn-link" onClick={filterReset}>Limpiar filtros</button>}</div>
-    {loading?<div className="loading-state" role="status">Cargando catálogo…</div>:items.length===0?<div className="empty"><Icon name="search" size={28}/><h2>{query||cat||status!=='ACTIVO'?'Sin resultados para estos filtros':'Aún no hay productos registrados'}</h2><p>{query||cat||status!=='ACTIVO'?'Prueba con otros términos o limpia los filtros.':'Registra el primer producto para comenzar.'}</p>{query||cat||status!=='ACTIVO'?<button onClick={filterReset} className="btn-edit">Limpiar filtros</button>:<button onClick={()=>edit(null)} className="primary"><Icon name="plus"/> Registrar producto</button>}</div>:<>
-     <div className="table-view"><table><caption className="sr-only">Listado de productos del minimarket</caption><thead><tr><th scope="col">Código</th><th scope="col">Producto</th><th scope="col">Categoría</th><th scope="col" className="numeric">Precio</th><th scope="col">Estado</th><th scope="col">Acciones</th></tr></thead><tbody>{items.map(p=><tr key={p.id}><td className="code-text">{p.code}</td><td><div className="product-identity">{p.imageUrl&&<ProductPhoto key={p.imageUrl} url={p.imageUrl} name={p.name}/>}<div className="product-identity-text"><strong className="product-name">{p.name}</strong>{p.barcode&&<div className="muted barcode-label">Barras: {p.barcode}</div>}</div></div></td><td>{p.categoryName}</td><td className="numeric"><strong className={promotionNow(p)?'old-price':''}>{money(p.salePrice)}</strong>{promotionNow(p)&&<div className="offer-price"><Icon name="tag" size={14}/> {money(p.promotionalPrice!)}</div>}</td><td><span className={`pill ${p.status==='ACTIVO'?'active':'inactive'}`}><span className="status-dot" aria-hidden="true"/>{p.status==='ACTIVO'?'Activo':'Inactivo'}</span></td><td>{buttonActions(p)}</td></tr>)}</tbody></table></div>
-     <ul className="cards">{items.map(p=><li className="card" key={p.id}><div className="card-identity">{p.imageUrl&&<ProductPhoto key={p.imageUrl} url={p.imageUrl} name={p.name}/>}<div className="card-identity-text"><div className="card-title"><strong>{p.name}</strong><span className={`pill ${p.status==='ACTIVO'?'active':'inactive'}`}><span className="status-dot" aria-hidden="true"/>{p.status==='ACTIVO'?'Activo':'Inactivo'}</span></div><div className="muted">{p.code} · {p.categoryName}</div></div></div><div className="card-price">{promotionNow(p)?<><span className="old-price">{money(p.salePrice)}</span><strong className="offer-price">{money(p.promotionalPrice!)}</strong></>:<strong>{money(p.salePrice)}</strong>}</div>{buttonActions(p)}</li>)}</ul>
+    <div className="top"><div><p className="eyebrow">{t("Gestión de catálogo")}</p><h1 ref={heading} tabIndex={-1}>{t("Productos")}</h1><p className="subtitle">{t("Consulta y administra los productos del minimarket.")}</p></div><ArticoButton variant="primary" className="btn-add" icon="add" onClick={()=>edit(null)}>{t("Nuevo producto")}</ArticoButton></div>
+    <section className="filters" aria-label={t("Buscar y filtrar productos")}><div className="filter-group filter-search"><label htmlFor="search">{t("Buscar producto")}</label><div className="searchbox"><Icon name="search" size={21}/><input id="search" type="search" value={query} placeholder={t("Nombre, código o código de barras")} onChange={e=>{setQuery(e.target.value);setPage(1)}}/></div></div><div className="filter-group"><label htmlFor="category-filter">{t("Categoría")}</label><select id="category-filter" value={cat} onChange={e=>{setCat(e.target.value);setPage(1)}}><option value="">{t("Todas las categorías")}</option>{cats.map(c=><option value={c.id} key={c.id}>{c.name}</option>)}</select></div><div className="filter-group"><label htmlFor="status-filter">{t("Estado")}</label><select id="status-filter" value={status} onChange={e=>{setStatus(e.target.value);setPage(1)}}><option value="ACTIVO">{t("Activos")}</option><option value="INACTIVO">{t("Inactivos")}</option><option value="TODOS">{t("Todos")}</option></select></div></section>
+    <div className="result-row"><p className="result" aria-live="polite">{loading?t('Cargando productos…'):`${total} ${t(total===1?'producto encontrado':'productos encontrados')}`}</p>{(query||cat||status!=='ACTIVO')&&<button className="btn-link" onClick={filterReset}>{t("Limpiar filtros")}</button>}</div>
+    {loading?<div className="loading-state" role="status">{t("Cargando catálogo…")}</div>:items.length===0?<div className="empty"><Icon name="search" size={28}/><h2>{t(query||cat||status!=='ACTIVO'?'Sin resultados para estos filtros':'Aún no hay productos registrados')}</h2><p>{t(query||cat||status!=='ACTIVO'?'Prueba con otros términos o limpia los filtros.':'Registra el primer producto para comenzar.')}</p>{query||cat||status!=='ACTIVO'?<button onClick={filterReset} className="btn-edit">{t("Limpiar filtros")}</button>:<button onClick={()=>edit(null)} className="primary"><Icon name="plus"/> {t("Registrar producto")}</button>}</div>:<>
+     <div className="table-view"><table><caption className="sr-only">{t("Listado de productos del minimarket")}</caption><thead><tr><th scope="col">{t("Código")}</th><th scope="col">{t("Producto")}</th><th scope="col">{t("Categoría")}</th><th scope="col" className="numeric">{t("Precio")}</th><th scope="col">{t("Estado")}</th><th scope="col">{t("Acciones")}</th></tr></thead><tbody>{items.map(p=><tr key={p.id}><td className="code-text">{p.code}</td><td><div className="product-identity">{p.imageUrl&&<ProductPhoto key={p.imageUrl} url={p.imageUrl} name={p.name}/>}<div className="product-identity-text"><strong className="product-name">{p.name}</strong>{p.barcode&&<div className="muted barcode-label">{t("Barras:")} {p.barcode}</div>}</div></div></td><td>{p.categoryName}</td><td className="numeric"><strong className={promotionNow(p)?'old-price':''}>{money(p.salePrice)}</strong>{promotionNow(p)&&<div className="offer-price"><Icon name="tag" size={14}/> {money(p.promotionalPrice!)}</div>}</td><td>{productStatus(p)}</td><td>{buttonActions(p)}</td></tr>)}</tbody></table></div>
+     <ul className="cards">{items.map(p=><li className="card" key={p.id}><div className="card-identity">{p.imageUrl&&<ProductPhoto key={p.imageUrl} url={p.imageUrl} name={p.name}/>}<div className="card-identity-text"><div className="card-title"><strong>{p.name}</strong>{productStatus(p)}</div><div className="muted">{p.code} · {p.categoryName}</div></div></div><div className="card-price">{promotionNow(p)?<><span className="old-price">{money(p.salePrice)}</span><strong className="offer-price">{money(p.promotionalPrice!)}</strong></>:<strong>{money(p.salePrice)}</strong>}</div>{buttonActions(p)}</li>)}</ul>
     </>}
-    {!loading&&pages>1&&<nav className="pagination" aria-label="Paginación de productos"><button className="page-btn" disabled={page<=1} onClick={()=>setPage(x=>x-1)}><Icon name="arrow-left"/> Anterior</button><span>Página <strong>{page}</strong> de <strong>{pages}</strong></span><button className="page-btn" disabled={page>=pages} onClick={()=>setPage(x=>x+1)}>Siguiente <Icon name="arrow-right"/></button></nav>}
-    {!loading&&pages===1&&total>0&&<p className="single-page" aria-live="polite">Todos los resultados se muestran en esta página.</p>}
-   </>:readyRoute!==pathname?<div className="loading-state" role="status">Recuperando formulario…</div>:<>
-    <button type="button" className="back" disabled={saving} onClick={cancel}><Icon name="arrow-left"/> Volver al listado</button>
-    <div className="form-title"><p className="eyebrow">Catálogo de productos</p><h1 ref={heading} tabIndex={-1}>{editing?'Editar producto':'Nuevo producto'}</h1><p className="subtitle">Los campos marcados con <strong>*</strong> son obligatorios. El código interno se genera automáticamente al registrar.</p></div>
+    {!loading&&pages>1&&<nav className="pagination" aria-label={t("Paginación de productos")}><button className="page-btn" disabled={page<=1} onClick={()=>setPage(x=>x-1)}><Icon name="arrow-left"/> {t("Anterior")}</button><span>{t("Página")} <strong>{page}</strong> {t("de")} <strong>{pages}</strong></span><button className="page-btn" disabled={page>=pages} onClick={()=>setPage(x=>x+1)}>{t("Siguiente")} <Icon name="arrow-right"/></button></nav>}
+    {!loading&&pages===1&&total>0&&<p className="single-page" aria-live="polite">{t("Todos los resultados se muestran en esta página.")}</p>}
+   </>:readyRoute!==pathname?<div className="loading-state" role="status">{t("Recuperando formulario…")}</div>:<>
+    <button type="button" className="back" disabled={saving} onClick={cancel}><Icon name="arrow-left"/> {t("Volver al listado")}</button>
+    <div className="form-title"><p className="eyebrow">{t("Catálogo de productos")}</p><h1 ref={heading} tabIndex={-1}>{t(editing?'Editar producto':'Nuevo producto')}</h1><p className="subtitle">{t("Los campos marcados con")} <strong>*</strong> {t("son obligatorios. El código interno se genera automáticamente al registrar.")}</p></div>
     <form className="product-form" onSubmit={save} noValidate>
      {/* Los errores del servidor se muestran junto al formulario, no en el buscador. */}
-     {formError&&<div className="alert form-api-error" role="alert" tabIndex={-1} ref={formErrorRef}><span><Icon name="info"/> {formError}</span><button type="button" className="btn-close" onClick={()=>setFormError('')} aria-label="Cerrar error"><Icon name="x"/></button></div>}
-     {submitted&&Object.keys(validation).length>0&&<div className="form-summary" id="form-errors" ref={summary} role="alert" tabIndex={-1}><strong>Revisa {Object.keys(validation).length===1?'el campo señalado':'los campos señalados'} antes de guardar.</strong><ul>{Object.entries(validation).map(([key,msg])=><li key={key}><a href={`#${key}`}>{msg}</a></li>)}</ul></div>}
-     <fieldset><legend>1. Identificación</legend><p className="group-intro">Datos para reconocer el producto y encontrarlo rápidamente en el catálogo.</p><div className="fields">
-      {editing&&<div className="field"><label htmlFor="internalCode">Código interno</label><input id="internalCode" value={editing.code} disabled/><p className="field-hint">Se asignó al registrar y no cambia al editar.</p></div>}
-      <Field id="name" label="Nombre del producto" required error={visibleErrors.name}><input {...props('name')} maxLength={160} value={form.name} placeholder="Ej. Agua mineral sin gas 625 ml" onChange={e=>change('name',e.target.value)}/></Field>
-      <Field id="categoryId" label="Categoría" required error={visibleErrors.categoryId} hint={editing?'Elige la categoría del producto. El código interno asignado no cambiará.':'Elige una categoría para clasificar el producto y generar su código interno.'}><select {...props('categoryId')} value={form.categoryId} onChange={e=>change('categoryId',e.target.value)}><option value="">Selecciona una categoría</option>{cats.map(c=><option key={c.id} value={c.id}>{c.name}</option>)}</select></Field>
-      <Field id="unitOfMeasure" label="Unidad de venta" required error={visibleErrors.unitOfMeasure} hint={units.find(u=>u.id===form.unitOfMeasure)?.help}><select {...props('unitOfMeasure')} value={form.unitOfMeasure} onChange={e=>change('unitOfMeasure',e.target.value)}>{units.map(u=><option key={u.id} value={u.id}>{u.name} ({u.id})</option>)}</select></Field>
-      <Field id="barcode" label="Código de barras (opcional)" error={visibleErrors.barcode} hint="Se encuentra en el envase. Puedes escribirlo o escanearlo con un lector USB; no es el código interno."><input {...props('barcode')} maxLength={20} value={form.barcode} inputMode="numeric" placeholder="Ej. 7750001000011" onChange={e=>change('barcode',e.target.value)}/></Field>
-      <div className="field field-full"><label htmlFor="description">Descripción (opcional)</label><textarea id="description" value={form.description} placeholder="Detalle o presentación del producto" onChange={e=>change('description',e.target.value)}/></div>
-      <Field id="imageUrl" label="Enlace de imagen del producto (opcional)" full error={visibleErrors.imageUrl} hint="Pega el enlace directo a una imagen pública (https://...). No es el enlace a una tienda o página de venta."><input {...props('imageUrl')} type="url" value={form.imageUrl} placeholder="https://ejemplo.com/producto.jpg" onChange={e=>change('imageUrl',e.target.value)}/></Field>{form.imageUrl.trim()&&<div className="field field-full image-preview-block"><span className="image-preview-label">Vista previa del enlace</span><ProductPhoto key={form.imageUrl.trim()} url={form.imageUrl} name={form.name||'producto'} preview/></div>}
+     {formError&&<div className="alert form-api-error" role="alert" tabIndex={-1} ref={formErrorRef}><span><Icon name="info"/> {t(formError)}</span><button type="button" className="btn-close" onClick={()=>setFormError('')} aria-label={t("Cerrar error")}><Icon name="x"/></button></div>}
+     {submitted&&Object.keys(validation).length>0&&<div className="form-summary" id="form-errors" ref={summary} role="alert" tabIndex={-1}><strong>{t("Revisa")}  {t(Object.keys(validation).length===1?'el campo señalado':'los campos señalados')} {t("antes de guardar.")}</strong><ul>{Object.entries(validation).map(([key,msg])=><li key={key}><a href={`#${key}`}>{t(msg)}</a></li>)}</ul></div>}
+     <fieldset><legend>{t("1. Identificación")}</legend><p className="group-intro">{t("Datos para reconocer el producto y encontrarlo rápidamente en el catálogo.")}</p><div className="fields">
+      {editing&&<div className="field"><div className="artico-field-label"><label htmlFor="internalCode">{t("Código interno")}</label><FieldHelp title={t("Código interno")}>{t("Se asignó al registrar y no cambia al editar.")}</FieldHelp></div><input id="internalCode" value={editing.code} disabled/></div>}
+      <Field id="name" label={t("Nombre del producto")} required error={visibleErrors.name}><input {...props('name')} maxLength={160} value={form.name} placeholder={t("Ej. Agua mineral sin gas 625 ml")} onChange={e=>change('name',e.target.value)}/></Field>
+      <Field id="categoryId" label={t("Categoría")} required error={visibleErrors.categoryId} hint={t(editing?'Elige la categoría del producto. El código interno asignado no cambiará.':'Elige una categoría para clasificar el producto y generar su código interno.')}><select {...props('categoryId')} value={form.categoryId} onChange={e=>change('categoryId',e.target.value)}><option value="">{t("Selecciona una categoría")}</option>{cats.map(c=><option key={c.id} value={c.id}>{c.name}</option>)}</select></Field>
+      <Field id="unitOfMeasure" label={t("Unidad de venta")} required error={visibleErrors.unitOfMeasure} hint={units.find(u=>u.id===form.unitOfMeasure)?.help}><select {...props('unitOfMeasure')} value={form.unitOfMeasure} onChange={e=>change('unitOfMeasure',e.target.value)}>{units.map(u=><option key={u.id} value={u.id}>{t(u.name)} ({u.id})</option>)}</select></Field>
+      <Field id="barcode" label={t("Código de barras (opcional)")} error={visibleErrors.barcode} hint={t("Se encuentra en el envase. Puedes escribirlo o escanearlo con un lector USB; no es el código interno.")}><input {...props('barcode')} maxLength={20} value={form.barcode} inputMode="numeric" placeholder={t("Ej. 7750001000011")} onChange={e=>change('barcode',e.target.value)}/></Field>
+      <div className="field field-full"><label htmlFor="description">{t("Descripción (opcional)")}</label><textarea id="description" value={form.description} placeholder={t("Detalle o presentación del producto")} onChange={e=>change('description',e.target.value)}/></div>
+      <Field id="imageUrl" label={t("Enlace de imagen del producto (opcional)")} full error={visibleErrors.imageUrl} hint={t("Pega el enlace directo a una imagen pública (https://...). No es el enlace a una tienda o página de venta.")}><input {...props('imageUrl')} type="url" value={form.imageUrl} placeholder="https://ejemplo.com/producto.jpg" onChange={e=>change('imageUrl',e.target.value)}/></Field>{form.imageUrl.trim()&&<div className="field field-full image-preview-block"><span className="image-preview-label">{t("Vista previa del enlace")}</span><ProductPhoto key={form.imageUrl.trim()} url={form.imageUrl} name={form.name||'producto'} preview/></div>}
      </div></fieldset>
-     <fieldset><legend>2. Precio e impuestos</legend><p className="group-intro">Precio de venta y clasificación tributaria del producto.</p><div className="fields">
-      <Field id="salePrice" label="Precio de venta al público (S/)" required error={visibleErrors.salePrice} hint="Ingresa el precio final del producto. Ejemplo: 4.50"><input {...props('salePrice')} type="number" inputMode="decimal" min="0.01" max="9999.99" step="0.01" value={form.salePrice} placeholder="0.00" onChange={e=>change('salePrice',e.target.value)}/></Field>
-      <Field id="defaultVatAffectation" label="Tratamiento del IGV" required error={visibleErrors.defaultVatAffectation} hint="Se propone Gravado por defecto. Verifica si el producto está legalmente exonerado o inafecto."><select {...props('defaultVatAffectation')} value={form.defaultVatAffectation} onChange={e=>change('defaultVatAffectation',e.target.value as TaxType)}><option value="GRAVADO">Gravado — sujeto al IGV</option><option value="EXONERADO">Exonerado — beneficio legal</option><option value="INAFECTO">Inafecto — fuera del ámbito del IGV</option></select></Field>
+     <fieldset><legend>{t("2. Precio e impuestos")}</legend><p className="group-intro">{t("Precio de venta y clasificación tributaria del producto.")}</p><div className="fields">
+      <Field id="salePrice" label={t("Precio de venta al público (S/)")} required error={visibleErrors.salePrice} hint={t("Ingresa el precio final del producto. Ejemplo: 4.50")}><input {...props('salePrice')} type="number" inputMode="decimal" min="0.01" max="9999.99" step="0.01" value={form.salePrice} placeholder="0.00" onChange={e=>change('salePrice',e.target.value)}/></Field>
+      <Field id="defaultVatAffectation" label={t("Tratamiento del IGV")} required error={visibleErrors.defaultVatAffectation} hint={t("Se propone Gravado por defecto. Verifica si el producto está legalmente exonerado o inafecto.")}><select {...props('defaultVatAffectation')} value={form.defaultVatAffectation} onChange={e=>change('defaultVatAffectation',e.target.value as TaxType)}><option value="GRAVADO">{t("Gravado — sujeto al IGV")}</option><option value="EXONERADO">{t("Exonerado — beneficio legal")}</option><option value="INAFECTO">{t("Inafecto — fuera del ámbito del IGV")}</option></select></Field>
      </div></fieldset>
-     <fieldset><legend>3. Promoción</legend><label className="check-row" htmlFor="enablePromotion"><input id="enablePromotion" type="checkbox" checked={promo} onChange={e=>togglePromo(e.target.checked)}/><span><strong>Aplicar un precio promocional</strong><small>Opcional. Define el descuento y el periodo en que estará vigente.</small></span></label>
-      {promo&&<div className="fields promo-fields"><Field id="promotionalPrice" label="Precio promocional (S/)" required error={visibleErrors.promotionalPrice} hint="Debe ser igual o menor que el precio normal."><input {...props('promotionalPrice')} type="number" inputMode="decimal" min="0.01" max="9999.99" step="0.01" value={form.promotionalPrice} placeholder="0.00" onChange={e=>change('promotionalPrice',e.target.value)}/></Field><div className="field field-placeholder" aria-hidden="true"/><Field id="promotionStartAt" label="Inicio de la promoción" required error={visibleErrors.promotionStartAt}><input {...props('promotionStartAt')} type="datetime-local" value={form.promotionStartAt} onChange={e=>change('promotionStartAt',e.target.value)}/></Field><Field id="promotionEndAt" label="Fin de la promoción" required error={visibleErrors.promotionEndAt}><input {...props('promotionEndAt')} type="datetime-local" value={form.promotionEndAt} onChange={e=>change('promotionEndAt',e.target.value)}/></Field><p className="field-hint field-full">Las fechas se interpretan en el horario local del dispositivo.</p></div>}
+     <fieldset><legend>{t("3. Promoción")}</legend><label className="check-row" htmlFor="enablePromotion"><input id="enablePromotion" type="checkbox" checked={promo} onChange={e=>togglePromo(e.target.checked)}/><span><strong>{t("Aplicar un precio promocional")}</strong><small>{t("Opcional. Define el descuento y el periodo en que estará vigente.")}</small></span></label>
+      {promo&&<div className="fields promo-fields"><Field id="promotionalPrice" label={t("Precio promocional (S/)")} required error={visibleErrors.promotionalPrice} hint={t("Debe ser igual o menor que el precio normal.")}><input {...props('promotionalPrice')} type="number" inputMode="decimal" min="0.01" max="9999.99" step="0.01" value={form.promotionalPrice} placeholder="0.00" onChange={e=>change('promotionalPrice',e.target.value)}/></Field><div className="field field-placeholder" aria-hidden="true"/><Field id="promotionStartAt" label={t("Inicio de la promoción")} required error={visibleErrors.promotionStartAt}><input {...props('promotionStartAt')} type="datetime-local" value={form.promotionStartAt} onChange={e=>change('promotionStartAt',e.target.value)}/></Field><Field id="promotionEndAt" label={t("Fin de la promoción")} required error={visibleErrors.promotionEndAt}><input {...props('promotionEndAt')} type="datetime-local" value={form.promotionEndAt} onChange={e=>change('promotionEndAt',e.target.value)}/></Field><p className="field-hint field-full">{t("Las fechas se interpretan en el horario local del dispositivo.")}</p></div>}
      </fieldset>
-     <fieldset><legend>4. Control de vencimiento</legend><label className="check-row" htmlFor="tracksExpiration"><input id="tracksExpiration" type="checkbox" checked={form.tracksExpiration} onChange={e=>change('tracksExpiration',e.target.checked)}/><span><strong>Controlar vencimiento por lote</strong><small>Activa esta opción si el producto tiene fecha de vencimiento. Los lotes y sus fechas se registran al ingresar mercadería o inventario inicial.</small></span></label></fieldset>
-     <div className="form-actions"><button type="button" className="btn-cancel" onClick={cancel} disabled={saving}>Cancelar</button><button type="submit" disabled={saving} className="primary btn-save"><Icon name="check"/>{saving?'Guardando…':editing?'Guardar cambios':'Registrar producto'}</button></div>
+     <fieldset><legend>{t("4. Control de vencimiento")}</legend><label className="check-row" htmlFor="tracksExpiration"><input id="tracksExpiration" type="checkbox" checked={form.tracksExpiration} onChange={e=>change('tracksExpiration',e.target.checked)}/><span><strong>{t("Controlar vencimiento por lote")}</strong><small>{t("Activa esta opción si el producto tiene fecha de vencimiento. Los lotes y sus fechas se registran al ingresar mercadería o inventario inicial.")}</small></span></label></fieldset>
+     <div className="form-actions"><ArticoButton variant="secondary" className="btn-cancel" onClick={cancel} disabled={saving}>{t("Cancelar")}</ArticoButton><ArticoButton type="submit" variant="primary" icon="check" disabled={saving} className="btn-save">{t(saving?'Guardando…':editing?'Guardar cambios':'Registrar producto')}</ArticoButton></div>
     </form>
    </>}
   </main>
   <ConfirmDialog
    open={confirmDiscard}
-   title="¿Descartar los cambios?"
-   message="Los cambios del producto aún no se han guardado. Si continúas, se perderán."
-   confirmLabel="Descartar cambios"
-   cancelLabel="Seguir editando"
+   title={t("¿Descartar los cambios?")}
+   message={t("Los cambios del producto aún no se han guardado. Si continúas, se perderán.")}
+   confirmLabel={t("Descartar cambios")}
+   cancelLabel={t("Seguir editando")}
    variant="warning"
    onCancel={()=>setConfirmDiscard(false)}
    onConfirm={leaveForm}
   />
   <ConfirmDialog
    open={confirmDisable!==null}
-   title="Desactivar producto"
-   message={confirmDisable?<>¿Desactivar <strong>{confirmDisable.name}</strong>? No estará disponible para nuevas operaciones. Su historial se conserva y podrás reactivarlo.</>:''}
-   confirmLabel="Desactivar"
-   cancelLabel="Cancelar"
-   variant="warning"
+   title={t("Desactivar producto")}
+   message={confirmDisable?<>{t("¿Desactivar")} <strong>{confirmDisable.name}</strong>{t("? No estará disponible para nuevas operaciones. Su historial se conserva y podrás reactivarlo.")}</>:''}
+   confirmLabel={t("Desactivar")}
+   cancelLabel={t("Cancelar")}
+   variant="danger"
    loading={disabling}
    onCancel={()=>{if(!disabling)setConfirmDisable(null)}}
    onConfirm={confirmDisableProduct}
   />
   <ConfirmDialog
    open={confirmLogout}
-   title="¿Cerrar sesión?"
-   message={hasUnsavedChanges?<>Tienes cambios sin guardar en el formulario del producto. <strong>Si cierras sesión, se perderán.</strong></>:'Tendrás que volver a ingresar tu usuario y contraseña para administrar el catálogo.'}
-   confirmLabel="Cerrar sesión"
-   cancelLabel="Cancelar"
+   title={t("¿Cerrar sesión?")}
+   message={hasUnsavedChanges?<>{t("Tienes cambios sin guardar en el formulario del producto.")} <strong>{t("Si cierras sesión, se perderán.")}</strong></>:t('Tendrás que volver a ingresar tu usuario y contraseña para administrar el catálogo.')}
+   confirmLabel={t("Cerrar sesión")}
+   cancelLabel={t("Cancelar")}
    variant={hasUnsavedChanges?'warning':'default'}
    onCancel={()=>setConfirmLogout(false)}
    onConfirm={()=>{setConfirmLogout(false);clearDraftsForUser(user.id);onLogout()}}

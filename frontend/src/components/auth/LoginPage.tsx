@@ -1,4 +1,7 @@
+import {t,useLocale,localDateLocale} from '../../i18n';
 import { useRef, useState, type FormEvent } from 'react';
+import {LanguagePicker} from '../artico/LanguagePicker';
+import { Symbol } from '../artico/ArticoShell';
 import type { Session } from '../../auth/session';
 
 interface LoginPageProps {
@@ -86,28 +89,30 @@ export function LoginPage({ notice, onLogin }: LoginPageProps) {
     [fieldErrors[field] ? `login-${field}-error` : hintId].filter(Boolean).join(' ') || undefined;
 
   return (
-    <main className="login-page">
+    <div className="artico-login-layout">
+      <header className="artico-login-header"><div className="artico-login-logo"><span className="artico-logo-icon"><Symbol name="storefront"/></span><div><strong>Minimarket Ártico</strong><small>{t("Sistema Integral de Gestión")}</small></div></div><LanguagePicker/></header>
+      <main className="login-page">
       <form className="login-card" onSubmit={submit} noValidate aria-labelledby="login-title">
         <div className="brand login-brand">
-          <span className="brand-mark" aria-hidden="true">▣</span> Minimarket
+          <span className="brand-mark" aria-hidden="true"><Symbol name="storefront"/></span>
         </div>
-        <h1 id="login-title">Iniciar sesión</h1>
-        <p className="subtitle">Ingresa con tu usuario para administrar el catálogo de productos.</p>
+        <h1 id="login-title">{t("Iniciar sesión")}</h1>
+        <p className="subtitle">{t("Accede al sistema con tus credenciales asignadas.")}</p>
 
         {notice && !error && (
           <div className="notice" role="status">
-            <span>{notice}</span>
+            <span>{t(notice)}</span>
           </div>
         )}
         {error && (
           <div className="alert" role="alert" tabIndex={-1} ref={errorRef}>
-            <span>{error}</span>
+            <span>{t(error)}</span>
           </div>
         )}
 
         <div className={`field${fieldErrors.username ? ' field-error' : ''}`}>
           <label htmlFor="login-username">
-            Usuario<span className="required" aria-hidden="true"> *</span>
+            {t('Usuario')}<span className="required" aria-hidden="true"> *</span>
           </label>
           <input
             ref={usernameRef}
@@ -121,20 +126,21 @@ export function LoginPage({ notice, onLogin }: LoginPageProps) {
             aria-invalid={Boolean(fieldErrors.username)}
             aria-describedby={describedBy('username', 'login-username-hint')}
             value={username}
+            placeholder={t("Ingresa tu usuario")}
             onChange={(e) => change('username', e.target.value)}
             disabled={loading}
             autoFocus
           />
           {fieldErrors.username ? (
-            <p className="field-feedback" id="login-username-error">{fieldErrors.username}</p>
+            <p className="field-feedback" id="login-username-error">{t(fieldErrors.username)}</p>
           ) : (
-            <p className="field-hint" id="login-username-hint">El que te asignó el administrador. Ejemplo: admin.tienda</p>
+            <p className="field-hint" id="login-username-hint">{t("El que te asignó el administrador. Ejemplo: admin.tienda")}</p>
           )}
         </div>
 
         <div className={`field${fieldErrors.password ? ' field-error' : ''}`}>
           <label htmlFor="login-password">
-            Contraseña<span className="required" aria-hidden="true"> *</span>
+            {t('Contraseña')}<span className="required" aria-hidden="true"> *</span>
           </label>
           <div className="password-box">
             <input
@@ -147,6 +153,7 @@ export function LoginPage({ notice, onLogin }: LoginPageProps) {
               aria-invalid={Boolean(fieldErrors.password)}
               aria-describedby={describedBy('password', 'login-password-hint')}
               value={password}
+              placeholder={t("Ingresa tu contraseña")}
               onChange={(e) => change('password', e.target.value)}
               disabled={loading}
             />
@@ -156,26 +163,28 @@ export function LoginPage({ notice, onLogin }: LoginPageProps) {
               onClick={() => setShowPassword((v) => !v)}
               aria-pressed={showPassword}
               aria-controls="login-password"
-              aria-label={showPassword ? 'Ocultar contraseña' : 'Mostrar contraseña'}
+              aria-label={t(showPassword ? 'Ocultar contraseña' : 'Mostrar contraseña')}
             >
-              {showPassword ? 'Ocultar' : 'Mostrar'}
+              {t(showPassword ? 'Ocultar' : 'Mostrar')}
             </button>
           </div>
           {fieldErrors.password ? (
-            <p className="field-feedback" id="login-password-error">{fieldErrors.password}</p>
+            <p className="field-feedback" id="login-password-error">{t(fieldErrors.password)}</p>
           ) : (
-            <p className="field-hint" id="login-password-hint">Distingue mayúsculas y minúsculas.</p>
+            <p className="field-hint" id="login-password-hint">{t("Distingue mayúsculas y minúsculas.")}</p>
           )}
         </div>
 
         <button type="submit" className="primary login-submit" disabled={loading} aria-busy={loading}>
-          {loading ? 'Iniciando sesión…' : 'Iniciar sesión'}
+          {t(loading ? 'Iniciando sesión…' : 'Ingresar al sistema')}
         </button>
 
         <p className="login-help">
-          ¿No tienes usuario u olvidaste tu contraseña? Pídeselo al administrador del minimarket.
+          {t('¿No tienes usuario u olvidaste tu contraseña? Pídeselo al administrador del minimarket.')}
         </p>
       </form>
     </main>
+    <footer className="artico-login-footer">{t("Minimarket Ártico · Sistema Integral de Gestión")}</footer>
+    </div>
   );
 }

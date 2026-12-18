@@ -1,3 +1,4 @@
+import {t,useLocale,localDateLocale} from '../../i18n';
 import { useEffect, useId, useRef, type MouseEvent, type ReactNode, type SyntheticEvent } from 'react';
 
 export type ConfirmDialogVariant = 'default' | 'warning' | 'danger';
@@ -106,10 +107,10 @@ export function ConfirmDialog({
     >
       <div className="confirm-dialog-panel">
         <h2 id={titleId} className="confirm-dialog-title">
-          {title}
+          {t(title)}
         </h2>
         <div id={messageId} className="confirm-dialog-message">
-          {message}
+          {typeof message==='string'?t(message):message}
         </div>
         <div className="confirm-dialog-actions">
           <button
@@ -119,7 +120,7 @@ export function ConfirmDialog({
             disabled={loading}
             onClick={onCancel}
           >
-            {cancelLabel}
+            {t(cancelLabel)}
           </button>
           <button
             type="button"
@@ -127,7 +128,7 @@ export function ConfirmDialog({
             disabled={loading}
             onClick={onConfirm}
           >
-            {loading ? 'Procesando…' : confirmLabel}
+            {t(loading ? 'Procesando…' : confirmLabel)}
           </button>
         </div>
       </div>

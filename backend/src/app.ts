@@ -1,3 +1,9 @@
+import { createOrganizationRouter } from './modules/organization/infrastructure/organizationRoutes.js';
+import { PrismaOrganizationRepository } from './modules/organization/infrastructure/PrismaOrganizationRepository.js';
+import { createManagementRouter } from './modules/organization/infrastructure/managementRoutes.js';
+import { PrismaManagementReadRepository } from './modules/organization/infrastructure/PrismaManagementReadRepository.js';
+import { getPrismaClient } from './shared/infrastructure/prisma/prismaClient.js';
+import { HttpError } from './shared/http/error-handler.js';
 import express, { type Express } from 'express';
 import { authService } from './config/authContainer.js';
 import { catalogRepository } from './config/catalogContainer.js';
@@ -20,6 +26,14 @@ export function createApp(repo?: CatalogRepository, auth?: AuthService): Express
   // /api/auth/login es público; el resto de /api exige un token válido.
   app.use('/api/auth', createAuthRouter(authSvc));
   app.use('/api', requireAuth(authSvc), createCatalogRouter(repo ?? catalogRepository()));
+  app.use('/api', requireAuth(authSvc), createManagementRouter(() => {
+    if ((process.env.PERSISTENCE ?? 'prisma') !== 'prisma') throw new HttpError(503, 'Las consultas operativas requieren PostgreSQL.');
+    return new PrismaManagementReadRepository(getPrismaClient());
+  }));
+  app.use('/api', requireAuth(authSvc), createOrganizationRouter(() => {
+    if ((process.env.PERSISTENCE ?? 'prisma') !== 'prisma') throw new HttpError(503, 'La configuración requiere PostgreSQL.');
+    return new PrismaOrganizationRepository(getPrismaClient());
+  }));
   app.use(authErrorHandler);
   app.use(catalogErrorHandler);
   app.use(notFoundHandler);
