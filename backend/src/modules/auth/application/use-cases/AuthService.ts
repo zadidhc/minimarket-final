@@ -36,7 +36,8 @@ export class AuthService {
     }
 
     const passwordOk = await this.hasher.verify(password, user.passwordHash);
-    if (!passwordOk || user.status !== ACTIVE_USER_STATUS) {
+    const roleActive = (user.roleStatus ?? ACTIVE_USER_STATUS) === ACTIVE_USER_STATUS;
+    if (!passwordOk || user.status !== ACTIVE_USER_STATUS || !roleActive) {
       throw new AuthError(INVALID_CREDENTIALS);
     }
 
@@ -45,6 +46,9 @@ export class AuthService {
       username: user.username,
       fullName: user.fullName,
       role: user.role,
+      branchId: user.branchId,
+      branchName: user.branchName,
+      permissions: [...user.permissions],
     };
     const issued = this.tokens.issue(authUser);
     return { token: issued.token, expiresAt: issued.expiresAt.toISOString(), user: authUser };

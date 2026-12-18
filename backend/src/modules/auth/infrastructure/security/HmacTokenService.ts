@@ -29,7 +29,16 @@ export class HmacTokenService implements TokenService {
 
   issue(user: AuthUser): IssuedToken {
     const exp = Math.floor(this.now() / 1000) + this.ttlSeconds;
-    const payload: TokenPayload = { id: user.id, username: user.username, fullName: user.fullName, role: user.role, exp };
+    const payload: TokenPayload = {
+      id: user.id,
+      username: user.username,
+      fullName: user.fullName,
+      role: user.role,
+      branchId: user.branchId,
+      branchName: user.branchName,
+      permissions: [...user.permissions],
+      exp,
+    };
     const data = encode(JSON.stringify(payload));
     return { token: `${data}.${this.sign(data)}`, expiresAt: new Date(exp * 1000) };
   }
@@ -49,10 +58,24 @@ export class HmacTokenService implements TokenService {
       if (typeof payload.exp !== 'number' || payload.exp * 1000 <= this.now()) {
         return null;
       }
-      if (![payload.id, payload.username, payload.fullName, payload.role].every((v) => typeof v === 'string')) {
+      if (
+        ![payload.id, payload.username, payload.fullName, payload.role, payload.branchId, payload.branchName].every(
+          (v) => typeof v === 'string',
+        ) ||
+        !Array.isArray(payload.permissions) ||
+        !payload.permissions.every((p) => typeof p === 'string')
+      ) {
         return null;
       }
-      return { id: payload.id!, username: payload.username!, fullName: payload.fullName!, role: payload.role! };
+      return {
+        id: payload.id!,
+        username: payload.username!,
+        fullName: payload.fullName!,
+        role: payload.role!,
+        branchId: payload.branchId!,
+        branchName: payload.branchName!,
+        permissions: [...payload.permissions],
+      };
     } catch {
       return null;
     }

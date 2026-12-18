@@ -1,5 +1,6 @@
 import { createApp } from './app.js';
 import { env } from './config/env.js';
+import { disconnectPrismaClient } from './shared/infrastructure/prisma/prismaClient.js';
 
 const app = createApp();
 
@@ -10,11 +11,13 @@ const server = app.listen(env.port, '0.0.0.0', () => {
 const shutdown = (signal: string): void => {
   console.log(`Recibida señal ${signal}, cerrando servidor HTTP...`);
   server.close((err) => {
-    if (err) {
-      console.error('Error al cerrar el servidor HTTP:', err);
-      process.exit(1);
-    }
-    process.exit(0);
+    void disconnectPrismaClient().finally(() => {
+      if (err) {
+        console.error('Error al cerrar el servidor HTTP:', err);
+        process.exit(1);
+      }
+      process.exit(0);
+    });
   });
 };
 

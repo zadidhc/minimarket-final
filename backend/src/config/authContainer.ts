@@ -1,10 +1,12 @@
 import { randomBytes } from 'node:crypto';
+import { ROLES } from '../modules/auth/domain/User.js';
 import type { UserRepository } from '../modules/auth/application/ports/UserRepository.js';
 import { AuthService } from '../modules/auth/application/use-cases/AuthService.js';
 import { MemoryUserRepository } from '../modules/auth/infrastructure/persistence/MemoryUserRepository.js';
 import { PrismaUserRepository } from '../modules/auth/infrastructure/persistence/PrismaUserRepository.js';
 import { HmacTokenService } from '../modules/auth/infrastructure/security/HmacTokenService.js';
 import { ScryptPasswordHasher } from '../modules/auth/infrastructure/security/ScryptPasswordHasher.js';
+import { getPrismaClient } from '../shared/infrastructure/prisma/prismaClient.js';
 
 const DEFAULT_TTL_HOURS = 8;
 const DEMO_USERNAME = 'admin';
@@ -38,7 +40,18 @@ function memoryUsers(hasher: ScryptPasswordHasher): UserRepository {
   const ready = hasher.hash(password).then(
     (passwordHash) =>
       new MemoryUserRepository([
-        { id: '1', username, fullName: 'Administrador (memoria)', role: 'ADMINISTRADOR', status: 'ACTIVO', passwordHash },
+        {
+          id: '1',
+          username,
+          fullName: 'Administrador (memoria)',
+          role: ROLES.ADMINISTRADOR,
+          branchId: '1',
+          branchName: 'Tienda principal',
+          permissions: ['catalog:read', 'catalog:write'],
+          status: 'ACTIVO',
+          roleStatus: 'ACTIVO',
+          passwordHash,
+        },
       ]),
   );
   return { findByUsername: async (name) => (await ready).findByUsername(name) };
@@ -53,9 +66,8 @@ export function authService(): AuthService {
     return (instance = new AuthService(memoryUsers(hasher), hasher, tokens));
   }
   if (mode === 'prisma') {
-    const url = process.env.DATABASE_URL;
-    if (!url) throw new Error('DATABASE_URL no está configurada.');
-    return (instance = new AuthService(new PrismaUserRepository(url), hasher, tokens));
+    const db = getPrismaClient();
+    return (instance = new AuthService(new PrismaUserRepository(db), hasher, tokens));
   }
   throw new Error(`PERSISTENCE inválido: ${mode}`);
 }

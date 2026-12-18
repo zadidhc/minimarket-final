@@ -1,4 +1,12 @@
-export type SessionUser = { id: string; username: string; fullName: string; role: string };
+export type SessionUser = {
+  id: string;
+  username: string;
+  fullName: string;
+  role: string;
+  branchId?: string;
+  branchName?: string;
+  permissions?: string[];
+};
 export type Session = { token: string; expiresAt: string; user: SessionUser };
 
 const STORAGE_KEY = 'minimarket.session';

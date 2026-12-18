@@ -1,5 +1,5 @@
-import { PrismaClient, type Prisma } from '../../../../generated/prisma/client.js';
-import { PrismaPg } from '@prisma/adapter-pg';
+import type { Prisma, PrismaClient } from '../../../../generated/prisma/client.js';
+import { getPrismaClient } from '../../../../shared/infrastructure/prisma/prismaClient.js';
 import {
   DomainError,
   formatProductCode,
@@ -20,8 +20,8 @@ type ProductWithCategory = Prisma.productsGetPayload<{
 export class PrismaCatalogRepository implements CatalogRepository {
   private readonly db: PrismaClient;
 
-  constructor(url: string) {
-    this.db = new PrismaClient({ adapter: new PrismaPg({ connectionString: url }) });
+  constructor(dbOrUrl?: PrismaClient | string) {
+    this.db = typeof dbOrUrl === 'string' || dbOrUrl === undefined ? getPrismaClient(dbOrUrl) : dbOrUrl;
   }
 
   private parseId(rawId: string, label: string): bigint {

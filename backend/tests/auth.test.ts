@@ -1,13 +1,23 @@
 import type { AddressInfo } from 'node:net';
+import express from 'express';
 import { afterEach, describe, expect, it } from 'vitest';
 import { createApp } from '../src/app.js';
-import { AuthError } from '../src/modules/auth/domain/User.js';
+import { AuthError, ROLES } from '../src/modules/auth/domain/User.js';
+import { authErrorHandler, requireAuth, requireBranchScope, requirePermission, requireRole } from '../src/modules/auth/infrastructure/http/authRoutes.js';
 import { MemoryCatalogRepository } from '../src/modules/catalog/infrastructure/persistence/MemoryCatalogRepository.js';
 import { HmacTokenService } from '../src/modules/auth/infrastructure/security/HmacTokenService.js';
 import { ScryptPasswordHasher } from '../src/modules/auth/infrastructure/security/ScryptPasswordHasher.js';
 import { createTestAuth, TEST_SECRET, TEST_USER } from './helpers/auth.js';
 
-const user = { id: '1', username: 'cajero', fullName: 'Caja Principal', role: 'ADMINISTRADOR' };
+const user = {
+  id: '1',
+  username: 'cajero',
+  fullName: 'Caja Principal',
+  role: 'ADMINISTRADOR',
+  branchId: '1',
+  branchName: 'Tienda principal',
+  permissions: ['catalog:read', 'catalog:write'],
+};
 
 describe('ScryptPasswordHasher', () => {
   const hasher = new ScryptPasswordHasher();
@@ -60,12 +70,13 @@ describe('AuthService', () => {
     expect(auth.authenticate(session.token)).toEqual(user);
   });
 
-  it('rechaza contraseña incorrecta, usuario inexistente y usuario inactivo con el mismo mensaje', async () => {
+  it('rechaza contraseña incorrecta, usuario inexistente, usuario inactivo y rol inactivo con el mismo mensaje', async () => {
     const auth = await createTestAuth();
     const attempts: Array<[string, string]> = [
       [TEST_USER.username, 'incorrecta'],
       ['nadie', TEST_USER.password],
       ['antiguo', TEST_USER.password],
+      ['rolinactivo', TEST_USER.password],
     ];
     for (const [username, password] of attempts) {
       await expect(auth.login(username, password)).rejects.toMatchObject({
@@ -134,5 +145,59 @@ describe('API HTTP de autenticación', () => {
     expect(products.status).toBe(200);
 
     expect((await post(`${baseUrl}/api/auth/logout`, {}, session.token)).status).toBe(204);
+  });
+
+  it('protege mutaciones de catálogo por rol y aplica alcance por sucursal/permiso', async () => {
+    const baseUrl = await startTestServer();
+    const cajeroLogin = await post(`${baseUrl}/api/auth/login`, { username: 'vendedor', password: TEST_USER.password });
+    expect(cajeroLogin.status).toBe(200);
+    const { token: cajeroToken } = (await cajeroLogin.json()) as { token: string };
+
+    // Cajero puede leer productos/categorías, pero recibe 403 al intentar crear producto.
+    expect((await fetch(`${baseUrl}/api/products`, { headers: { Authorization: `Bearer ${cajeroToken}` } })).status).toBe(200);
+    const forbiddenCreate = await post(
+      `${baseUrl}/api/products`,
+      {
+        categoryId: '1',
+        name: 'Intento sin permiso',
+        unitOfMeasure: 'NIU',
+        salePrice: 5,
+        tracksExpiration: false,
+        defaultVatAffectation: 'GRAVADO',
+      },
+      cajeroToken,
+    );
+    expect(forbiddenCreate.status).toBe(403);
+
+    // Verificar middlewares requireRole, requirePermission y requireBranchScope.
+    const authSvc = await createTestAuth();
+    const scopedApp = express();
+    scopedApp.use(express.json());
+    scopedApp.get(
+      '/branches/:branchId/stock',
+      requireAuth(authSvc),
+      requireRole(ROLES.ADMINISTRADOR, ROLES.ALMACENERO),
+      requirePermission('inventory:write'),
+      requireBranchScope((req) => String(req.params.branchId)),
+      (_req, res) => res.json({ ok: true }),
+    );
+    scopedApp.use(authErrorHandler);
+
+    const server = await new Promise<ReturnType<typeof scopedApp.listen>>((resolve) => {
+      const s = scopedApp.listen(0, '127.0.0.1', () => resolve(s));
+    });
+    servers.push(server);
+    const scopedUrl = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
+
+    const almSession = await authSvc.login('almacenero', TEST_USER.password);
+    expect(
+      (await fetch(`${scopedUrl}/branches/2/stock`, { headers: { Authorization: `Bearer ${almSession.token}` } })).status,
+    ).toBe(200);
+    expect(
+      (await fetch(`${scopedUrl}/branches/1/stock`, { headers: { Authorization: `Bearer ${almSession.token}` } })).status,
+    ).toBe(403);
+    expect(
+      (await fetch(`${scopedUrl}/branches/2/stock`, { headers: { Authorization: `Bearer ${cajeroToken}` } })).status,
+    ).toBe(403);
   });
 });

@@ -1,5 +1,5 @@
 import { Router, type NextFunction, type Request, type RequestHandler, type Response } from 'express';
-import { AuthError, type AuthUser } from '../../domain/User.js';
+import { AuthError, ROLES, type AuthUser } from '../../domain/User.js';
 import type { AuthService } from '../../application/use-cases/AuthService.js';
 
 const bearerToken = (req: Request): string | undefined => {
@@ -8,11 +8,75 @@ const bearerToken = (req: Request): string | undefined => {
   return scheme?.toLowerCase() === 'bearer' && token ? token : undefined;
 };
 
+function currentAuthUser(res: Response): AuthUser {
+  const user = res.locals.user as AuthUser | undefined;
+  if (!user) {
+    throw new AuthError('Tu sesión no es válida o expiró. Inicia sesión nuevamente.', 401);
+  }
+  return user;
+}
+
 /** Middleware: exige un token válido y deja el usuario en res.locals.user. */
 export function requireAuth(service: AuthService): RequestHandler {
   return (req, res, next) => {
     try {
       res.locals.user = service.authenticate(bearerToken(req));
+      next();
+    } catch (error) {
+      next(error);
+    }
+  };
+}
+
+/** Middleware: exige que el usuario autenticado tenga uno de los roles permitidos. */
+export function requireRole(...allowedRoles: string[]): RequestHandler {
+  return (_req, res, next) => {
+    try {
+      const user = currentAuthUser(res);
+      if (!allowedRoles.includes(user.role)) {
+        throw new AuthError('No tienes permiso para realizar esta operación.', 403);
+      }
+      next();
+    } catch (error) {
+      next(error);
+    }
+  };
+}
+
+/** Middleware: exige que el rol del usuario posea al menos todos los permisos requeridos. */
+export function requirePermission(...requiredPermissions: string[]): RequestHandler {
+  return (_req, res, next) => {
+    try {
+      const user = currentAuthUser(res);
+      const granted = new Set(user.permissions);
+      if (!requiredPermissions.every((perm) => granted.has(perm))) {
+        throw new AuthError('No tienes los permisos necesarios para esta operación.', 403);
+      }
+      next();
+    } catch (error) {
+      next(error);
+    }
+  };
+}
+
+/**
+ * Middleware: restringe la operación a la sucursal asignada al usuario,
+ * salvo para ADMINISTRADOR que puede operar sobre cualquier sucursal.
+ */
+export function requireBranchScope(
+  resolveTargetBranchId: (req: Request) => string | undefined,
+): RequestHandler {
+  return (req, res, next) => {
+    try {
+      const user = currentAuthUser(res);
+      if (user.role === ROLES.ADMINISTRADOR) {
+        next();
+        return;
+      }
+      const targetBranchId = resolveTargetBranchId(req);
+      if (targetBranchId && targetBranchId !== user.branchId) {
+        throw new AuthError('No puedes operar sobre una sucursal distinta a la asignada.', 403);
+      }
       next();
     } catch (error) {
       next(error);

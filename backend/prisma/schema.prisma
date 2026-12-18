@@ -42,6 +42,7 @@ model branches {
   districts                                                       districts?        @relation(fields: [ubigeo_code], references: [code], onDelete: NoAction, onUpdate: NoAction, map: "branches_ubigeo_district_fk")
   cash_registers                                                  cash_registers[]
   inventories                                                     inventories[]
+  receipt_series                                                  receipt_series[]
   stock_receipts                                                  stock_receipts[]
   stock_transfers_stock_transfers_destination_branch_idTobranches stock_transfers[] @relation("stock_transfers_destination_branch_idTobranches")
   stock_transfers_stock_transfers_origin_branch_idTobranches      stock_transfers[] @relation("stock_transfers_origin_branch_idTobranches")
@@ -143,6 +144,7 @@ model inventories {
   product_id          BigInt
   quantity_on_hand    Decimal               @default(0) @db.Decimal(7, 3)
   minimum_stock       Decimal               @default(0) @db.Decimal(7, 3)
+  average_unit_cost   Decimal               @default(0) @db.Decimal(14, 4)
   batches             batches[]
   branches            branches              @relation(fields: [branch_id], references: [id], onUpdate: NoAction)
   products            products              @relation(fields: [product_id], references: [id], onUpdate: NoAction)
@@ -166,6 +168,7 @@ model inventory_movements {
   sale_item_id           BigInt?
   stock_receipt_item_id  BigInt?
   stock_transfer_item_id BigInt?
+  unit_cost              Decimal               @db.Decimal(14, 4)
   batches                batches?              @relation(fields: [inventory_id, batch_id], references: [inventory_id, id], onUpdate: NoAction, map: "fk_inventory_movements_batch_inventory")
   inventories            inventories           @relation(fields: [inventory_id], references: [id], onUpdate: NoAction)
   sale_items             sale_items?           @relation(fields: [sale_item_id], references: [id], onDelete: Restrict, onUpdate: NoAction, map: "inventory_movements_sale_item_id_fk")
@@ -301,6 +304,7 @@ model receipt_series {
   last_number       BigInt              @default(0)
   is_active         Boolean             @default(true)
   receipt_documents receipt_documents[]
+  branches          branches            @relation(fields: [branch_id], references: [id], onUpdate: NoAction)
 
   @@unique([branch_id, receipt_type], map: "receipt_series_branch_type_uq")
   @@unique([receipt_type, series], map: "receipt_series_type_series_uq")

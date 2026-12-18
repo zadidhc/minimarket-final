@@ -1,14 +1,26 @@
+export const ROLES = {
+  ADMINISTRADOR: 'ADMINISTRADOR',
+  ALMACENERO: 'ALMACENERO',
+  CAJERO: 'CAJERO',
+} as const;
+
+export type RoleName = (typeof ROLES)[keyof typeof ROLES];
+
 /** Usuario autenticado tal como lo conoce el resto del sistema (sin datos sensibles). */
 export interface AuthUser {
   id: string;
   username: string;
   fullName: string;
   role: string;
+  branchId: string;
+  branchName: string;
+  permissions: string[];
 }
 
 /** Datos que el puerto de persistencia entrega para validar credenciales. */
 export interface UserCredentials extends AuthUser {
   status: string;
+  roleStatus?: string;
   passwordHash: string;
 }
 
