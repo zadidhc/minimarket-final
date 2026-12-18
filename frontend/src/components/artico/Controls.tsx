@@ -59,7 +59,7 @@ export function FieldHelp({title,children}:{title:string;children:ReactNode}){
     return()=>{document.removeEventListener('pointerdown',outside);document.removeEventListener('keydown',escape,true)};
   },[open]);
   return <span ref={root} className="artico-info-wrap">
-    <button type="button" className="artico-info-trigger" ref={trigger} aria-label={t('Información:')+' '+t(title)} aria-expanded={open} aria-controls={id} onClick={()=>setOpen(v=>!v)}>
+    <button type="button" className="artico-info-trigger" ref={trigger} aria-label={t('Información:')+' '+t(title)} aria-expanded={open} aria-controls={open?id:undefined} onClick={()=>setOpen(v=>!v)}>
       <Symbol name="info"/>
     </button>
     {open&&<span id={id} className="artico-info-popover" role="region" aria-label={t(title)}>

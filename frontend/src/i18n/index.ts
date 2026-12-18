@@ -1,16 +1,39 @@
 import {useSyncExternalStore} from 'react';
 import messages from './en.json';
-export type Locale='es'|'en';
+import {LocaleStrategyFactory,LocalizationService,isValidExchangeRate,type Locale,type DisplayCurrency} from './LocaleFormattingStrategy';
+export type {Locale,DisplayCurrency} from './LocaleFormattingStrategy';
 const key='minimarket.locale';
 function initial():Locale{try{return localStorage.getItem(key)==='en'?'en':'es'}catch{return 'es'}}
 let locale:Locale=initial();
+const localization=new LocalizationService(LocaleStrategyFactory.create(locale));
 const listeners=new Set<()=>void>();
+const currencyKey='minimarket.currencyReference.v1';
+type CurrencyPreference={readonly currency:DisplayCurrency;readonly rate:number|null};
+function initialCurrency():CurrencyPreference{
+  try{
+    const saved=JSON.parse(localStorage.getItem(currencyKey)||'null');
+    const rate=isValidExchangeRate(saved?.rate)?saved.rate:null;
+    return {currency:saved?.currency==='USD'&&rate!==null?'USD':'PEN',rate};
+  }catch{return {currency:'PEN',rate:null}}
+}
+let currencyPreference:CurrencyPreference=initialCurrency();
+const currencyListeners=new Set<()=>void>();
+const getCurrencyPreference=()=>currencyPreference;
+function subscribeCurrency(fn:()=>void){currencyListeners.add(fn);return()=>{currencyListeners.delete(fn)}}
+export function useCurrencyPreference(){return useSyncExternalStore(subscribeCurrency,getCurrencyPreference,getCurrencyPreference)}
+export const getDisplayCurrency=()=>currencyPreference.currency;
+export function setCurrencyPreference(currency:DisplayCurrency,rate:number|null=currencyPreference.rate){
+  if(currency==='USD'&&!isValidExchangeRate(rate))return false;
+  currencyPreference={currency,rate:isValidExchangeRate(rate)?rate:null};
+  try{localStorage.setItem(currencyKey,JSON.stringify(currencyPreference))}catch{/* optional persistence */}
+  currencyListeners.forEach(fn=>fn());return true;
+}
 const dictionary:Record<string,string>=messages;
-function apply(){document.documentElement.lang=locale==='en'?'en':'es-PE'}
+function apply(){document.documentElement.lang=localization.languageTag}
 apply();
 export function setLocale(next:Locale){
  if(next===locale)return;
- locale=next;try{localStorage.setItem(key,next)}catch{/* optional persistence */}
+ locale=next;localization.setStrategy(LocaleStrategyFactory.create(next));try{localStorage.setItem(key,next)}catch{/* optional persistence */}
  apply();listeners.forEach(fn=>fn());
 }
 export function getLocale(){return locale}
@@ -37,4 +60,10 @@ export function t(value:string):string {
  for(const [pattern,format] of patterns){const match=value.match(pattern);if(match)return format(match)}
  return value;
 }
-export const localDateLocale=()=>locale==='en'?'en-PE':'es-PE';
+export const localDateLocale=()=>localization.regionalTag;
+const numeric=(value:unknown):number|null=>value==null||value===''?null:Number.isFinite(Number(value))?Number(value):null;
+export function formatCurrency(value:unknown,fractionDigits=2):string{const n=numeric(value);return n===null?'—':currencyPreference.currency==='USD'&&currencyPreference.rate!==null?localization.formatReferenceCurrency(n,currencyPreference.rate,fractionDigits):localization.formatCurrency(n,fractionDigits)}
+export function formatNumber(value:unknown,options?:Intl.NumberFormatOptions):string{const n=numeric(value);return n===null?'—':localization.formatNumber(n,options)}
+export const formatDate=(value:Date,options?:Intl.DateTimeFormatOptions)=>localization.formatDate(value,options);
+export const formatCalendarDate=(value:unknown)=>localization.formatCalendarDate(String(value??''));
+export const formatBusinessTimestamp=(value:unknown)=>localization.formatBusinessTimestamp(String(value??''));

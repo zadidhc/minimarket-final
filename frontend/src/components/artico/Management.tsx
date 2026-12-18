@@ -1,4 +1,4 @@
-import {t,useLocale,localDateLocale} from '../../i18n';
+import {t,formatCurrency,formatNumber,formatDate,formatCalendarDate,formatBusinessTimestamp,getDisplayCurrency} from '../../i18n';
 import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import { authHeader, notifySessionExpired } from '../../auth/session';
 import { Symbol } from './ArticoShell';
@@ -17,8 +17,8 @@ export async function readApi<T>(url:string):Promise<T>{
 }
 const s=(v:unknown)=>v==null||v===''?'—':String(v);
 const n=(v:unknown)=>Number(v)||0;
-const fmt=(v:unknown)=>'S/ '+new Intl.NumberFormat(localDateLocale(),{minimumFractionDigits:2,maximumFractionDigits:2}).format(n(v));
-const day=()=>new Intl.DateTimeFormat(localDateLocale(),{dateStyle:'full',timeZone:'America/Lima'}).format(new Date());
+const fmt=formatCurrency;
+const day=()=>formatDate(new Date(),{dateStyle:'full'});
 export function Status({value}:{value:unknown}) { return <StatusBadge value={s(value)}/>; }
 export function Title({title,text,action}:{title:string;text:string;action?:ReactNode}){
   return <div className="artico-page-title"><div><h1>{t(title)}</h1><p>{t(text)}</p></div>{action}</div>
@@ -27,7 +27,7 @@ function Card({label,value,icon,kind='plain',detail}:{label:string;value:string;
   return <article className="artico-kpi"><div><p>{t(label)}</p><strong>{value}</strong></div><div className={'artico-kpi-icon '+kind}><Symbol name={icon}/></div><small>{t(detail)}</small></article>
 }
 export function GridTable({cols,rows,empty='Sin registros para esta consulta.'}:{cols:{key:string;label:string;render?:(row:Row)=>ReactNode}[];rows:Row[];empty?:string}){
-  return <div className="artico-table"><table><thead><tr>{cols.map(c=><th key={c.key} scope="col">{t(c.label)}</th>)}</tr></thead><tbody>{rows.map((row,i)=><tr key={String(row.id??i)}>{cols.map(c=><td key={c.key}>{c.render?c.render(row):['role','receipt_type','status','state','method','tax_regime','tax_configuration'].includes(c.key)?t(s(row[c.key])):s(row[c.key])}</td>)}</tr>)}</tbody></table>{!rows.length&&<div className="artico-empty"><Symbol name="inbox"/><p>{t(empty)}</p></div>}</div>
+  return <div className="artico-table"><table><thead><tr>{cols.map(c=><th key={c.key} scope="col">{t(c.label)}</th>)}</tr></thead><tbody>{rows.map((row,i)=><tr key={String(row.id??i)}>{cols.map(c=><td key={c.key}>{c.render?c.render(row):['quantity','minimum','last_number'].includes(c.key)?formatNumber(row[c.key]):c.key==='average_cost'?formatCurrency(row[c.key],4):c.key==='expires'?formatCalendarDate(row[c.key]):c.key==='date'?formatBusinessTimestamp(row[c.key]):['role','receipt_type','status','state','method','tax_regime','tax_configuration'].includes(c.key)?t(s(row[c.key])):s(row[c.key])}</td>)}</tr>)}</tbody></table>{!rows.length&&<div className="artico-empty"><Symbol name="inbox"/><p>{t(empty)}</p></div>}</div>
 }
 const alertCols=[{key:'branch',label:'Sucursal'},{key:'type',label:'Tipo'},{key:'detail',label:'Detalle'},{key:'state',label:'Estado',render:(r:Row)=><Status value={r.state}/>}];
 function Panel({title,children,sub,action}:{title:string;children:ReactNode;sub?:string;action?:ReactNode}){
@@ -41,19 +41,19 @@ export function Dashboard({data,navigate}:{data:Overview;navigate:(s:string)=>vo
   return <>
     <Title title={t("Dashboard operativo")} text={t('Resumen consolidado de ventas, inventario crítico y comprobantes — ')+day()}/>
     <div className="artico-kpis">
-      <Card label={t("Ventas del día")} value={fmt(m.sales)} icon="payments" kind="info" detail={n(m.sales_count)+' '+t('ventas completadas del día')}/>
-      <Card label={t("Productos con stock bajo")} value={s(m.low_stock)} icon="warning" kind="warn" detail={t("Existencias por debajo del mínimo")}/>
-      <Card label={t("Lotes por vencer")} value={s(m.expiring)} icon="schedule" kind="warn" detail={t("Vencimiento en los próximos 7 días")}/>
-      <Card label={t("Lotes vencidos")} value={s(m.expired)} icon="error" kind="bad" detail={t("Lotes vencidos con saldo disponible")}/>
-      <Card label={t("Turnos abiertos")} value={s(m.open_shifts)+' / '+s(m.registers)} icon="check_circle" kind="good" detail={t("Turnos abiertos / cajas activas")}/>
-      <Card label={t("Comprobantes rechazados")} value={s(m.rejected)} icon="error" kind="bad" detail={t("Documentos vigentes rechazados")}/>
+      <Card label={t("Ventas del día")} value={fmt(m.sales)} icon="payments" kind="info" detail={formatNumber(m.sales_count)+' '+t('ventas completadas del día')}/>
+      <Card label={t("Productos con stock bajo")} value={formatNumber(m.low_stock)} icon="warning" kind="warn" detail={t("Existencias por debajo del mínimo")}/>
+      <Card label={t("Lotes por vencer")} value={formatNumber(m.expiring)} icon="schedule" kind="warn" detail={t("Vencimiento en los próximos 7 días")}/>
+      <Card label={t("Lotes vencidos")} value={formatNumber(m.expired)} icon="error" kind="bad" detail={t("Lotes vencidos con saldo disponible")}/>
+      <Card label={t("Turnos abiertos")} value={formatNumber(m.open_shifts)+' / '+formatNumber(m.registers)} icon="check_circle" kind="good" detail={t("Turnos abiertos / cajas activas")}/>
+      <Card label={t("Comprobantes rechazados")} value={formatNumber(m.rejected)} icon="error" kind="bad" detail={t("Documentos vigentes rechazados")}/>
     </div>
     <div className="artico-charts">
-      <Panel title={t("Ventas por sucursal (Hoy)")} sub={t("Montos de ventas completadas en soles (PEN)")} action={<strong>{fmt(m.sales)}</strong>}>
+      <Panel title={t("Ventas por sucursal (Hoy)")} sub={t(getDisplayCurrency()==='USD'?"Montos de ventas en USD referenciales":"Montos de ventas completadas en soles (PEN)")} action={<strong>{fmt(m.sales)}</strong>}>
         <div className="artico-bars">{data.byBranch.map((r,i)=><div key={i} className="artico-bar-row"><div><span>{s(r.name)}</span><strong>{fmt(r.total)}</strong></div><div className="artico-track"><span style={{width:(n(r.total)/max*100)+'%'}}/></div></div>)}</div>
       </Panel>
       <Panel title={t("Ventas por medio de pago")} sub={t("Distribución de importes aplicados")}>
-        {paymentTotal>0?<div className="artico-donut-layout"><div className="artico-donut" style={{background:'conic-gradient('+stops.join(',')+')'}}><div><strong>{data.byPayment.reduce((a,r)=>a+n(r.count),0)}</strong><small>{t("pagos")}</small></div></div><div className="artico-legend">{data.byPayment.map((r,i)=><div key={i}><span style={{background:colors[i%colors.length]}}/><strong>{t(s(r.method))}</strong><small>{fmt(r.total)}</small></div>)}</div></div>:<div className="artico-empty"><Symbol name="pie_chart"/><p>{t("Aún no hay pagos registrados hoy.")}</p></div>}
+        {paymentTotal>0?<div className="artico-donut-layout"><div className="artico-donut" style={{background:'conic-gradient('+stops.join(',')+')'}}><div><strong>{formatNumber(data.byPayment.reduce((a,r)=>a+n(r.count),0))}</strong><small>{t("pagos")}</small></div></div><div className="artico-legend">{data.byPayment.map((r,i)=><div key={i}><span style={{background:colors[i%colors.length]}}/><strong>{t(s(r.method))}</strong><small>{fmt(r.total)}</small></div>)}</div></div>:<div className="artico-empty"><Symbol name="pie_chart"/><p>{t("Aún no hay pagos registrados hoy.")}</p></div>}
       </Panel>
     </div>
     <Panel title={t("Alertas operativas")} action={<button className="artico-text-button" onClick={()=>navigate('/reportes')}>{t("Ver todas en Reportes")} <Symbol name="arrow_forward"/></button>}>
@@ -63,12 +63,12 @@ export function Dashboard({data,navigate}:{data:Overview;navigate:(s:string)=>vo
 }
 const statusCol={key:'status',label:'Estado',render:(r:Row)=><Status value={r.status}/>};
 const cols=(...fields:[string,string][])=>fields.map(([key,label])=>({key,label}));
-function downloadCSV(rows:Row[],fields:{key:string;label:string}[]){
+function downloadCSV(rows:Row[],fields:{key:string;label:string}[],filename='ventas-del-dia.csv'){
   // Escape formulas and quote all fields for spreadsheet import.
   const quote=(value:unknown)=>{let text=value==null?'':String(value);if(/^[=+\-@\t\r]/.test(text))text="'"+text;return '"'+text.replace(/"/g,'""')+'"'};
   const csv='\uFEFF'+[fields.map(f=>quote(t(f.label))).join(';'),...rows.map(r=>fields.map(f=>quote(r[f.key])).join(';'))].join('\r\n');
   const url=URL.createObjectURL(new Blob([csv],{type:'text/csv;charset=utf-8'}));
-  const a=document.createElement('a');a.href=url;a.download='ventas-del-dia.csv';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);
+  const a=document.createElement('a');a.href=url;a.download=filename;a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);
 }
 export function AdminPage({path,data,branch,navigate}:{path:string;data:Overview;branch:string;navigate:(s:string)=>void}){
   const [query,setQuery]=useState('');
@@ -90,19 +90,44 @@ export function AdminPage({path,data,branch,navigate}:{path:string;data:Overview
   if(path==='/sucursales')return <><Title title={t("Sucursales")} text={t("Locales, establecimientos, ubigeo y configuración tributaria.")}/><div className="artico-filters"><label>{t("Buscar")}<input value={query} placeholder={t("Código o nombre")} onChange={e=>setQuery(e.target.value)}/></label><label>{t("Estado")}<select value={status} onChange={e=>setStatus(e.target.value)}><option value="">{t("Todos")}</option><option value="ACTIVA">{t('ACTIVA')}</option><option value="INACTIVA">{t('INACTIVA')}</option></select></label></div><GridTable rows={search(data.branches.filter(r=>!branch||r.id===branch))} cols={[...cols(['code','Código'],['name','Nombre'],['address','Dirección'],['district','Distrito'],['establishment_code','Estab. SUNAT'],['tax_configuration','Configuración']),statusCol]}/></>;
   if(path==='/negocio')return <><Title title={t("Negocio")} text={t("Información registrada del negocio y sus datos tributarios.")}/><Panel title={t("Información general")}><dl className="artico-detail-grid">{cols(['trade_name','Nombre comercial'],['legal_name','Razón social'],['ruc','RUC'],['tax_address','Domicilio fiscal'],['tax_regime','Régimen tributario'],['phone','Teléfono'],['email','Correo']).map(f=><div key={f.key}><dt>{t(f.label)}</dt><dd>{s(data.business?.[f.key])}</dd></div>)}</dl></Panel></>;
   if(path==='/cajas')return <><Title title={t("Cajas")} text={t("Consulta las cajas registradoras, sus turnos y series de comprobantes.")}/><Panel title={t("Cajas registradoras")}><GridTable rows={data.registers} cols={[...cols(['code','Código'],['name','Caja'],['branch','Sucursal']),statusCol,{key:'open',label:'Turno',render:r=><Status value={r.open?'ABIERTO':'CERRADO'}/>} ]}/></Panel><Panel title={t("Series por sucursal")}><GridTable rows={data.series} cols={[...cols(['branch','Sucursal'],['receipt_type','Tipo'],['series','Serie'],['last_number','Último número']),{key:'is_active',label:'Estado',render:r=><Status value={r.is_active?'ACTIVA':'INACTIVA'}/>} ]}/></Panel></>;
-  const fields=cols(['number','Venta'],['date','Fecha'],['branch','Sucursal'],['total','Total (S/)']);
-  return <><Title title={t("Reportes")} text={t("Ventas completadas y alertas operativas del ámbito seleccionado.")} action={<button className="artico-primary" disabled={!data.report.length} onClick={()=>downloadCSV(data.report,fields)}><Symbol name="download"/> {t("Exportar CSV")}</button>}/><div className="artico-kpis report-kpis"><Card label={t("Ventas del día")} value={fmt(data.metrics.sales)} icon="payments" kind="info" detail={t("Total de venta, con impuestos")}/><Card label={t("Operaciones")} value={s(data.metrics.sales_count)} icon="receipt_long" detail={t("Ventas completadas")}/></div><Panel title={t("Ventas del día")} sub={t("Últimos 200 registros")}><GridTable rows={data.report} cols={[...fields.slice(0,-1),{key:'total',label:'Total',render:r=>fmt(r.total)}]} empty={t("Todavía no hay ventas completadas hoy.")}/></Panel><Panel title={t("Alertas operativas")}><GridTable rows={data.alerts} cols={alertCols}/></Panel></>;
+  return <ReportsPage data={data}/>;
 }
+function ReportsPage({data}:{data:Overview}){
+  const [tab,setTab]=useState<'sales'|'inventory'|'cash'|'receipts'>('sales');
+  const [filters,setFilters]=useState(false);const [query,setQuery]=useState('');
+  const tabs=[{id:'sales',label:'Ventas'},{id:'inventory',label:'Inventario'},{id:'cash',label:'Caja'},{id:'receipts',label:'Comprobantes'}] as const;
+  const fields=tab==='sales'?cols(['number','Venta'],['date','Fecha'],['branch','Sucursal'],['total','Total (PEN)'],['status','Estado']):(tab==='inventory'||tab==='receipts')?cols(['branch','Sucursal'],['type','Tipo'],['detail','Detalle'],['state','Estado']):cols(['code','Código'],['name','Caja'],['branch','Sucursal'],['status','Estado'],['shift','Turno']);
+  const source:Row[]=tab==='sales'?data.report:tab==='inventory'?data.alerts.filter(r=>r.type!=='Comprobante'):tab==='receipts'?data.alerts.filter(r=>r.type==='Comprobante'):data.registers.map(r=>({...r,shift:r.open?'ABIERTO':'CERRADO'}));
+  const rows=source.filter(r=>!query.trim()||Object.values(r).some(v=>s(v).toLocaleLowerCase().includes(query.trim().toLocaleLowerCase())));
+  const tableCols=fields.map(f=>f.key==='total'?{...f,label:getDisplayCurrency()==='USD'?'Total (USD referencial)':f.label,render:(r:Row)=>fmt(r.total)}:['status','state','shift'].includes(f.key)?{...f,render:(r:Row)=><Status value={r[f.key]}/>} : f);
+  return <section className="artico-reports" aria-labelledby="report-heading">
+    <div className="report-heading"><h1 id="report-heading">{t("Reportes")}</h1><button type="button" className="artico-btn report-outline" aria-expanded={filters} aria-controls={filters?'report-filters':undefined} onClick={()=>setFilters(v=>!v)}><Symbol name="tune"/>{t("Filtros")}</button></div>
+    <div className="report-tabs" role="group" aria-label={t("Tipo de reporte")}>{tabs.map(item=><button key={item.id} type="button" aria-pressed={tab===item.id} onClick={()=>{setTab(item.id);setQuery('')}}>{t(item.label)}</button>)}</div>
+    {filters&&<div className="artico-filters" id="report-filters"><label>{t("Buscar en el reporte")}<input value={query} onChange={e=>setQuery(e.target.value)} placeholder={t("Número, sucursal o detalle")}/></label><button type="button" className="artico-btn" onClick={()=>setQuery('')}>{t("Limpiar")}</button></div>}
+    <div className="report-actions"><button type="button" className="artico-btn report-outline" disabled={!rows.length} onClick={()=>window.print()} title={t("Imprimir o guardar como PDF")}><Symbol name="picture_as_pdf"/>{t("Exportar PDF")}</button><button type="button" className="artico-primary" disabled={!rows.length} onClick={()=>downloadCSV(rows,fields,tab==='sales'?'ventas-del-dia.csv':tab==='inventory'?'alertas-inventario.csv':tab==='receipts'?'comprobantes-rechazados.csv':'cajas.csv')}><Symbol name="table_view"/>{t("CSV para Excel")}</button></div>
+    <p className="report-description">{t(tab==='sales'?"Ventas completadas hoy · últimos 200 registros":tab==='inventory'?"Alertas de stock y vencimiento":tab==='receipts'?"Comprobantes rechazados":"Estado de cajas y turnos")}</p>
+    <div className="report-desktop"><GridTable rows={rows} cols={tableCols}/></div>
+    <ul className="report-mobile-list" aria-label={t("Resultados del reporte")}>
+      {rows.map((r,i)=><li key={String(r.id??i)} className="report-record">
+      <div className="report-record-top"><strong>{tab==='sales'?t('Venta')+' '+s(r.number):(tab==='inventory'||tab==='receipts')?t(s(r.type)):s(r.code)+' — '+s(r.name)}</strong><Status value={(tab==='inventory'||tab==='receipts')?r.state:tab==='cash'?r.shift:r.status}/></div>
+      <p>{s(r.branch)}{tab==='sales'?' · '+formatBusinessTimestamp(r.date):''}</p>
+      {tab==='sales'?<strong className="report-record-total">{fmt(r.total)}</strong>:(tab==='inventory'||tab==='receipts')?<p>{s(r.detail)}</p>:<Status value={r.status}/>}</li>)}
+      {!rows.length&&<li className="artico-empty">{t("Sin registros para esta consulta.")}</li>}
+    </ul>
+    <p className="report-result-count" role="status">{formatNumber(rows.length)} {t("registros")}</p>
+  </section>;
+}
+
 export function InventoryPage(){
   const [rows,setRows]=useState<Row[]>([]);const [query,setQuery]=useState('');const [error,setError]=useState('');const [loading,setLoading]=useState(true);const [selected,setSelected]=useState<Row|null>(null);
   useEffect(()=>{let alive=true;readApi<Row[]>('/api/workspace/inventory').then(r=>{if(alive)setRows(r)}).catch(e=>{if(alive)setError(e.message)}).finally(()=>{if(alive)setLoading(false)});return()=>{alive=false}},[]);
   return <><Title title={t("Existencias por sucursal")} text={t("Consulta stock, mínimos, costos promedio y lotes de tu sucursal.")}/><div className="artico-filters"><label>{t("Buscar producto")}<input value={query} onChange={e=>setQuery(e.target.value)} placeholder={t("Código, nombre o categoría")}/></label></div>
-    {error?<div className="alert" role="alert">{t(error)}</div>:loading?<div className="loading-state">{t("Consultando existencias…")}</div>:<GridTable rows={rows.filter(r=>[r.code,r.name,r.category].some(v=>s(v).toLowerCase().includes(query.toLowerCase())))} cols={[...cols(['code','Código'],['name','Producto'],['category','Categoría'],['quantity','Stock'],['minimum','Mínimo'],['average_cost','Costo promedio']),{key:'detail',label:'Detalle',render:r=><button className="artico-text-button" onClick={()=>setSelected(r)}>{t("Ver detalle")}</button>}]} empty={t("No hay existencias registradas para esta sucursal.")}/>}
-    {selected&&<Panel title={s(selected.name)} action={<button className="artico-text-button" onClick={()=>setSelected(null)}>{t("Cerrar detalle")}</button>}><p>Stock: {s(selected.quantity)} · {t('Costo promedio')}: S/ {s(selected.average_cost)}</p>{selected.tracks_expiration?<GridTable rows={Array.isArray(selected.lots)?selected.lots as Row[]:[]} cols={cols(['code','Lote'],['expires','Vencimiento'],['quantity','Disponible'])}/>:<p>{t("Este producto no controla vencimiento.")}</p>}</Panel>}</>
+    {error?<div className="alert" role="alert">{t(error)}</div>:loading?<div className="loading-state" role="status">{t("Consultando existencias…")}</div>:<GridTable rows={rows.filter(r=>[r.code,r.name,r.category].some(v=>s(v).toLowerCase().includes(query.toLowerCase())))} cols={[...cols(['code','Código'],['name','Producto'],['category','Categoría'],['quantity','Stock'],['minimum','Mínimo'],['average_cost','Costo promedio']),{key:'detail',label:'Detalle',render:r=><button className="artico-text-button" onClick={()=>setSelected(r)}>{t("Ver detalle")}</button>}]} empty={t("No hay existencias registradas para esta sucursal.")}/>}
+    {selected&&<Panel title={s(selected.name)} action={<button className="artico-text-button" onClick={()=>setSelected(null)}>{t("Cerrar detalle")}</button>}><p>{t("Stock")}: {formatNumber(selected.quantity)} · {t("Costo promedio")}: {formatCurrency(selected.average_cost,4)}</p>{selected.tracks_expiration?<GridTable rows={Array.isArray(selected.lots)?selected.lots as Row[]:[]} cols={cols(['code','Lote'],['expires','Vencimiento'],['quantity','Disponible'])}/>:<p>{t("Este producto no controla vencimiento.")}</p>}</Panel>}</>
 }
 export function PricesPage(){
   const [query,setQuery]=useState('');const [page,setPage]=useState(1);const [data,setData]=useState<{items:Row[];total:number}>({items:[],total:0});const [error,setError]=useState('');const [loading,setLoading]=useState(true);
   useEffect(()=>{let active=true;setLoading(true);setError('');readApi<{items:Row[];total:number}>('/api/products?status=ACTIVO&pageSize=10&page='+page+'&q='+encodeURIComponent(query)).then(d=>{if(active)setData(d)}).catch(e=>{if(active)setError(e.message)}).finally(()=>{if(active)setLoading(false)});return()=>{active=false}},[query,page]);
   const rows=useMemo(()=>Array.isArray(data.items)?data.items:[],[data]);
-  return <><Title title={t("Consulta de precios")} text={t("Productos activos del catálogo. Consulta el precio de venta y promociones.")}/><div className="artico-filters"><label>{t("Buscar producto")}<input value={query} onChange={e=>{setQuery(e.target.value);setPage(1)}} placeholder={t("Código, nombre o código de barras")}/></label></div>{loading?<div className="loading-state">{t("Consultando catálogo…")}</div>:error?<div className="alert">{t(error)}</div>:<GridTable rows={rows} cols={[...cols(['code','Código'],['name','Producto'],['categoryName','Categoría']),{key:'salePrice',label:'Precio normal',render:r=>fmt(r.salePrice)},{key:'promotionalPrice',label:'Precio promocional',render:r=>r.promotionalPrice!=null&&new Date(String(r.promotionStartAt)).getTime()<=Date.now()&&Date.now()<=new Date(String(r.promotionEndAt)).getTime()?fmt(r.promotionalPrice):'—'}]}/>}<div className="artico-pagination"><button disabled={page<=1} onClick={()=>setPage(v=>v-1)}>{t("Anterior")}</button><span>{t("Página")} {page}</span><button disabled={page*10>=data.total} onClick={()=>setPage(v=>v+1)}>{t("Siguiente")}</button></div></>
+  return <><Title title={t("Consulta de precios")} text={t("Productos activos del catálogo. Consulta el precio de venta y promociones.")}/><div className="artico-filters"><label>{t("Buscar producto")}<input value={query} onChange={e=>{setQuery(e.target.value);setPage(1)}} placeholder={t("Código, nombre o código de barras")}/></label></div>{loading?<div className="loading-state" role="status">{t("Consultando catálogo…")}</div>:error?<div className="alert" role="alert">{t(error)}</div>:<GridTable rows={rows} cols={[...cols(['code','Código'],['name','Producto'],['categoryName','Categoría']),{key:'salePrice',label:'Precio normal',render:r=>fmt(r.salePrice)},{key:'promotionalPrice',label:'Precio promocional',render:r=>r.promotionalPrice!=null&&new Date(String(r.promotionStartAt)).getTime()<=Date.now()&&Date.now()<=new Date(String(r.promotionEndAt)).getTime()?fmt(r.promotionalPrice):'—'}]}/>}<div className="artico-pagination"><button disabled={page<=1} onClick={()=>setPage(v=>v-1)}>{t("Anterior")}</button><span>{t("Página")} {page}</span><button disabled={page*10>=data.total} onClick={()=>setPage(v=>v+1)}>{t("Siguiente")}</button></div></>
 }

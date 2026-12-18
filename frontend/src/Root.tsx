@@ -1,4 +1,4 @@
-import {t,useLocale,localDateLocale} from './i18n';
+import {t,useLocale,useCurrencyPreference} from './i18n';
 import { useEffect, useState } from 'react';
 import App from './App';
 import { clearSession, loadSession, saveSession, SESSION_EXPIRED_EVENT, type Session } from './auth/session';
@@ -14,6 +14,7 @@ const home=(role:string)=>navFor(role)[0].path;
 
 export default function Root(){
   useLocale();
+  useCurrencyPreference();
   const [session,setSession]=useState<Session|null>(()=>loadSession());
   const [notice,setNotice]=useState('');
   const [welcome,setWelcome]=useState('');
@@ -73,7 +74,7 @@ export default function Root(){
   };
   if(!session)return <LoginPage notice={notice} onLogin={login}/>;
   const admin=session.user.role==='ADMINISTRADOR';
-  return <ArticoShell user={session.user} business={business} path={path} navigate={navigate} onLogout={logout} branchControl={admin&&isProductPath(path)?<strong>{t("Catálogo global")}</strong>:admin&&data?<select aria-label={t("Filtrar sucursal")} value={branch} onChange={event=>setBranch(event.target.value)}><option value="">{t('Todas las sucursales')} ({data.branches.length})</option>{data.branches.map(b=><option key={String(b.id)} value={String(b.id)}>{String(b.code)} — {String(b.name)}</option>)}</select>:undefined}>
+  return <ArticoShell user={session.user} business={business} path={path} navigate={navigate} onLogout={logout} branchControl={admin&&isProductPath(path)?<strong>{t("Catálogo global")}</strong>:admin&&data?<select aria-label={t("Filtrar sucursal")} value={branch} onChange={event=>setBranch(event.target.value)}><option value="">{t('Todas')} ({data.branches.length})</option>{data.branches.map(b=><option key={String(b.id)} value={String(b.id)}>{String(b.code)} — {String(b.name)}</option>)}</select>:undefined}>
     {admin&&path==='/negocio'?<BusinessPage onSaved={businessSaved}/>:admin&&path==='/sucursales'?<BranchesPage onChanged={()=>setRetry(v=>v+1)}/>:admin&&isProductPath(path)?<App user={session.user} onLogout={logout} pathname={path} navigate={navigate} welcome={welcome}/>:admin?loading?<div className="loading-state" role="status">{t("Consultando datos del negocio…")}</div>:error||!data?<div className="artico-panel artico-error-panel" role="alert"><Symbol name="info"/><h2>{t("No se pudo consultar el panel")}</h2><p>{t(error||'No hay información disponible.')}</p><button className="artico-primary" onClick={()=>setRetry(v=>v+1)}>{t("Reintentar")}</button><button className="artico-text-button" onClick={()=>navigate('/productos')}>{t("Ir al catálogo")}</button></div>:<AdminPage path={path} data={data} branch={branch} navigate={navigate}/>:path==='/inventario'&&session.user.role==='ALMACENERO'?<InventoryPage/>:<PricesPage/>}
   </ArticoShell>;
 }

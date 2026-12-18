@@ -1,4 +1,4 @@
-import {t,useLocale,localDateLocale} from './i18n';
+import {t,useLocale,formatCurrency,formatNumber} from './i18n';
 import {useEffect,useRef,useState,type FormEvent,type ReactNode} from 'react';
 import {ConfirmDialog} from './components/ui/ConfirmDialog';
 import {ArticoButton,StatusSwitch,FieldHelp} from './components/artico/Controls';
@@ -48,7 +48,7 @@ function formFromProduct(p:Product):FormData{
 }
 
 const units=[{id:'NIU',name:'Unidad',help:'Productos por pieza, botella, bolsa o paquete.'},{id:'KGM',name:'Kilogramo',help:'Productos vendidos por peso en kg.'},{id:'GRM',name:'Gramo',help:'Productos vendidos por peso en g.'},{id:'LTR',name:'Litro',help:'Productos vendidos por volumen en L.'},{id:'MLT',name:'Mililitro',help:'Productos vendidos por volumen en mL.'}];
-const money=(v:number)=>`S/ ${v.toFixed(2)}`;
+const money=formatCurrency;
 const toLocal=(iso:string|null)=>{if(!iso)return '';const d=new Date(iso);return Number.isNaN(d.valueOf())?'':new Date(d.getTime()-d.getTimezoneOffset()*60000).toISOString().slice(0,16)};
 const api=async<T,>(path:string,init?:RequestInit):Promise<T>=>{const r=await fetch(`/api${path}`,{...init,headers:{'Content-Type':'application/json',...authHeader(),...init?.headers}});if(r.status===401){notifySessionExpired();throw new Error('Tu sesión expiró. Vuelve a iniciar sesión.')}const t=await r.text();let d:{error?:string};try{d=JSON.parse(t)}catch{d={error:t}}if(!r.ok)throw new Error(d.error||`No se pudo completar la operación (HTTP ${r.status}).`);return d as T};
 const isPrice=(x:string)=>/^\d+(\.\d{1,2})?$/.test(x.trim())&&Number(x)>0&&Number(x)<=9999.99;
@@ -223,13 +223,13 @@ export default function App({user,onLogout,pathname,navigate,welcome=''}:{user:S
  const productStatus=(p:Product)=><StatusSwitch value={p.status} label={`Estado de ${p.name}`} onToggle={()=>changeStatus(p)} disabled={disabling||loading}/>;
  return <>
   <a href="#contenido" className="skip">{t("Saltar al contenido")}</a>
-  <main id="contenido" className="container main-content" tabIndex={-1}>
+  <div id="contenido" className="container main-content" tabIndex={-1}>
    {message&&<div className="notice" role="status"><span><Icon name="check"/> {t(message)}</span><button type="button" className="btn-close" onClick={()=>setMessage('')} aria-label={t("Cerrar mensaje")}><Icon name="x"/></button></div>}
    {error&&<div className="alert" role="alert"><span><Icon name="info"/> {t(error)}</span><button type="button" className="btn-close" onClick={()=>setError('')} aria-label={t("Cerrar error")}><Icon name="x"/></button></div>}
    {screen==='list'?<>
     <div className="top"><div><p className="eyebrow">{t("Gestión de catálogo")}</p><h1 ref={heading} tabIndex={-1}>{t("Productos")}</h1><p className="subtitle">{t("Consulta y administra los productos del minimarket.")}</p></div><ArticoButton variant="primary" className="btn-add" icon="add" onClick={()=>edit(null)}>{t("Nuevo producto")}</ArticoButton></div>
     <section className="filters" aria-label={t("Buscar y filtrar productos")}><div className="filter-group filter-search"><label htmlFor="search">{t("Buscar producto")}</label><div className="searchbox"><Icon name="search" size={21}/><input id="search" type="search" value={query} placeholder={t("Nombre, código o código de barras")} onChange={e=>{setQuery(e.target.value);setPage(1)}}/></div></div><div className="filter-group"><label htmlFor="category-filter">{t("Categoría")}</label><select id="category-filter" value={cat} onChange={e=>{setCat(e.target.value);setPage(1)}}><option value="">{t("Todas las categorías")}</option>{cats.map(c=><option value={c.id} key={c.id}>{c.name}</option>)}</select></div><div className="filter-group"><label htmlFor="status-filter">{t("Estado")}</label><select id="status-filter" value={status} onChange={e=>{setStatus(e.target.value);setPage(1)}}><option value="ACTIVO">{t("Activos")}</option><option value="INACTIVO">{t("Inactivos")}</option><option value="TODOS">{t("Todos")}</option></select></div></section>
-    <div className="result-row"><p className="result" aria-live="polite">{loading?t('Cargando productos…'):`${total} ${t(total===1?'producto encontrado':'productos encontrados')}`}</p>{(query||cat||status!=='ACTIVO')&&<button className="btn-link" onClick={filterReset}>{t("Limpiar filtros")}</button>}</div>
+    <div className="result-row"><p className="result" aria-live="polite">{loading?t('Cargando productos…'):`${formatNumber(total)} ${t(total===1?'producto encontrado':'productos encontrados')}`}</p>{(query||cat||status!=='ACTIVO')&&<button className="btn-link" onClick={filterReset}>{t("Limpiar filtros")}</button>}</div>
     {loading?<div className="loading-state" role="status">{t("Cargando catálogo…")}</div>:items.length===0?<div className="empty"><Icon name="search" size={28}/><h2>{t(query||cat||status!=='ACTIVO'?'Sin resultados para estos filtros':'Aún no hay productos registrados')}</h2><p>{t(query||cat||status!=='ACTIVO'?'Prueba con otros términos o limpia los filtros.':'Registra el primer producto para comenzar.')}</p>{query||cat||status!=='ACTIVO'?<button onClick={filterReset} className="btn-edit">{t("Limpiar filtros")}</button>:<button onClick={()=>edit(null)} className="primary"><Icon name="plus"/> {t("Registrar producto")}</button>}</div>:<>
      <div className="table-view"><table><caption className="sr-only">{t("Listado de productos del minimarket")}</caption><thead><tr><th scope="col">{t("Código")}</th><th scope="col">{t("Producto")}</th><th scope="col">{t("Categoría")}</th><th scope="col" className="numeric">{t("Precio")}</th><th scope="col">{t("Estado")}</th><th scope="col">{t("Acciones")}</th></tr></thead><tbody>{items.map(p=><tr key={p.id}><td className="code-text">{p.code}</td><td><div className="product-identity">{p.imageUrl&&<ProductPhoto key={p.imageUrl} url={p.imageUrl} name={p.name}/>}<div className="product-identity-text"><strong className="product-name">{p.name}</strong>{p.barcode&&<div className="muted barcode-label">{t("Barras:")} {p.barcode}</div>}</div></div></td><td>{p.categoryName}</td><td className="numeric"><strong className={promotionNow(p)?'old-price':''}>{money(p.salePrice)}</strong>{promotionNow(p)&&<div className="offer-price"><Icon name="tag" size={14}/> {money(p.promotionalPrice!)}</div>}</td><td>{productStatus(p)}</td><td>{buttonActions(p)}</td></tr>)}</tbody></table></div>
      <ul className="cards">{items.map(p=><li className="card" key={p.id}><div className="card-identity">{p.imageUrl&&<ProductPhoto key={p.imageUrl} url={p.imageUrl} name={p.name}/>}<div className="card-identity-text"><div className="card-title"><strong>{p.name}</strong>{productStatus(p)}</div><div className="muted">{p.code} · {p.categoryName}</div></div></div><div className="card-price">{promotionNow(p)?<><span className="old-price">{money(p.salePrice)}</span><strong className="offer-price">{money(p.promotionalPrice!)}</strong></>:<strong>{money(p.salePrice)}</strong>}</div>{buttonActions(p)}</li>)}</ul>
@@ -263,7 +263,7 @@ export default function App({user,onLogout,pathname,navigate,welcome=''}:{user:S
      <div className="form-actions"><ArticoButton variant="secondary" className="btn-cancel" onClick={cancel} disabled={saving}>{t("Cancelar")}</ArticoButton><ArticoButton type="submit" variant="primary" icon="check" disabled={saving} className="btn-save">{t(saving?'Guardando…':editing?'Guardar cambios':'Registrar producto')}</ArticoButton></div>
     </form>
    </>}
-  </main>
+  </div>
   <ConfirmDialog
    open={confirmDiscard}
    title={t("¿Descartar los cambios?")}
