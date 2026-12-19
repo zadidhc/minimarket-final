@@ -1,0 +1,7 @@
+.category-page .category-filters{display:flex;flex-wrap:wrap;align-items:end;gap:8px}
+.category-page .category-filters>*{min-width:0;max-width:100%}
+.category-page .artico-table td[data-column=name],
+.category-page .artico-table td[data-column=description],
+.category-page #category-title,
+.category-page dd{overflow-wrap:anywhere}
+.category-page dd{white-space:pre-wrap}

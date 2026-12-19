@@ -47,7 +47,7 @@ function memoryUsers(hasher: ScryptPasswordHasher): UserRepository {
           role: ROLES.ADMINISTRADOR,
           branchId: '1',
           branchName: 'Tienda principal',
-          permissions: ['catalog:read', 'catalog:write'],
+          permissions: ['catalog:read', 'catalog:write', 'catalog:categories:write'],
           status: 'ACTIVO',
           roleStatus: 'ACTIVO',
           passwordHash,

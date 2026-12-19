@@ -71,6 +71,7 @@ INSERT INTO public.permissions (name, description)
 VALUES
     ('catalog:read', 'Consultar categorías y productos'),
     ('catalog:write', 'Crear, editar y cambiar estado de productos'),
+    ('catalog:categories:write', 'Registrar y actualizar categorías de productos'),
     ('organization:manage', 'Administrar negocio, sucursales, cajas y series'),
     ('users:manage', 'Administrar usuarios, roles y permisos'),
     ('dashboard:view', 'Consultar indicadores operativos y alertas'),
@@ -86,7 +87,7 @@ SELECT p.id, r.id
 FROM public.roles r
 JOIN public.permissions p ON (
     r.name = 'ADMINISTRADOR'
-    OR (r.name = 'ALMACENERO' AND p.name IN ('catalog:read', 'inventory:read', 'inventory:write', 'procurement:manage'))
+    OR (r.name = 'ALMACENERO' AND p.name IN ('catalog:read', 'catalog:categories:write', 'inventory:read', 'inventory:write', 'procurement:manage'))
     OR (r.name = 'CAJERO' AND p.name IN ('catalog:read', 'sales:manage', 'cash:manage'))
 )
 ON CONFLICT (permission_id, role_id) DO NOTHING;

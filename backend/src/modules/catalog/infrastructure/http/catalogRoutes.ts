@@ -12,10 +12,20 @@ export function createCatalogRouter(repo: CatalogRepository): Router {
   const router = Router();
   const service = new CatalogService(repo);
   const read = requirePermission('catalog:read');
+  const categoryWrite = [requireRole(ROLES.ADMINISTRADOR, ROLES.ALMACENERO), read, requirePermission('catalog:categories:write')];
   const write = [requireRole(ROLES.ADMINISTRADOR), requirePermission('catalog:write')];
 
   router.get('/categories', read, async (_req, res) => {
     res.json(await service.categories());
+  });
+  router.get('/categories/:id', read, async (req, res) => {
+    res.json(await service.getCategory(String(req.params.id)));
+  });
+  router.post('/categories', ...categoryWrite, async (req, res) => {
+    res.status(201).json(await service.createCategory(req.body));
+  });
+  router.put('/categories/:id', ...categoryWrite, async (req, res) => {
+    res.json(await service.updateCategory(String(req.params.id), req.body));
   });
   router.get('/products', read, async (req, res) => {
     const text = (key: string) => String(req.query[key] ?? '');

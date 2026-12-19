@@ -23,8 +23,6 @@ export type ProductOutput = ProductInput & {
   status: ProductStatus;
 };
 
-export type Category = { id: string; name: string };
-
 export const CATEGORY_CODE_PREFIXES: Readonly<Record<string, string>> = {
   Abarrotes: 'ABA',
   Bebidas: 'BEB',
@@ -37,7 +35,7 @@ export const CATEGORY_CODE_PREFIXES: Readonly<Record<string, string>> = {
  * Resuelve el prefijo de tres letras para el código interno de un producto según su categoría.
  */
 export function resolveCategoryCodePrefix(categoryName: string): string {
-  const mapped = CATEGORY_CODE_PREFIXES[categoryName];
+  const mapped = Object.hasOwn(CATEGORY_CODE_PREFIXES, categoryName) ? CATEGORY_CODE_PREFIXES[categoryName] : undefined;
   if (mapped) {
     return mapped;
   }
