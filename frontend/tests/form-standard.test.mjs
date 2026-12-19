@@ -1,5 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import {quoteReportCell} from '../src/components/artico/reportCsv.ts';
 import {hasScopedOverview,workspaceContextMode} from '../src/components/artico/workspaceContextPolicy.ts';
 import {crudRoute,createPath,fieldFeedback,detailRouteId,detailPath} from '../src/components/ui/formPolicy.ts';
 
@@ -42,4 +43,13 @@ test('only genuinely scoped workspaces expose a branch chooser',()=>{
  for(const [role,path] of [['ALMACENERO','/entradas'],['ALMACENERO','/inventario'],['CAJERO','/ventas/nueva']]){
   assert.equal(workspaceContextMode(role,path),'assigned');
  }
+});
+
+
+test('CSV preserves quoted text and neutralizes spreadsheet prefixes after whitespace',()=>{
+  assert.equal(quoteReportCell('Sede "Norte"; Lima'),'"Sede ""Norte""; Lima"');
+  assert.equal(quoteReportCell('  =texto'),"\"'  =texto\"");
+  assert.equal(quoteReportCell('\ndetalle'),"\"'\ndetalle\"");
+  assert.equal(quoteReportCell(-2),'"-2"');
+  assert.equal(quoteReportCell(null),'""');
 });

@@ -1,3 +1,4 @@
+import { quoteReportCell } from './reportCsv';
 import {t,formatCurrency,formatCount,formatNumber,formatDate,formatCalendarDate,formatBusinessTimestamp,getDisplayCurrency} from '../../i18n';
 import { useEffect, useState, type ReactNode } from 'react';
 import { authHeader, notifySessionExpired } from '../../auth/session';
@@ -77,9 +78,7 @@ export function Dashboard({data,navigate}:{data:Overview;navigate:(s:string)=>vo
 const statusCol={key:'status',label:'Estado',render:(r:Row)=><Status value={r.status}/>};
 const cols=(...fields:[string,string][])=>fields.map(([key,label])=>({key,label}));
 function downloadCSV(rows:Row[],fields:{key:string;label:string}[],filename='ventas-del-dia.csv'){
-  // Escape formulas and quote all fields for spreadsheet import.
-  const quote=(value:unknown)=>{let text=value==null?'':String(value);if(/^[=+\-@\t\r]/.test(text))text="'"+text;return '"'+text.replace(/"/g,'""')+'"'};
-  const csv='\uFEFF'+[fields.map(f=>quote(t(f.label))).join(';'),...rows.map(r=>fields.map(f=>quote(r[f.key])).join(';'))].join('\r\n');
+  const csv='\uFEFF'+[fields.map(f=>quoteReportCell(t(f.label))).join(';'),...rows.map(r=>fields.map(f=>quoteReportCell(r[f.key])).join(';'))].join('\r\n');
   const url=URL.createObjectURL(new Blob([csv],{type:'text/csv;charset=utf-8'}));
   const a=document.createElement('a');a.href=url;a.download=filename;a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);
 }
@@ -137,7 +136,7 @@ function ReportsPage({data}:{data:Overview}){
     <div className="report-heading"><h1 id="report-heading">{t("Reportes")}</h1><button type="button" className="artico-btn report-outline" aria-expanded={filters} aria-controls={filters?'report-filters':undefined} onClick={()=>setFilters(v=>!v)}><Symbol name="tune"/>{t("Filtros")}</button></div>
     <div className="report-tabs" role="group" aria-label={t("Tipo de reporte")}>{tabs.map(item=><button key={item.id} type="button" aria-pressed={tab===item.id} onClick={()=>{setTab(item.id);setQuery('')}}>{t(item.label)}</button>)}</div>
     {filters&&<div className="artico-filters" id="report-filters"><SearchField label="Buscar en el reporte" value={query} onChange={setQuery} placeholder="Número, sucursal o detalle"/><button type="button" className="artico-btn" onClick={()=>setQuery('')}>{t("Limpiar")}</button></div>}
-    <div className="report-actions"><button type="button" className="artico-btn report-outline" disabled={!rows.length} onClick={()=>window.print()} title={t("Imprimir o guardar como PDF")}><Symbol name="picture_as_pdf"/>{t("Exportar PDF")}</button><button type="button" className="artico-primary" disabled={!rows.length} onClick={()=>downloadCSV(rows,fields,tab==='sales'?'ventas-del-dia.csv':tab==='inventory'?'alertas-inventario.csv':tab==='receipts'?'comprobantes-rechazados.csv':'cajas.csv')}><Symbol name="table_view"/>{t("CSV para Excel")}</button></div>
+    <div className="report-actions"><button type="button" className="artico-btn report-outline" disabled={!rows.length} onClick={()=>window.print()} title={t("Imprimir o guardar como PDF")}><Symbol name="picture_as_pdf"/>{t("Imprimir / PDF")}</button><button type="button" className="artico-primary" disabled={!rows.length} onClick={()=>downloadCSV(rows,fields,tab==='sales'?'ventas-del-dia.csv':tab==='inventory'?'alertas-inventario.csv':tab==='receipts'?'comprobantes-rechazados.csv':'cajas.csv')}><Symbol name="table_view"/>{t("CSV para Excel")}</button></div>
     <p className="report-description">{t(tab==='sales'?"Ventas completadas hoy · últimos 200 registros":tab==='inventory'?"Alertas de stock y vencimiento":tab==='receipts'?"Comprobantes rechazados":"Estado de cajas y turnos")}</p>
     <div className="report-desktop"><GridTable rows={rows} cols={tableCols}/></div>
     <ul className="report-mobile-list" aria-label={t("Resultados del reporte")}>
