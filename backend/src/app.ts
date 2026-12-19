@@ -52,11 +52,11 @@ export function createApp(repo?: CatalogRepository, auth?: AuthService, receipts
   app.use('/api', createManagementRouter(() => {
     if (!usesPrisma()) throw new HttpError(503, 'Las consultas operativas requieren PostgreSQL.');
     return new PrismaManagementReadRepository(getPrismaClient());
-  }));
+  }, usesPrisma));
   app.use('/api', createOrganizationRouter(() => {
     if (!usesPrisma()) throw new HttpError(503, 'La configuración requiere PostgreSQL.');
     return new PrismaOrganizationRepository(getPrismaClient());
-  }));
+  }, usesPrisma));
   // Recepción de mercadería (CU-04): listado, registro, detalle, confirmación y anulación.
   app.use('/api', createStockReceiptRouter(() => receipts ?? stockReceiptService()));
   app.use('/api', createSupplierRouter(supplierService));

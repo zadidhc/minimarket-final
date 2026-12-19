@@ -1,4 +1,5 @@
-import { Router, type ErrorRequestHandler } from 'express';
+import { Router, type ErrorRequestHandler, type RequestHandler } from 'express';
+import { HttpError } from '../../../shared/http/error-handler.js';
 import { ROLES } from '../../auth/domain/User.js';
 import { currentAuthUser, requirePermission, requireRole } from '../../auth/infrastructure/http/authRoutes.js';
 import { OrganizationService, type OrganizationRepository } from '../application/OrganizationService.js';
@@ -19,9 +20,13 @@ export const organizationErrorHandler: ErrorRequestHandler = (error: unknown, _r
   res.status(statusCodes[error.kind]).json({ error: error.message });
 };
 
-export function createOrganizationRouter(getRepo: () => OrganizationRepository): Router {
+export function createOrganizationRouter(getRepo: () => OrganizationRepository, isAvailable: () => boolean = () => true): Router {
   const router = Router();
-  const admin = [requireRole(ROLES.ADMINISTRADOR), requirePermission('organization:manage')];
+  const available: RequestHandler = (_req, _res, next) => {
+    if (!isAvailable()) throw new HttpError(503, 'La configuración requiere PostgreSQL.');
+    next();
+  };
+  const admin = [requireRole(ROLES.ADMINISTRADOR), available, requirePermission('organization:manage')];
   const service = () => new OrganizationService(getRepo());
 
   router.get('/workspace/business', async (_req, res) => {
