@@ -7,7 +7,8 @@ import { createApp } from '../src/app.js';
 import { ScryptPasswordHasher } from '../src/modules/auth/infrastructure/security/ScryptPasswordHasher.js';
 import type { AssignmentOverview, RegisterSnapshot, RegistersOverview } from '../src/modules/cash/application/CashRegisterService.js';
 import { assertRegisterChange, assignmentInput, registerInput } from '../src/modules/cash/domain/CashRegister.js';
-import { disconnectPrismaClient } from '../src/shared/infrastructure/prisma/prismaClient.js';
+import { isPrismaUniqueViolation } from '../src/shared/infrastructure/prisma/prismaConstraint.js';
+import { disconnectPrismaClient, getPrismaClient } from '../src/shared/infrastructure/prisma/prismaClient.js';
 
 describe('Dominio de cajas', () => {
   it('normaliza el código y valida los datos y la integridad del historial', () => {
@@ -109,6 +110,17 @@ describe.skipIf(!url||!password)('Administración de cajas (HTTP y PostgreSQL ai
     const duplicates=await Promise.all([create(input),create(input)]);
     expect(duplicates.map(result=>result.status).sort()).toEqual([201,409]);
     const box=duplicates.find(result=>result.status===201)!.body;
+    expect(duplicates.find(result=>result.status===409)?.body).toEqual({
+      error:'Ya existe una caja con ese código en la sucursal.',field:'code',
+    });
+    expect((await db.query('SELECT count(*)::int AS total FROM cash_registers WHERE branch_id=$1 AND code=$2',[branch,box.code])).rows[0].total).toBe(1);
+
+    // A real duplicate statement always exercises the driver's typed uniqueness signal,
+    // even if the high-level concurrency run reached its earlier existence check.
+    const duplicateFromDriver=await getPrismaClient().$queryRaw`
+      INSERT INTO cash_registers(branch_id,code,name) VALUES(${BigInt(branch)},${box.code},${input.name}) RETURNING id
+    `.then(()=>null,(error:unknown)=>error);
+    expect(isPrismaUniqueViolation(duplicateFromDriver)).toBe(true);
     const sameCodeOtherBranch=await create({...input,branchId:sameOrgBranch});
     expect(sameCodeOtherBranch.status).toBe(201);
     expect((await create({...input,branchId:otherOrgBranch})).status).toBe(404);
@@ -118,6 +130,18 @@ describe.skipIf(!url||!password)('Administración de cajas (HTTP y PostgreSQL ai
     const list=await asAdmin<RegistersOverview>(path+'?branchId='+sameOrgBranch);
     expect(list.body.registers.map(item=>item.id)).toContain(box.id);
     expect(list.body.registers.map(item=>item.id)).not.toContain(foreignRegisterId);
+  });
+
+  it('traduce el conflicto de RUC desde PostgreSQL y conserva el negocio',async()=>{
+    const current=await asAdmin<{ruc:string;trade_name:string;legal_name:string;tax_regime:string}>('/workspace/business');
+    expect(current.status).toBe(200);
+    const foreign=(await db.query('SELECT ruc FROM businesses WHERE id=$1',[foreignBusinessId])).rows[0].ruc;
+    const duplicate=await asAdmin('/admin/business','PUT',{
+      trade_name:current.body.trade_name,legal_name:current.body.legal_name,
+      tax_regime:current.body.tax_regime,ruc:foreign,
+    });
+    expect(duplicate).toEqual({status:409,body:{error:'Ya existe un negocio con ese RUC.'}});
+    expect((await asAdmin<{ruc:string}>('/workspace/business')).body.ruc).toBe(current.body.ruc);
   });
 
   it('protege asignaciones/estado frente a la apertura concurrente y conserva la sucursal histórica',async()=>{

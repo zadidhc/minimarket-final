@@ -1,4 +1,5 @@
 import { Prisma, type PrismaClient } from '../../../generated/prisma/client.js';
+import { isPrismaUniqueViolation } from '../../../shared/infrastructure/prisma/prismaConstraint.js';
 import type { AuthUser } from '../../auth/domain/User.js';
 import type { CashRegisterPort, RegisterSnapshot, RegisterBranches, RegisterSeries, RegisterAssignee } from '../application/CashRegisterService.js';
 import { assertRegisterChange, CashRegisterError, registerReference, type RegisterInput } from '../domain/CashRegister.js';
@@ -92,8 +93,7 @@ export class PrismaCashRegisters implements CashRegisterPort {
       const [saved] = await this.rows(db, business, null, stored.id);
       return saved ?? notFound();
     }).catch((error: unknown) => {
-      const dbError = error as {code?: string; meta?: {code?: string}};
-      if (dbError?.code === 'P2002' || dbError?.meta?.code === '23505') {
+      if (isPrismaUniqueViolation(error)) {
         throw new CashRegisterError(409, 'Ya existe una caja con ese código en la sucursal.', 'code');
       }
       throw error;
