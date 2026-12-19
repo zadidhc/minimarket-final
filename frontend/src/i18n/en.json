@@ -208,6 +208,7 @@
   "No se pudo conectar con el sistema. Revisa tu conexión e inténtalo de nuevo.": "Could not connect. Check your connection and try again.",
   "No se pudo iniciar sesión.": "Could not sign in.",
   "Tu sesión expiró. Vuelve a iniciar sesión.": "Your session has expired. Please sign in again.",
+  "Sesión cerrada en este dispositivo.": "Signed out on this device.",
   "Cerraste sesión correctamente.": "You signed out successfully.",
   "Catálogo global": "Global catalog",
   "Filtrar sucursal": "Filter by branch",

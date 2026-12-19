@@ -22,6 +22,7 @@ import { CashShiftsPage } from './components/artico/CashShiftsPage';
 import { CashRegistersPage } from './components/artico/CashRegistersPage';
 import { CategoriesPage,isCategoryPath } from './components/artico/Categories';
 import { RoleAccessPage } from './components/artico/RoleAccessPage';
+import { ReportsPage } from './components/artico/ReportsPage';
 import { InventoryMovementPage,INVENTORY_MOVE_PATH } from './components/artico/InventoryControls';
 
 const LOGIN_PATH='/login';
@@ -136,7 +137,7 @@ export default function Root(){
   const logout=()=>{
     const token=session?.token;
     try{const prefix='minimarket.catalog.draft.v1.'+session?.user.id+':';for(let i=sessionStorage.length-1;i>=0;i--){const key=sessionStorage.key(i);if(key?.startsWith(prefix))sessionStorage.removeItem(key)}}catch{/* storage may be unavailable */}
-    clearSession();setSession(null);setData(null);setBusiness(null);setBranch('');setNotice('Cerraste sesión correctamente.');navigate(LOGIN_PATH);
+    clearSession();setSession(null);setData(null);setBusiness(null);setBranch('');setNotice('Sesión cerrada en este dispositivo.');navigate(LOGIN_PATH);
     if(token)fetch('/api/auth/logout',{method:'POST',headers:{Authorization:'Bearer '+token}}).catch(()=>{});
   };
   if(!session)return <LoginPage notice={notice} onLogin={login}/>;
@@ -158,6 +159,7 @@ export default function Root(){
     else if(path==='/turnos-caja')content=<CashShiftsPage navigate={navigateFromShell}/>;
     else if(admin&&path==='/cajas')content=<CashRegistersPage branchId={branch} hasShellBranchFilter={branches.length>0}/>;
     else if(admin&&path==='/roles')content=<RoleAccessPage/>;
+    else if(admin&&path==='/reportes')content=<ReportsPage branch={branch}/>;
     else if(admin&&path==='/negocio')content=<BusinessPage onSaved={businessSaved}/>;
     else if(admin&&isBranchPath(path))content=<BranchesPage path={path} navigate={navigate} onChanged={()=>setRetry(v=>v+1)}/>;
     else if(admin&&isUserPath(path))content=<Users path={path} navigate={navigate} currentUser={session.user} branchId={branch} onBranchChange={setBranch}/>;
