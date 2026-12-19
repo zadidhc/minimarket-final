@@ -32,7 +32,7 @@ export class ReceiptError extends Error {
   }
 }
 
-export type NewReceiptItem = { productId: string; quantity: number; unitCost: number };
+export type NewReceiptItem = { productId: string; quantity: number; unitCost: number; batchCode?: string; expirationDate?: string };
 
 export type NewReceipt = {
   supplierId: string;
@@ -103,7 +103,19 @@ export function validateNewReceipt(raw: unknown): NewReceipt {
     if (!Number.isFinite(unitCost) || unitCost < 0 || unitCost > MAX_UNIT_COST || !hasMaxDecimals(unitCost, 4)) {
       throw new ReceiptError(`${position}: el costo unitario debe estar entre 0 y ${MAX_UNIT_COST}, con máximo 4 decimales.`);
     }
-    return { productId, quantity, unitCost };
+    const batchCode = optionalText(row.batchCode, `${position}: código de lote`, 100);
+    const expirationDate = optionalText(row.expirationDate, `${position}: fecha de vencimiento`, 10);
+    if (Boolean(batchCode) !== Boolean(expirationDate)) {
+      throw new ReceiptError(`${position}: indica el código de lote y la fecha de vencimiento juntos.`);
+    }
+    if (expirationDate) {
+      const date = new Date(expirationDate + 'T00:00:00Z');
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(expirationDate) || expirationDate.startsWith('0000-') ||
+          !Number.isFinite(date.getTime()) || date.toISOString().slice(0, 10) !== expirationDate) {
+        throw new ReceiptError(`${position}: fecha de vencimiento inválida.`);
+      }
+    }
+    return { productId, quantity, unitCost, ...(batchCode && expirationDate ? { batchCode, expirationDate } : {}) };
   });
 
   return { supplierId, documentType, documentNumber, notes, items };

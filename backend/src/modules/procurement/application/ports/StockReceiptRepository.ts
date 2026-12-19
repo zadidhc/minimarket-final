@@ -27,6 +27,8 @@ export type ReceiptLine = {
   quantity: string;
   unitCost: string;
   subtotal: string;
+  batchCode: string | null;
+  expirationDate: string | null;
 };
 
 /** Impacto de una línea en el inventario: proyectado (PENDIENTE) o real (RECIBIDA). */
@@ -68,7 +70,7 @@ export type ProductOption = {
 export type LockedReceipt = {
   id: string;
   status: string;
-  items: Array<{ id: string; productId: string; quantity: string; unitCost: string }>;
+  items: Array<{ id: string; productId: string; quantity: string; unitCost: string; batchId: string | null }>;
 };
 
 export type LockedInventory = { id: string; quantity: string; averageCost: string };
@@ -91,13 +93,14 @@ export interface StockReceiptRepository {
   /** Bloquea (o crea con stock 0) el inventario del producto en la sucursal. */
   lockInventory(branchId: string, productId: string, tx: TransactionContext): Promise<LockedInventory>;
   saveInventory(id: string, quantity: string, averageCost: string, tx: TransactionContext): Promise<void>;
+  incrementBatch(inventoryId: string, batchId: string, quantity: string, tx: TransactionContext): Promise<void>;
   addEntryMovement(
-    params: { inventoryId: string; userId: string; quantity: string; unitCost: string; receiptItemId: string; reason: string },
+    params: { inventoryId: string; batchId: string | null; userId: string; quantity: string; unitCost: string; receiptItemId: string; reason: string },
     tx: TransactionContext,
   ): Promise<void>;
   setStatus(id: string, status: ReceiptStatus, tx: TransactionContext): Promise<void>;
   /** Reemplaza cabecera y líneas de una recepción PENDIENTE (editar borrador). */
-  replaceContent(params: { id: string; receipt: NewReceipt }, tx: TransactionContext): Promise<void>;
+  replaceContent(params: { id: string; branchId: string; receipt: NewReceipt }, tx: TransactionContext): Promise<void>;
   /** Historial completo de los inventarios afectados por la recepción, para reconstruir stock y costo. */
   history(branchId: string, receiptId: string): Promise<InventoryHistoryRow[]>;
 }

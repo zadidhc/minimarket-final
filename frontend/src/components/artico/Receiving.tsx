@@ -1,7 +1,7 @@
 import {FormField as Field,FormActions,FormPage} from '../ui/FormComponents';
 import {useBeforeUnload} from '../ui/useBeforeUnload';
 import {useFieldValidation} from './useFieldValidation';
-import {t,useLocale,formatCurrency,formatNumber} from '../../i18n';
+import {t,useLocale,formatCurrency,formatNumber,formatCalendarDate} from '../../i18n';
 import {useEffect,useMemo,useState,type ReactNode} from 'react';
 import {authHeader,notifySessionExpired} from '../../auth/session';
 import {ArticoButton,StatusBadge, SearchField, ResponsiveFilters } from './Controls';
@@ -16,12 +16,12 @@ import './receiving.css';
 
 type Impact={stockBefore:string;stockAfter:string;costBefore:string;costAfter:string};
 type Summary={id:string;receivedAt:string;confirmedAt:string|null;supplierName:string;supplierRuc:string;documentType:string|null;documentNumber:string|null;userName:string;branchName:string;status:string;itemCount:number;total:string};
-type Line={id:string;productId:string;productCode:string;productName:string;unitOfMeasure:string;quantity:string;unitCost:string;subtotal:string;impact?:Impact};
+type Line={id:string;productId:string;productCode:string;productName:string;unitOfMeasure:string;quantity:string;unitCost:string;subtotal:string;batchCode:string|null;expirationDate:string|null;impact?:Impact};
 type Movement={productCode:string;productName:string;reason:string;quantity:string}&Impact;
 type Detail=Summary&{supplierId:string;notes:string|null;items:Line[];movements?:Movement[]};
 type Supplier={id:string;ruc:string;legalName:string};
 type Product={id:string;code:string;name:string;categoryName:string;unitOfMeasure:string;tracksExpiration:boolean;status:string;stock:string;averageCost:string};
-type Draft={productId:string;quantity:string;unitCost:string};
+type Draft={productId:string;quantity:string;unitCost:string;batchCode:string;expirationDate:string};
 
 export const ENTRIES_PATH='/entradas';
 export const isReceiptPath=(path:string)=>path===ENTRIES_PATH||path===ENTRIES_PATH+'/nueva'||/^\/entradas\/\d+(\/editar)?$/.test(path);
@@ -123,14 +123,23 @@ function EntryList({navigate,flash,clearFlash}:{navigate:(p:string,n?:string)=>v
 }
 
 /* ------------------- Paso 1: registro de mercadería (Figura 44) ------------------- */
-function lineErrors(line:Draft){
-  const e:{quantity?:string;unitCost?:string}={};
+function lineErrors(line:Draft,tracksExpiration:boolean){
+  const e:Partial<Record<keyof Draft,string>>={};
   const q=Number(line.quantity);
   if(!line.quantity.trim())e.quantity='Ingresa la cantidad.';
   else if(!/^\d+(?:\.\d+)?$/.test(line.quantity.trim())||!Number.isFinite(q)||q<=0||q>9999.999||decimals(line.quantity)>3)e.quantity='Mayor que 0 y hasta 3 decimales.';
   const c=Number(line.unitCost);
   if(!line.unitCost.trim())e.unitCost='Ingresa el costo.';
   else if(!/^\d+(?:\.\d+)?$/.test(line.unitCost.trim())||!Number.isFinite(c)||c<0||c>999.9999||decimals(line.unitCost)>4)e.unitCost='De 0 a 999.9999 (4 decimales).';
+  if(tracksExpiration){
+    if(!line.batchCode.trim())e.batchCode='Ingresa el código de lote.';
+    else if(line.batchCode.trim().length>100)e.batchCode='El código de lote admite hasta 100 caracteres.';
+    if(!line.expirationDate)e.expirationDate='Ingresa la fecha de vencimiento.';
+    else {
+      const date=new Date(line.expirationDate+'T00:00:00Z');
+      if(!/^\d{4}-\d{2}-\d{2}$/.test(line.expirationDate)||line.expirationDate.startsWith('0000-')||!Number.isFinite(date.getTime())||date.toISOString().slice(0,10)!==line.expirationDate)e.expirationDate='Fecha de vencimiento inválida.';
+    }
+  }
   return e;
 }
 
@@ -148,14 +157,14 @@ function EntryForm({id,navigate,branchName}:{id?:string;navigate:(p:string,n?:st
       if(d&&d.status!=='PENDIENTE'){navigate(ENTRIES_PATH+'/'+d.id);return}
       setOptions(o);
       if(d){
-        const next={supplierId:d.supplierId,documentType:d.documentType??'',documentNumber:d.documentNumber??'',lines:d.items.map(i=>({productId:i.productId,quantity:String(Number(i.quantity)),unitCost:String(Number(i.unitCost))}))};
+        const next={supplierId:d.supplierId,documentType:d.documentType??'',documentNumber:d.documentNumber??'',lines:d.items.map(i=>({productId:i.productId,quantity:String(Number(i.quantity)),unitCost:String(Number(i.unitCost)),batchCode:i.batchCode??'',expirationDate:i.expirationDate??''}))};
         setSupplierId(next.supplierId);setDocumentType(next.documentType);setDocumentNumber(next.documentNumber);setLines(next.lines);setInitial(JSON.stringify(next));setCode(entryCode(d.id,d.receivedAt));setBranch(d.branchName);
       }else setInitial(JSON.stringify({supplierId:'',documentType:'GUIA_REMISION',documentNumber:'',lines:[]}));
     }).catch(e=>{if(active)setLoadError(message(e))});
     return()=>{active=false};
   },[id,retry]);
   const products=useMemo(()=>new Map((options?.products??[]).map(p=>[p.id,p])),[options]);
-  const errors=lines.map(lineErrors);
+  const errors=lines.map(line=>lineErrors(line,Boolean(products.get(line.productId)?.tracksExpiration)));
   const head={supplierId:supplierId?'':'Selecciona el proveedor.',documentNumber:documentType&&!documentNumber.trim()?'Ingresa el número del documento.':'',lines:lines.length?'':'Agrega al menos un producto del catálogo.'};
   const valid=!head.supplierId&&!head.documentNumber&&!head.lines&&errors.every(e=>!Object.keys(e).length);
   const total=lines.reduce((sum,l)=>{const v=Number(l.quantity)*Number(l.unitCost);return Number.isFinite(v)?sum+v:sum},0);
@@ -165,22 +174,24 @@ function EntryForm({id,navigate,branchName}:{id?:string;navigate:(p:string,n?:st
   for(const [index,line] of lines.entries()){
     fieldErrors[line.productId+':quantity']=errors[index]!.quantity||'';
     fieldErrors[line.productId+':unitCost']=errors[index]!.unitCost||'';
+    fieldErrors[line.productId+':batchCode']=errors[index]!.batchCode||'';
+    fieldErrors[line.productId+':expirationDate']=errors[index]!.expirationDate||'';
   }
   const validation=useFieldValidation(fieldErrors,key=>{
     if(key==='supplierId')return 'entry-supplier';
     if(key==='documentNumber')return 'entry-doc';
     if(key==='lines')return 'entry-picker';
     const [productId,field]=key.split(':');const index=lines.findIndex(l=>l.productId===productId);
-    return (field==='quantity'?'line-qty-':'line-cost-')+index;
+    return (field==='quantity'?'line-qty-':field==='unitCost'?'line-cost-':field==='batchCode'?'line-batch-':'line-expiration-')+index;
   });
   const show=(key:string)=>validation.visible(key);
   const picked=products.get(picker);
   const patch=(index:number,field:keyof Draft,value:string)=>setLines(ls=>ls.map((l,i)=>i===index?{...l,[field]:value}:l));
   function addProduct(){
-    if(!picked||picked.tracksExpiration)return;
+    if(!picked)return;
     const existing=lines.findIndex(l=>l.productId===picked.id);
     if(existing>=0){document.getElementById('line-qty-'+existing)?.focus();return}
-    setLines(ls=>[...ls,{productId:picked.id,quantity:'',unitCost:Number(picked.averageCost)>0?String(Number(picked.averageCost)):''}]);
+    setLines(ls=>[...ls,{productId:picked.id,quantity:'',unitCost:Number(picked.averageCost)>0?String(Number(picked.averageCost)):'',batchCode:'',expirationDate:''}]);
     setPicker('');const next=lines.length;requestAnimationFrame(()=>document.getElementById('line-qty-'+next)?.focus());
   }
   async function save(mode:'draft'|'review'){
@@ -188,7 +199,7 @@ function EntryForm({id,navigate,branchName}:{id?:string;navigate:(p:string,n?:st
     setError('');
     if(!validation.check()||!valid)return;
     setBusy(mode);
-    const body={supplierId,documentType:documentType||null,documentNumber:documentNumber.trim()||null,notes:null,items:lines.map(l=>({productId:l.productId,quantity:Number(l.quantity),unitCost:Number(l.unitCost)}))};
+    const body={supplierId,documentType:documentType||null,documentNumber:documentNumber.trim()||null,notes:null,items:lines.map(l=>({productId:l.productId,quantity:Number(l.quantity),unitCost:Number(l.unitCost),...(products.get(l.productId)?.tracksExpiration?{batchCode:l.batchCode.trim(),expirationDate:l.expirationDate}:{})}))};
     try{
       const saved=id?await sendApi<Detail>('/api/stock-receipts/'+id,'PUT',body):await sendApi<Detail>('/api/stock-receipts','POST',body);
       const label=entryCode(saved.id,saved.receivedAt);
@@ -227,11 +238,11 @@ function EntryForm({id,navigate,branchName}:{id?:string;navigate:(p:string,n?:st
         <div className="entry-picker-row">
           <select id="entry-picker" aria-invalid={Boolean(show("lines"))} value={picker} onChange={e=>setPicker(e.target.value)} aria-describedby="entry-picker-help" onBlur={()=>validation.mark('lines')}>
             <option value="">{t("Selecciona un producto")}</option>
-            {options.products.map(o=><option key={o.id} value={o.id} disabled={o.tracksExpiration}>{o.code} · {o.name}{o.tracksExpiration?' ('+t('Controla vencimiento — requiere lote')+')':''}</option>)}
+            {options.products.map(o=><option key={o.id} value={o.id}>{o.code} · {o.name}{o.tracksExpiration?' ('+t('Controla vencimiento — requiere lote')+')':''}</option>)}
           </select>
           <ArticoButton icon="add" variant="primary" onClick={addProduct} disabled={!picked}>{t("Agregar producto")}</ArticoButton>
         </div>
-        <small id="entry-picker-help" className={show("lines")?'field-feedback':'entry-hint'}>{show("lines")?t(head.lines):picked?t("Stock actual")+': '+qty(picked.stock,picked.unitOfMeasure)+' · '+t("Costo promedio")+': '+money(picked.averageCost):t("Por ahora se reciben productos sin control de vencimiento; los que requieren lote aparecen deshabilitados.")}</small>
+        <small id="entry-picker-help" className={show("lines")?'field-feedback':'entry-hint'}>{show("lines")?t(head.lines):picked?t("Stock actual")+': '+qty(picked.stock,picked.unitOfMeasure)+' · '+t("Costo promedio")+': '+money(picked.averageCost):t("Los productos con control de vencimiento requieren código de lote y fecha de vencimiento.")}</small>
       </div>
       {lines.length>0&&<div className="artico-table receipt-lines entry-table"><table>
         <thead><tr><th scope="col" className="receipt-col-product">{t("Producto")}</th><th scope="col">{t("Cant.")}<span className="required" aria-hidden="true"> *</span></th><th scope="col">{t("Costo unit. (S/)")}<span className="required" aria-hidden="true"> *</span></th><th scope="col">{t("Lote y vencimiento (si aplica)")}</th><th scope="col" className="entry-num">{t("Subtotal")}</th><th scope="col">{t("Quitar")}</th></tr></thead>
@@ -249,7 +260,14 @@ function EntryForm({id,navigate,branchName}:{id?:string;navigate:(p:string,n?:st
               <input id={'line-cost-'+index} required onBlur={()=>validation.mark(line.productId+':unitCost')} className="entry-mono entry-num" inputMode="decimal" value={line.unitCost} placeholder="0.00" onChange={ev=>patch(index,'unitCost',ev.target.value.replace(',','.'))} aria-invalid={Boolean(show(line.productId+":unitCost"))} aria-describedby={show(line.productId+':unitCost')?'line-cost-help-'+index:undefined}/>
               {show(line.productId+":unitCost")&&<small id={'line-cost-help-'+index} className="field-feedback" role="alert">{t(show(line.productId+":unitCost")!)}</small>}
             </div></td>
-            <td data-label={t("Lote")}><span className="entry-muted">{t("No aplica")}</span></td>
+            <td data-label={t("Lote")}>{p?.tracksExpiration?<div className="entry-batch-fields">
+              <label htmlFor={'line-batch-'+index}>{t("Código de lote")}</label>
+              <input id={'line-batch-'+index} required maxLength={100} value={line.batchCode} onChange={ev=>patch(index,'batchCode',ev.target.value)} onBlur={()=>validation.mark(line.productId+':batchCode')} aria-invalid={Boolean(show(line.productId+':batchCode'))} aria-describedby={show(line.productId+':batchCode')?'line-batch-help-'+index:undefined}/>
+              {show(line.productId+':batchCode')&&<small id={'line-batch-help-'+index} className="field-feedback" role="alert">{t(show(line.productId+':batchCode')!)}</small>}
+              <label htmlFor={'line-expiration-'+index}>{t("Fecha de vencimiento")}</label>
+              <input id={'line-expiration-'+index} required type="date" value={line.expirationDate} onChange={ev=>patch(index,'expirationDate',ev.target.value)} onBlur={()=>validation.mark(line.productId+':expirationDate')} aria-invalid={Boolean(show(line.productId+':expirationDate'))} aria-describedby={show(line.productId+':expirationDate')?'line-expiration-help-'+index:undefined}/>
+              {show(line.productId+':expirationDate')&&<small id={'line-expiration-help-'+index} className="field-feedback" role="alert">{t(show(line.productId+':expirationDate')!)}</small>}
+            </div>:<span className="entry-muted">{t("No aplica")}</span>}</td>
             <td data-label={t("Subtotal")} className="entry-num entry-mono"><strong>{Number.isFinite(sub)?money(sub):'—'}</strong></td>
             <td><button type="button" className="entry-icon-btn ghost" onClick={()=>setLines(ls=>ls.filter((_,i)=>i!==index))} aria-label={t("Quitar")+' '+(p?.name??'')} title={t("Quitar")}><Symbol name="delete"/></button></td>
           </tr>})}</tbody>
@@ -294,7 +312,7 @@ function EntryDetail({id,navigate,flash,clearFlash}:{id:string;navigate:(p:strin
       <div className="artico-table entry-table entry-flat"><table>
         <thead><tr><th scope="col">{t("Producto")}</th><th scope="col">{t("Lote / vencimiento")}</th><th scope="col" className="entry-num">{t("Cant. ingreso")}</th><th scope="col" className="entry-num">{t("Costo ingreso")}</th><th scope="col" className="entry-num">{t("Stock resultante")}</th><th scope="col" className="entry-num">{t("Nuevo costo prom.")}</th></tr></thead>
         <tbody>{data.items.map(i=><tr key={i.id}>
-          <td><ProductCell name={i.productName} code={i.productCode}/></td><td><span className="entry-muted">{t("No aplica")}</span></td>
+          <td><ProductCell name={i.productName} code={i.productCode}/></td><td>{i.batchCode?<><strong>{i.batchCode}</strong><small className="entry-muted">{formatCalendarDate(i.expirationDate)}</small></>:<span className="entry-muted">{t("No aplica")}</span>}</td>
           <td className="entry-num entry-mono"><strong>+{qty(i.quantity,i.unitOfMeasure)}</strong></td><td className="entry-num entry-mono">{cost(i.unitCost)}</td>
           <td className="entry-num entry-mono entry-up">{i.impact?<>{formatNumber(i.impact.stockBefore)} <span aria-label={t("pasa a")}>→</span> <strong>{qty(i.impact.stockAfter,i.unitOfMeasure)}</strong></>:'—'}</td>
           <td className="entry-num entry-mono">{i.impact?<>{cost(i.impact.costBefore)} <span aria-label={t("pasa a")}>→</span> <strong>{cost(i.impact.costAfter)}</strong></>:'—'}</td>
@@ -322,7 +340,7 @@ function EntryDetail({id,navigate,flash,clearFlash}:{id:string;navigate:(p:strin
       <div className="entry-section-head"><h2 id="entry-items">{t("Productos recibidos y lotes")}</h2></div>
       <div className="artico-table entry-table entry-flat"><table>
         <thead><tr><th scope="col">{t("Producto")}</th><th scope="col">{t("Lote / vencimiento")}</th><th scope="col" className="entry-num">{t("Cantidad")}</th><th scope="col" className="entry-num">{t("Costo unit.")}</th><th scope="col" className="entry-num">{t("Subtotal")}</th></tr></thead>
-        <tbody>{data.items.map(i=><tr key={i.id}><td><ProductCell name={i.productName} code={i.productCode}/></td><td><span className="entry-muted">{t("No aplica")}</span></td><td className="entry-num entry-mono">{qty(i.quantity,i.unitOfMeasure)}</td><td className="entry-num entry-mono">{cost(i.unitCost)}</td><td className="entry-num entry-mono"><strong>{money(i.subtotal)}</strong></td></tr>)}</tbody>
+        <tbody>{data.items.map(i=><tr key={i.id}><td><ProductCell name={i.productName} code={i.productCode}/></td><td>{i.batchCode?<><strong>{i.batchCode}</strong><small className="entry-muted">{formatCalendarDate(i.expirationDate)}</small></>:<span className="entry-muted">{t("No aplica")}</span>}</td><td className="entry-num entry-mono">{qty(i.quantity,i.unitOfMeasure)}</td><td className="entry-num entry-mono">{cost(i.unitCost)}</td><td className="entry-num entry-mono"><strong>{money(i.subtotal)}</strong></td></tr>)}</tbody>
       </table></div>
     </section>
     {received&&<section className="artico-panel entry-section" aria-labelledby="entry-moves">

@@ -122,3 +122,9 @@
 @media print{
   .entry-crumbs,.entry-readonly .artico-page-title .artico-btn,.notice{display:none!important}
 }
+
+/* Campos de lote: aparecen únicamente para productos con control de vencimiento. */
+.entry-batch-fields{display:grid;gap:4px;min-width:0}
+.entry-batch-fields label{font-size:.875rem;line-height:1.5;font-weight:600;color:var(--slate,#334155)}
+.entry-batch-fields input{min-width:0;width:100%}
+@media(max-width:820px){.artico-table.receipt-lines td:has(.entry-batch-fields){grid-column:1/-1}}

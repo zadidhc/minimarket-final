@@ -1,4 +1,4 @@
-import { fromScaled, lineTotal, toScaled, type NewReceipt, type ReceiptStatus } from '../../domain/StockReceipt.js';
+import { fromScaled, lineTotal, toScaled, ReceiptError, type NewReceipt, type ReceiptStatus } from '../../domain/StockReceipt.js';
 import type {
   InventoryHistoryRow,
   LockedInventory,
@@ -21,11 +21,11 @@ type StoredReceipt = {
   documentType: string | null;
   documentNumber: string | null;
   notes: string | null;
-  items: Array<{ id: string; productId: string; quantity: string; unitCost: string }>;
+  items: Array<{ id: string; productId: string; quantity: string; unitCost: string; batchId: string | null }>;
 };
 
 export type MemoryInventory = { id: string; branchId: string; productId: string; quantity: string; averageCost: string };
-export type MemoryMovement = { inventoryId: string; userId: string; type: 'ENTRADA'; quantity: string; unitCost: string; receiptItemId: string; reason: string };
+export type MemoryMovement = { inventoryId: string; batchId: string | null; userId: string; type: 'ENTRADA'; quantity: string; unitCost: string; receiptItemId: string; reason: string };
 
 /**
  * ADAPTADOR DE SALIDA en memoria: misma interfaz que PrismaStockReceiptRepository (LSP).
@@ -35,6 +35,7 @@ export class MemoryStockReceiptRepository implements StockReceiptRepository {
   readonly receipts: StoredReceipt[] = [];
   readonly inventories: MemoryInventory[] = [];
   readonly movements: MemoryMovement[] = [];
+  readonly batches: Array<{ id: string; inventoryId: string; batchCode: string; expirationDate: string; quantity: string }> = [];
   private sequence = 0;
 
   constructor(
@@ -64,7 +65,8 @@ export class MemoryStockReceiptRepository implements StockReceiptRepository {
     const supplier = this.supplierRows.find((s) => s.id === r.supplierId);
     const items = r.items.map((i) => {
       const p = this.productRows.find((x) => x.id === i.productId)!;
-      return { id: i.id, productId: p.id, productCode: p.code, productName: p.name, unitOfMeasure: p.unitOfMeasure, quantity: i.quantity, unitCost: i.unitCost, subtotal: lineTotal(i.quantity, i.unitCost) };
+      const batch = this.batches.find(b => b.id === i.batchId);
+      return { id: i.id, productId: p.id, productCode: p.code, productName: p.name, unitOfMeasure: p.unitOfMeasure, quantity: i.quantity, unitCost: i.unitCost, subtotal: lineTotal(i.quantity, i.unitCost), batchCode: batch?.batchCode ?? null, expirationDate: batch?.expirationDate ?? null };
     });
     const total = items.reduce((sum, i) => sum + toScaled(i.subtotal, 2), 0n);
     return {
@@ -108,13 +110,31 @@ export class MemoryStockReceiptRepository implements StockReceiptRepository {
     return this.productRows.filter((p) => ids.includes(p.id)).map((p) => this.withStock(branchId, p));
   }
 
+  private async receiptItems(branchId: string, receipt: NewReceipt): Promise<StoredReceipt['items']> {
+    const rows: StoredReceipt['items'] = [];
+    for (const i of receipt.items) {
+      let batchId: string | null = null;
+      if (i.batchCode && i.expirationDate) {
+        const inventory = await this.lockInventory(branchId, i.productId);
+        let batch = this.batches.find(b => b.inventoryId === inventory.id && b.batchCode === i.batchCode && b.expirationDate === i.expirationDate);
+        if (!batch) {
+          batch = { id: this.next(), inventoryId: inventory.id, batchCode: i.batchCode, expirationDate: i.expirationDate, quantity: '0.000' };
+          this.batches.push(batch);
+        }
+        batchId = batch.id;
+      }
+      rows.push({ id: this.next(), productId: i.productId, quantity: i.quantity.toFixed(3), unitCost: i.unitCost.toFixed(4), batchId });
+    }
+    return rows;
+  }
+
   async create(params: { branchId: string; userId: string; receipt: NewReceipt }) {
     const id = this.next();
     this.receipts.push({
       id, branchId: params.branchId, supplierId: params.receipt.supplierId, userId: params.userId,
       receivedAt: new Date().toISOString(), confirmedAt: null, status: 'PENDIENTE',
       documentType: params.receipt.documentType, documentNumber: params.receipt.documentNumber, notes: params.receipt.notes,
-      items: params.receipt.items.map((i) => ({ id: this.next(), productId: i.productId, quantity: i.quantity.toFixed(3), unitCost: i.unitCost.toFixed(4) })),
+      items: await this.receiptItems(params.branchId, params.receipt),
     });
     return id;
   }
@@ -138,7 +158,15 @@ export class MemoryStockReceiptRepository implements StockReceiptRepository {
     if (inv) Object.assign(inv, { quantity, averageCost });
   }
 
-  async addEntryMovement(params: { inventoryId: string; userId: string; quantity: string; unitCost: string; receiptItemId: string; reason: string }) {
+  async incrementBatch(inventoryId: string, batchId: string, quantity: string) {
+    const batch = this.batches.find(b => b.id === batchId && b.inventoryId === inventoryId);
+    if (!batch) throw new ReceiptError('Lote no válido para el inventario.', 409);
+    const next = toScaled(batch.quantity, 3) + toScaled(quantity, 3);
+    if (next > toScaled('9999.999', 3)) throw new ReceiptError('Saldo máximo del lote superado.', 409);
+    batch.quantity = fromScaled(next, 3);
+  }
+
+  async addEntryMovement(params: { inventoryId: string; batchId: string | null; userId: string; quantity: string; unitCost: string; receiptItemId: string; reason: string }) {
     this.movements.push({ ...params, type: 'ENTRADA' });
   }
 
@@ -147,13 +175,13 @@ export class MemoryStockReceiptRepository implements StockReceiptRepository {
     if (r) Object.assign(r, { status, confirmedAt: status === 'RECIBIDA' ? new Date().toISOString() : null });
   }
 
-  async replaceContent(params: { id: string; receipt: NewReceipt }) {
+  async replaceContent(params: { id: string; branchId: string; receipt: NewReceipt }) {
     const r = this.receipts.find((x) => x.id === params.id);
     if (!r || r.status !== 'PENDIENTE') return;
     Object.assign(r, {
       supplierId: params.receipt.supplierId, documentType: params.receipt.documentType,
       documentNumber: params.receipt.documentNumber, notes: params.receipt.notes,
-      items: params.receipt.items.map((i) => ({ id: this.next(), productId: i.productId, quantity: i.quantity.toFixed(3), unitCost: i.unitCost.toFixed(4) })),
+      items: await this.receiptItems(params.branchId, params.receipt),
     });
   }
 

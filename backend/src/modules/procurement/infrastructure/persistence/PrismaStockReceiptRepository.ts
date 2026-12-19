@@ -1,7 +1,7 @@
 import type { PrismaClient } from '../../../../generated/prisma/client.js';
 import type { TransactionContext } from '../../../../shared/application/ports/TransactionPort.js';
 import { resolvePrismaClient } from '../../../../shared/infrastructure/prisma/PrismaTransactionManager.js';
-import { ReceiptError, type NewReceipt, type ReceiptStatus } from '../../domain/StockReceipt.js';
+import { ReceiptError, type NewReceipt, type NewReceiptItem, type ReceiptStatus } from '../../domain/StockReceipt.js';
 import type {
   InventoryHistoryRow,
   LockedInventory,
@@ -75,8 +75,10 @@ export class PrismaStockReceiptRepository implements StockReceiptRepository {
     const items = await db.$queryRaw<ReceiptDetail['items']>`
       SELECT i.id::text AS id, p.id::text AS "productId", p.code AS "productCode", p.name AS "productName",
         p.unit_of_measure AS "unitOfMeasure", i.quantity::text AS quantity, i.unit_cost::text AS "unitCost",
-        (i.quantity * i.unit_cost)::numeric(14,2)::text AS subtotal
+        (i.quantity * i.unit_cost)::numeric(14,2)::text AS subtotal,
+        b.batch_code AS "batchCode", to_char(b.expiration_date, 'YYYY-MM-DD') AS "expirationDate"
       FROM stock_receipt_items i JOIN products p ON p.id = i.product_id
+      LEFT JOIN batches b ON b.id = i.batch_id
       WHERE i.stock_receipt_id = ${id}::bigint ORDER BY i.id`;
     return { ...head, itemCount: Number(head.itemCount), items };
   }
@@ -111,6 +113,37 @@ export class PrismaStockReceiptRepository implements StockReceiptRepository {
     return rows.length > 0;
   }
 
+  /** El DDL exige un lote ya referenciado al guardar PENDIENTE. Un lote nuevo nace con saldo cero. */
+  private async resolveBatch(branchId: string, item: NewReceiptItem, tx: TransactionContext): Promise<string | null> {
+    if (!item.batchCode || !item.expirationDate) return null;
+    const db = this.db(tx);
+    const inventory = await this.lockInventory(branchId, item.productId, tx);
+    await db.$executeRaw`
+      INSERT INTO batches (inventory_id, batch_code, expiration_date, quantity_available)
+      VALUES (${inventory.id}::bigint, ${item.batchCode}, ${item.expirationDate}::date, 0)
+      ON CONFLICT (inventory_id, batch_code, expiration_date) DO NOTHING`;
+    const [batch] = await db.$queryRaw<Array<{ id: string }>>`
+      SELECT id::text FROM batches WHERE inventory_id = ${inventory.id}::bigint
+      AND batch_code = ${item.batchCode} AND expiration_date = ${item.expirationDate}::date`;
+    if (!batch) throw new ReceiptError('No se pudo preparar el lote.', 409);
+    return batch.id;
+  }
+
+  private async insertItems(id: string, branchId: string, items: NewReceiptItem[], tx: TransactionContext) {
+    const db = this.db(tx);
+    // Tomar bloqueos de inventario en el mismo orden que confirm(), conservar el orden visual de líneas.
+    const batches = new Map<string, string | null>();
+    for (const item of [...items].sort((a, b) => BigInt(a.productId) < BigInt(b.productId) ? -1 : BigInt(a.productId) > BigInt(b.productId) ? 1 : 0)) {
+      batches.set(item.productId, await this.resolveBatch(branchId, item, tx));
+    }
+    for (const item of items) {
+      await db.$queryRaw`
+        INSERT INTO stock_receipt_items (stock_receipt_id, product_id, batch_id, quantity, unit_cost)
+        VALUES (${id}::bigint, ${item.productId}::bigint, ${batches.get(item.productId) ?? null}::bigint, ${item.quantity}::numeric(7,3), ${item.unitCost}::numeric(7,4))
+        RETURNING id`;
+    }
+  }
+
   async create(params: { branchId: string; userId: string; receipt: NewReceipt }, tx: TransactionContext) {
     const db = this.db(tx);
     const { receipt } = params;
@@ -120,12 +153,7 @@ export class PrismaStockReceiptRepository implements StockReceiptRepository {
         ${receipt.documentType}, ${receipt.documentNumber}, ${receipt.notes}, 'PENDIENTE')
       RETURNING id::text AS id`;
     if (!row) throw new ReceiptError('No se pudo registrar la recepción.', 500);
-    for (const item of receipt.items) {
-      await db.$queryRaw`
-        INSERT INTO stock_receipt_items (stock_receipt_id, product_id, batch_id, quantity, unit_cost)
-        VALUES (${row.id}::bigint, ${item.productId}::bigint, NULL, ${item.quantity}::numeric(7,3), ${item.unitCost}::numeric(7,4))
-        RETURNING id`;
-    }
+    await this.insertItems(row.id, params.branchId, receipt.items, tx);
     return row.id;
   }
 
@@ -136,7 +164,7 @@ export class PrismaStockReceiptRepository implements StockReceiptRepository {
       WHERE id = ${id}::bigint AND branch_id = ${branchId}::bigint FOR UPDATE`;
     if (!head) return null;
     const items = await db.$queryRaw<LockedReceipt['items']>`
-      SELECT id::text AS id, product_id::text AS "productId", quantity::text AS quantity, unit_cost::text AS "unitCost"
+      SELECT id::text AS id, product_id::text AS "productId", quantity::text AS quantity, unit_cost::text AS "unitCost", batch_id::text AS "batchId"
       FROM stock_receipt_items WHERE stock_receipt_id = ${id}::bigint ORDER BY id FOR UPDATE`;
     return { ...head, items };
   }
@@ -160,13 +188,22 @@ export class PrismaStockReceiptRepository implements StockReceiptRepository {
       WHERE id = ${id}::bigint RETURNING id`;
   }
 
+  async incrementBatch(inventoryId: string, batchId: string, quantity: string, tx: TransactionContext) {
+    const rows = await this.db(tx).$queryRaw<Array<{ id: string }>>`
+      UPDATE batches SET quantity_available = quantity_available + ${quantity}::numeric
+      WHERE id = ${batchId}::bigint AND inventory_id = ${inventoryId}::bigint
+        AND quantity_available + ${quantity}::numeric <= 9999.999
+      RETURNING id::text`;
+    if (!rows.length) throw new ReceiptError('Lote no válido para el inventario o saldo máximo superado.', 409);
+  }
+
   async addEntryMovement(
-    params: { inventoryId: string; userId: string; quantity: string; unitCost: string; receiptItemId: string; reason: string },
+    params: { inventoryId: string; batchId: string | null; userId: string; quantity: string; unitCost: string; receiptItemId: string; reason: string },
     tx: TransactionContext,
   ) {
     await this.db(tx).$queryRaw`
       INSERT INTO inventory_movements (inventory_id, batch_id, user_id, movement_type, quantity, reason, stock_receipt_item_id, unit_cost)
-      VALUES (${params.inventoryId}::bigint, NULL, ${params.userId}::bigint, 'ENTRADA', ${params.quantity}::numeric,
+      VALUES (${params.inventoryId}::bigint, ${params.batchId}::bigint, ${params.userId}::bigint, 'ENTRADA', ${params.quantity}::numeric,
         ${params.reason}, ${params.receiptItemId}::bigint, ${params.unitCost}::numeric)
       RETURNING id`;
   }
@@ -178,7 +215,7 @@ export class PrismaStockReceiptRepository implements StockReceiptRepository {
       WHERE id = ${id}::bigint RETURNING id`;
   }
 
-  async replaceContent(params: { id: string; receipt: NewReceipt }, tx: TransactionContext) {
+  async replaceContent(params: { id: string; branchId: string; receipt: NewReceipt }, tx: TransactionContext) {
     const db = this.db(tx);
     const { receipt } = params;
     await db.$queryRaw`
@@ -187,12 +224,7 @@ export class PrismaStockReceiptRepository implements StockReceiptRepository {
       WHERE id = ${params.id}::bigint AND status = 'PENDIENTE' RETURNING id`;
     // Las líneas de una recepción PENDIENTE aún no generaron movimientos: se pueden reemplazar (Tabla 19, C*).
     await db.$executeRaw`DELETE FROM stock_receipt_items WHERE stock_receipt_id = ${params.id}::bigint`;
-    for (const item of receipt.items) {
-      await db.$queryRaw`
-        INSERT INTO stock_receipt_items (stock_receipt_id, product_id, batch_id, quantity, unit_cost)
-        VALUES (${params.id}::bigint, ${item.productId}::bigint, NULL, ${item.quantity}::numeric(7,3), ${item.unitCost}::numeric(7,4))
-        RETURNING id`;
-    }
+    await this.insertItems(params.id, params.branchId, receipt.items, tx);
   }
 
   history(branchId: string, receiptId: string) {

@@ -6,6 +6,7 @@
  * Deja la base como estaba: borra al final las filas que creó (marcadas con la nota PRUEBA-IT).
  */
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { randomUUID } from 'node:crypto';
 import { ROLES, type AuthUser } from '../src/modules/auth/domain/User.js';
 import { StockReceiptService } from '../src/modules/procurement/application/use-cases/StockReceiptService.js';
 import { PrismaStockReceiptRepository } from '../src/modules/procurement/infrastructure/persistence/PrismaStockReceiptRepository.js';
@@ -22,6 +23,8 @@ describe.skipIf(!url)('PostgreSQL: confirmación transaccional de recepciones', 
   let actor: AuthUser;
   let supplierId = '';
   let productIds: string[] = [];
+  const batchCode = 'IT-' + randomUUID();
+  let trackedId = '';
   let snapshot: Array<{ product_id: string; quantity: string; cost: string }> = [];
 
   const stock = async (productId: string) => {
@@ -42,6 +45,8 @@ describe.skipIf(!url)('PostgreSQL: confirmación transaccional de recepciones', 
     productIds = (await db.$queryRaw<Array<{ id: string }>>`
       SELECT id::text FROM products WHERE tracks_expiration = FALSE AND status = 'ACTIVO' ORDER BY id LIMIT 2`).map((r) => r.id);
     if (productIds.length < 2) throw new Error('Se necesitan dos productos activos sin control de vencimiento.');
+    trackedId = (await db.$queryRaw<Array<{id:string}>>`SELECT id::text FROM products WHERE tracks_expiration = TRUE AND status = 'ACTIVO' ORDER BY id LIMIT 1`)[0]?.id ?? '';
+    if (!trackedId) throw new Error('Se necesita un producto activo con control de vencimiento.');
     snapshot = await db.$queryRaw`SELECT product_id::text, quantity_on_hand::text AS quantity, average_unit_cost::text AS cost
       FROM inventories WHERE branch_id = ${actor.branchId}::bigint`;
   });
@@ -54,7 +59,8 @@ describe.skipIf(!url)('PostgreSQL: confirmación transaccional de recepciones', 
         SELECT i.id FROM stock_receipt_items i JOIN stock_receipts r ON r.id = i.stock_receipt_id WHERE r.notes = ${NOTE})`;
       await tx.$executeRaw`DELETE FROM stock_receipt_items WHERE stock_receipt_id IN (SELECT id FROM stock_receipts WHERE notes = ${NOTE})`;
       await tx.$executeRaw`DELETE FROM stock_receipts WHERE notes = ${NOTE}`;
-      for (const id of productIds) {
+      await tx.$executeRaw`DELETE FROM batches b USING inventories i WHERE b.inventory_id=i.id AND i.branch_id=${actor.branchId}::bigint AND i.product_id=${trackedId}::bigint AND b.batch_code=${batchCode}`;
+      for (const id of [...productIds, trackedId]) {
         const before = snapshot.find((s) => s.product_id === id);
         if (before) await tx.$executeRaw`UPDATE inventories SET quantity_on_hand = ${before.quantity}::numeric, average_unit_cost = ${before.cost}::numeric WHERE branch_id = ${actor.branchId}::bigint AND product_id = ${id}::bigint`;
         else await tx.$executeRaw`DELETE FROM inventories WHERE branch_id = ${actor.branchId}::bigint AND product_id = ${id}::bigint AND NOT EXISTS (SELECT 1 FROM inventory_movements m WHERE m.inventory_id = inventories.id)`;
@@ -111,6 +117,32 @@ describe.skipIf(!url)('PostgreSQL: confirmación transaccional de recepciones', 
     expect(moves?.n).toBe(0);
     await db.$executeRaw`UPDATE inventories SET quantity_on_hand = ${original2.quantity}::numeric WHERE branch_id = ${actor.branchId}::bigint AND product_id = ${p2}::bigint`;
     expect((await service.cancel(actor, created.id)).status).toBe('ANULADA');
+  });
+
+  it('confirma lote y stock general juntos, reutiliza lote y vincula movimientos en PostgreSQL', async () => {
+    const before = await stock(trackedId);
+    const item = { productId: trackedId, quantity: 2, unitCost: 1.25, batchCode, expirationDate:'2099-12-31' };
+    const body = { supplierId, notes:NOTE, items:[item] };
+    const draft = await service.create(actor,body);
+    expect(draft.items[0]).toMatchObject({batchCode,expirationDate:'2099-12-31'});
+    expect(await stock(trackedId)).toEqual(before);
+    const readBatch = async () => (await db.$queryRaw<Array<{id:string;quantity:string}>>`
+      SELECT b.id::text, b.quantity_available::text AS quantity FROM batches b JOIN inventories i ON i.id=b.inventory_id
+      WHERE i.branch_id=${actor.branchId}::bigint AND i.product_id=${trackedId}::bigint AND b.batch_code=${batchCode}`)[0]!;
+    const batch = await readBatch();
+    expect(batch.quantity).toBe('0.000');
+    await service.confirm(actor,draft.id);
+    expect((await readBatch()).quantity).toBe('2.000');
+    expect(Number((await stock(trackedId)).quantity)).toBeCloseTo(Number(before.quantity)+2,3);
+    const [move] = await db.$queryRaw<Array<{batch_id:string;quantity:string}>>`
+      SELECT m.batch_id::text,m.quantity::text FROM inventory_movements m JOIN stock_receipt_items i ON i.id=m.stock_receipt_item_id WHERE i.stock_receipt_id=${draft.id}::bigint`;
+    expect(move).toEqual({batch_id:batch.id,quantity:'2.000'});
+    const second = await service.create(actor,body);
+    await service.confirm(actor,second.id);
+    expect(await readBatch()).toEqual({id:batch.id,quantity:'4.000'});
+    expect(Number((await stock(trackedId)).quantity)).toBeCloseTo(Number(before.quantity)+4,3);
+    await expect(service.confirm(actor,second.id)).rejects.toMatchObject({statusCode:409});
+    expect((await readBatch()).quantity).toBe('4.000');
   });
 
   it('dos confirmaciones simultáneas: solo una aplica el stock (bloqueo FOR UPDATE)', async () => {

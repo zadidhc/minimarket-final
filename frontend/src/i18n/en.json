@@ -742,5 +742,13 @@
   "Lotes y fechas de vencimiento": "Batches and expiration dates",
   "No se encontró el producto en tu sucursal.": "Product not found at your branch.",
   "Producto no disponible.": "Product unavailable.",
-  "Detalle de producto": "Product details"
+  "Detalle de producto": "Product details",
+  "Los productos con control de vencimiento requieren código de lote y fecha de vencimiento.": "Products with expiration tracking require a batch code and expiration date.",
+  "Código de lote": "Batch code",
+  "Fecha de vencimiento": "Expiration date",
+  "Ingresa el código de lote.": "Enter the batch code.",
+  "El código de lote admite hasta 100 caracteres.": "The batch code may contain up to 100 characters.",
+  "Ingresa la fecha de vencimiento.": "Enter the expiration date.",
+  "Fecha de vencimiento inválida.": "Invalid expiration date.",
+  "Cambió la configuración o el estado de un producto. Edita la recepción antes de confirmar.": "A product's configuration or status changed. Edit the receipt before confirming."
 }

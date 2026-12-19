@@ -25,7 +25,7 @@ const ALMACENERO: AuthUser = {
   branchId: '1', branchName: 'Principal', permissions: ['inventory:read', 'procurement:manage'],
 };
 
-const newReceipt = (items = [{ productId: '1', quantity: 10, unitCost: 2.5 }]) => ({
+const newReceipt = (items: Array<{ productId: string; quantity: number; unitCost: number; batchCode?: string; expirationDate?: string }> = [{ productId: '1', quantity: 10, unitCost: 2.5 }]) => ({
   supplierId: '1', documentType: 'FACTURA', documentNumber: 'F001-123', notes: 'Pedido semanal', items,
 });
 
@@ -106,7 +106,7 @@ describe('Casos de uso: StockReceiptService', () => {
     expect(repo.inventories[0]?.quantity).toBe('10.000');
   });
 
-  it('rechaza productos con lote, proveedores inexistentes y recepciones de otra sucursal', async () => {
+  it('rechaza ausencia de lote obligatorio, proveedores inexistentes y recepciones de otra sucursal', async () => {
     const { service } = setup();
     await expect(service.create(ALMACENERO, newReceipt([{ productId: '3', quantity: 1, unitCost: 1 }]))).rejects.toThrowError(/requiere lote/);
     await expect(service.create(ALMACENERO, { ...newReceipt(), supplierId: '99' })).rejects.toThrowError(/proveedor/);
@@ -115,6 +115,37 @@ describe('Casos de uso: StockReceiptService', () => {
     const otherBranch = { ...ALMACENERO, branchId: '2' };
     await expect(service.get(otherBranch, own.id)).rejects.toMatchObject({ statusCode: 404 });
     await expect(service.confirm(otherBranch, own.id)).rejects.toMatchObject({ statusCode: 404 });
+  });
+});
+
+describe('Recepción con lote (RN-11, RN-14, RN-18)', () => {
+  it('valida pares de campos y fechas reales, no acepta lotes en productos sin control', async () => {
+    const { service } = setup();
+    const item = { productId: '3', quantity: 2, unitCost: 1, batchCode: 'L001' };
+    expect(() => validateNewReceipt(newReceipt([item]))).toThrowError(/juntos/);
+    expect(() => validateNewReceipt(newReceipt([{...item, expirationDate:'2027-02-30'}]))).toThrowError(/inválida/);
+    await expect(service.create(ALMACENERO,newReceipt([{...item, productId:'1', expirationDate:'2027-03-01'}]))).rejects.toThrowError(/no utiliza lotes/);
+  });
+  it('guarda lote con saldo cero, confirma recepción mixta y reutiliza lote sin duplicar', async () => {
+    const { repo, service } = setup();
+    const item = { productId:'3', quantity:2, unitCost:1, batchCode:'L001', expirationDate:'2027-03-01' };
+    const draft = await service.create(ALMACENERO,newReceipt([item,{productId:'1',quantity:3,unitCost:2}]));
+    expect(draft.items[0]).toMatchObject({batchCode:'L001',expirationDate:'2027-03-01'});
+    expect(repo.batches[0]?.quantity).toBe('0.000');
+    expect(repo.movements).toHaveLength(0);
+    const confirmed = await service.confirm(ALMACENERO,draft.id);
+    expect(confirmed.status).toBe('RECIBIDA');
+    expect(repo.batches[0]?.quantity).toBe('2.000');
+    expect(repo.movements.find(m=>m.batchId!==null)).toMatchObject({batchId:repo.batches[0]?.id,quantity:'2.000'});
+    expect(repo.movements.find(m=>m.batchId===null)).toMatchObject({quantity:'3.000'});
+    const second = await service.create(ALMACENERO,newReceipt([item]));
+    await service.confirm(ALMACENERO,second.id);
+    expect(repo.batches).toHaveLength(1);
+    expect(repo.batches[0]?.quantity).toBe('4.000');
+    expect(repo.inventories.find(i=>i.productId==='3')?.quantity).toBe('4.000');
+    const cancelled = await service.create(ALMACENERO,newReceipt([{...item,batchCode:'L002'}]));
+    await service.cancel(ALMACENERO,cancelled.id);
+    expect(repo.batches.find(b=>b.batchCode==='L002')?.quantity).toBe('0.000');
   });
 });
 

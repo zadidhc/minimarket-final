@@ -110,7 +110,7 @@ export class StockReceiptService {
     return result;
   }
 
-  /** Comprueba proveedor y productos (activos y sin lote) dentro de la transacción. */
+  /** Comprueba proveedor, productos activos y aplicación de lotes dentro de la transacción. */
   private async checkReferences(branchId: string, receipt: NewReceipt, tx: TransactionContext) {
     if (!(await this.repo.supplierExists(receipt.supplierId, tx))) throw new ReceiptError('El proveedor seleccionado no existe.');
     const ids = receipt.items.map((item) => item.productId);
@@ -119,8 +119,11 @@ export class StockReceiptService {
       const product = products.get(item.productId);
       if (!product) throw new ReceiptError(`Línea ${index + 1}: el producto no existe.`);
       if (product.status !== 'ACTIVO') throw new ReceiptError(`Línea ${index + 1}: ${product.name} está inactivo.`);
-      if (product.tracksExpiration) {
-        throw new ReceiptError(`Línea ${index + 1}: ${product.name} controla vencimiento y requiere lote. Por ahora solo se reciben productos sin lote.`);
+      if (product.tracksExpiration && !item.batchCode) {
+        throw new ReceiptError(`Línea ${index + 1}: ${product.name} controla vencimiento y requiere lote.`);
+      }
+      if (!product.tracksExpiration && item.batchCode) {
+        throw new ReceiptError(`Línea ${index + 1}: ${product.name} no utiliza lotes.`);
       }
     });
   }
@@ -146,7 +149,7 @@ export class StockReceiptService {
       if (!current) throw new ReceiptError('Recepción no encontrada.', 404);
       assertEditable(current.status);
       await this.checkReferences(branchId, receipt, tx);
-      await this.repo.replaceContent({ id: target, receipt }, tx);
+      await this.repo.replaceContent({ id: target, branchId, receipt }, tx);
     });
     return this.get(actor, target);
   }
@@ -167,13 +170,21 @@ export class StockReceiptService {
       if (!receipt) throw new ReceiptError('Recepción no encontrada.', 404);
       assertTransition(receipt.status, RECEIPT_STATUS.RECIBIDA);
       if (!receipt.items.length) throw new ReceiptError('La recepción no tiene productos.', 409);
-      const ordered = [...receipt.items].sort((a, b) => Number(a.productId) - Number(b.productId)); // orden fijo: evita interbloqueos
+      const products = new Map((await this.repo.findProducts(branchId, receipt.items.map(i => i.productId), tx)).map(p => [p.id, p]));
+      for (const item of receipt.items) {
+        const product = products.get(item.productId);
+        if (!product || product.status !== 'ACTIVO' || product.tracksExpiration !== Boolean(item.batchId)) {
+          throw new ReceiptError('Cambió la configuración o el estado de un producto. Edita la recepción antes de confirmar.', 409);
+        }
+      }
+      const ordered = [...receipt.items].sort((a, b) => BigInt(a.productId) < BigInt(b.productId) ? -1 : BigInt(a.productId) > BigInt(b.productId) ? 1 : 0); // orden fijo: evita interbloqueos
       for (const item of ordered) {
         const inventory = await this.repo.lockInventory(branchId, item.productId, tx);
         const next = applyEntry(inventory, item.quantity, item.unitCost);
         await this.repo.saveInventory(inventory.id, next.quantity, next.averageCost, tx);
+        if (item.batchId) await this.repo.incrementBatch(inventory.id, item.batchId, item.quantity, tx);
         await this.repo.addEntryMovement(
-          { inventoryId: inventory.id, userId: actor.id, quantity: item.quantity, unitCost: item.unitCost, receiptItemId: item.id, reason: RECEIPT_MOVEMENT_REASON },
+          { inventoryId: inventory.id, batchId: item.batchId, userId: actor.id, quantity: item.quantity, unitCost: item.unitCost, receiptItemId: item.id, reason: RECEIPT_MOVEMENT_REASON },
           tx,
         );
       }
