@@ -1109,5 +1109,9 @@
   "Comprobando conexión…": "Checking connection…",
   "Comprobar conexión y resultado": "Check connection and outcome",
   "Administración": "Administration",
-  "El envío no está disponible. Revisa el estado de conexión y vuelve al formulario.": "Sending is unavailable. Check the connection status and return to the form."
+  "El envío no está disponible. Revisa el estado de conexión y vuelve al formulario.": "Sending is unavailable. Check the connection status and return to the form.",
+  "Ruta no encontrada.": "Route not found.",
+  "El cuerpo de la solicitud no es válido.": "Invalid request body.",
+  "El cuerpo de la solicitud supera el límite.": "The request body exceeds the size limit.",
+  "La codificación de la solicitud no es compatible.": "Unsupported request encoding."
 }
