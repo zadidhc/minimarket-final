@@ -42,15 +42,28 @@ export function SaleCheckout({sale,busy,onEdit,onCancel,onConfirm,error}:{sale:S
  onConfirm:(input:unknown)=>Promise<void>;error:string}){
  const [receipt,setReceipt]=useState<'BOLETA'|'FACTURA'>('BOLETA');
  const [payments,setPayments]=useState<PaymentDraft[]>(()=>[draftPayment(1,sale.total)]);
- const [confirm,setConfirm]=useState(false),[message,setMessage]=useState('');
+ const [confirm,setConfirm]=useState(false),[message,setMessage]=useState(''),[attempted,setAttempted]=useState(false);
  const lastId=useRef(1),heading=useRef<HTMLHeadingElement>(null);
  useEffect(()=>heading.current?.focus(),[]);
- const patch=(id:number,fields:Partial<PaymentDraft>)=>setPayments(rows=>rows.map(row=>row.id===id?{...row,...fields}:row));
+ const patch=(id:number,fields:Partial<PaymentDraft>)=>{
+  setMessage('');
+  setPayments(rows=>rows.map(row=>row.id===id?{...row,...fields}:row));
+ };
+ const amountError=(row:PaymentDraft)=>{const n=moneyCents(row.amount);return n===null||n<=0||n>9999999999?'Cada pago requiere un importe positivo de hasta dos decimales.':undefined};
+ const cashError=(row:PaymentDraft)=>row.method==='EFECTIVO'&&((moneyCents(row.cashReceived)??-1)<(moneyCents(row.amount)??0)||(moneyCents(row.cashReceived)??0)>9999999999)?'El efectivo recibido debe cubrir el importe aplicado.':undefined;
+ function addPayment(){
+  // No generar IDs dentro del actualizador: StrictMode puede evaluarlo dos veces.
+  const id=++lastId.current;
+  const next=draftPayment(id,applied<total?centsText(total-applied):'');
+  setMessage('');
+  setPayments(rows=>[...rows,next]);
+  requestAnimationFrame(()=>document.getElementById('sale-method-'+id)?.focus());
+ }
  const total=moneyCents(sale.total)??0, applied=payments.reduce((sum,row)=>sum+(moneyCents(row.amount)??0),0);
  function validate(){
-  if(payments.some(row=>{const n=moneyCents(row.amount);return n===null||n<=0||n>9999999999;}))return 'Cada pago requiere un importe positivo de hasta dos decimales.';
+  if(payments.some(amountError))return 'Cada pago requiere un importe positivo de hasta dos decimales.';
   if(applied!==total)return 'Los importes aplicados deben cubrir exactamente el total.';
-  if(payments.some(row=>row.method==='EFECTIVO'&&((moneyCents(row.cashReceived)??-1)<(moneyCents(row.amount)??0)||(moneyCents(row.cashReceived)??0)>9999999999)))return 'El efectivo recibido debe cubrir el importe aplicado.';
+  if(payments.some(cashError))return 'El efectivo recibido debe cubrir el importe aplicado.';
   if(payments.some(row=>row.method!=='EFECTIVO'&&!row.verified))return 'Confirma el cobro electrónico en el medio de pago antes de registrarlo.';
   if(receipt==='FACTURA'&&sale.customer?.type!=='RUC')return 'Una factura exige un cliente con RUC válido.';
   if(receipt==='BOLETA'&&total>70000&&!sale.customer)return 'Identifica al cliente para una boleta que supera S/ 700.';
@@ -69,22 +82,29 @@ export function SaleCheckout({sale,busy,onEdit,onCancel,onConfirm,error}:{sale:S
    <legend>{t('Pago')} {i+1}</legend>
    <div className="sale-payment-fields">
     <FormField id={'sale-method-'+p.id} label="Medio de pago" required>{props=><select {...props} value={p.method} onChange={e=>patch(p.id,{method:e.target.value as Method,verified:false,cashReceived:''})}>{methods.map(v=><option key={v} value={v}>{t(methodLabels[v]!)}</option>)}</select>}</FormField>
-    <FormField id={'sale-applied-'+p.id} label="Importe aplicado (PEN)" required>{props=><input {...props} type="text" inputMode="decimal" value={p.amount} onChange={e=>patch(p.id,{amount:e.target.value,verified:false})}/>}</FormField>
-    {p.method==='EFECTIVO'?<FormField id={'sale-cash-'+p.id} label="Efectivo recibido (PEN)" required>{props=><input {...props} type="text" inputMode="decimal" value={p.cashReceived} onChange={e=>patch(p.id,{cashReceived:e.target.value})}/>}</FormField>:
+    <FormField id={'sale-applied-'+p.id} label="Importe aplicado (PEN)" required error={attempted?amountError(p):undefined}>{props=><input {...props} type="text" inputMode="decimal" value={p.amount} onChange={e=>patch(p.id,{amount:e.target.value,verified:false})}/>}</FormField>
+    {p.method==='EFECTIVO'?<FormField id={'sale-cash-'+p.id} label="Efectivo recibido (PEN)" required error={attempted?cashError(p):undefined}>{props=><input {...props} type="text" inputMode="decimal" value={p.cashReceived} onChange={e=>patch(p.id,{cashReceived:e.target.value})}/>}</FormField>:
       <label className="sale-verified"><input type="checkbox" checked={p.verified} onChange={e=>patch(p.id,{verified:e.target.checked})}/>{t('Verifiqué el cobro y su importe en el medio de pago.')}</label>}
    </div>
    {p.method==='EFECTIVO'&&<p>{t('Vuelto')}: {pen(Math.max(0,(moneyCents(p.cashReceived)??0)-(moneyCents(p.amount)??0))/100)}</p>}
    {payments.length>1&&<ArticoButton compact icon="delete" onClick={()=>setPayments(rows=>rows.filter(row=>row.id!==p.id))}>{t('Quitar pago')} {i+1}</ArticoButton>}
   </fieldset>)}
   <div className="sale-checkout-actions">
-   <ArticoButton compact icon="add" disabled={busy||payments.length>=12} onClick={()=>setPayments(rows=>[...rows,draftPayment(++lastId.current,applied<total?centsText(total-applied):'')])}>{t('Agregar pago')}</ArticoButton>
+   <ArticoButton compact icon="add" disabled={busy||payments.length>=12} onClick={addPayment}>{t('Agregar pago')}</ArticoButton>
    <span role="status">{applied>total?t('Exceso aplicado'):t('Pendiente por cubrir')}: {pen(Math.abs(total-applied)/100)}</span>
   </div>
   {message&&<p role="alert" className="alert">{t(message)}</p>}{error&&<p role="alert" className="alert">{t(error)}</p>}
   <div className="sale-checkout-actions">
    <ArticoButton disabled={busy} icon="edit" onClick={onEdit}>{t('Editar borrador')}</ArticoButton>
    <ArticoButton disabled={busy} icon="delete" variant="danger" onClick={onCancel}>{t('Cancelar venta')}</ArticoButton>
-   <ArticoButton disabled={busy} icon="check" variant="primary" onClick={()=>{const issue=validate();setMessage(issue);if(!issue)setConfirm(true)}}>{t('Confirmar venta')}</ArticoButton>
+   <ArticoButton disabled={busy} icon="check" variant="primary" onClick={()=>{
+    setAttempted(true);
+    const issue=validate();setMessage(issue);
+    if(!issue){setConfirm(true);return}
+    const amount=payments.find(amountError),cash=payments.find(cashError);
+    const id=amount?'sale-applied-'+amount.id:cash?'sale-cash-'+cash.id:null;
+    if(id)requestAnimationFrame(()=>document.getElementById(id)?.focus());
+   }}>{t('Confirmar venta')}</ArticoButton>
   </div>
   <ConfirmDialog open={confirm} title="Confirmar venta" message={t('Se registrarán los pagos, se descontará el inventario y se guardará el comprobante interno. Esta acción no se puede deshacer.')}
     loading={busy} onCancel={()=>setConfirm(false)} onConfirm={()=>{setConfirm(false);void onConfirm({receiptType:receipt,payments:payments.map(row=>row.method==='EFECTIVO'?
