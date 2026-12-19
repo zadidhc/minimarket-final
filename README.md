@@ -15,7 +15,9 @@ El catálogo de productos permite:
 - Editar productos manteniendo su código interno aunque se cambie la categoría, y protegiendo el campo `Controlar vencimiento por lote` (`tracksExpiration`) cuando el producto ya tiene existencias o movimientos en la base de datos.
 - Desactivar y reactivar productos sin eliminar registros históricos. Antes de desactivar, la interfaz pide confirmación mediante un modal reutilizable (`ConfirmDialog`).
 
-Además, el avance incorpora gestión de usuarios por roles y sucursales, configuración de negocio, consulta de existencias y recepción de mercadería sin control de lote. Otras pantallas del sistema integral se mantienen en desarrollo o consulta.
+Además, el avance incorpora gestión de usuarios por roles y sucursales, configuración de negocio, consulta de existencias y recepción de mercadería **con o sin lote**. Los productos con control de vencimiento requieren código de lote y fecha; los demás se reciben sin lote. Guardar un borrador no incrementa el stock. Al confirmar se actualizan inventario, lote cuando corresponde y costo promedio, y se registra un movimiento de entrada en una transacción PostgreSQL.
+
+El **punto de venta** permite preparar una selección de productos y estimar su total con precios del catálogo y descuentos aplicables. No registra una venta ni reserva stock. Cobro, apertura/cierre operativo de caja y emisión de comprobantes no están implementados. Las vistas de consulta con semillas usan datos ficticios almacenados en PostgreSQL, no documentos comerciales reales.
 
 ## Datos ficticios y pruebas reproducibles
 
@@ -37,9 +39,9 @@ Con Docker Desktop iniciado, desde la raíz del repositorio:
 powershell -NoProfile -ExecutionPolicy Bypass -File .\scripts\test-postgres.ps1
 ```
 
-El [script de pruebas](scripts/test-postgres.ps1) levanta los servicios necesarios, crea una base independiente con nombre `minimarket_it_...`, aplica los tres scripts SQL, genera los usuarios ficticios y configura `RECEIPTS_IT_DATABASE_URL` únicamente para Vitest. Incluye las cuatro pruebas con PostgreSQL real: confirmación de entradas, modificación de borradores, reversión transaccional y confirmaciones concurrentes. Al terminar, elimina **solo la base temporal que creó**. Para conservar dicha base y los seeds se puede añadir `-KeepDatabase`; las pruebas limpian sus propias recepciones.
+El [script de pruebas](scripts/test-postgres.ps1) levanta los servicios necesarios, crea una base independiente con nombre `minimarket_it_...`, aplica los tres scripts SQL, genera los usuarios ficticios y configura `RECEIPTS_IT_DATABASE_URL` únicamente para Vitest. Incluye cinco pruebas de recepción con PostgreSQL real: confirmación de entradas, modificación de borradores, reversión transaccional, saldo y reutilización de lote y confirmaciones concurrentes. Al terminar, elimina **solo la base temporal que creó**. Para conservar dicha base y los seeds se puede añadir `-KeepDatabase`; las pruebas limpian sus propias recepciones.
 
-**Resultado registrado el 18/12/2026:** 8 archivos de pruebas, 47 pruebas aprobadas, ninguna fallida u omitida, en la versión evaluada con gestión de usuarios. El total puede variar al incorporar nuevas pruebas. Sin `RECEIPTS_IT_DATABASE_URL`, las cuatro pruebas PostgreSQL se omiten intencionalmente.
+**Resultado registrado el 18/12/2026:** 8 archivos de pruebas, 47 pruebas aprobadas, ninguna fallida u omitida, en la versión evaluada con gestión de usuarios. El total puede variar al incorporar nuevas pruebas. Sin `RECEIPTS_IT_DATABASE_URL`, las cinco pruebas PostgreSQL se omiten intencionalmente.
 
 En una instalación local recién creada, PostgreSQL ejecuta automáticamente los scripts SQL. Se pueden crear las cuentas de demostración sin sobrescribir usuarios existentes con:
 
@@ -320,7 +322,7 @@ Gracias a la arquitectura hexagonal, los casos de uso (`CatalogService`) depende
 
 `compose.yaml` no define `PERSISTENCE`, por lo que **el backend en Docker Compose usa Prisma y PostgreSQL**. Para ejecutar el servidor en memoria habría que definir `PERSISTENCE=memory` en el entorno del servicio `backend`; esta configuración se encuentra disponible en `compose.memory.yaml` para pruebas reproducibles.
 
-**Pruebas y persistencia.** Las pruebas de autenticación, catálogo y HTTP usan adaptadores de repositorio en memoria. Las cuatro pruebas de `procurement.postgres.test.ts` sí ejercitan las operaciones transaccionales sobre PostgreSQL mediante Prisma, cuando se define `RECEIPTS_IT_DATABASE_URL` para una base de pruebas. Para revisar manualmente la conexión Prisma–PostgreSQL existe el script auxiliar `backend/src/scripts-prisma-read.ts`, que cuenta categorías y productos (con el seed inicial deberían ser 5 y 10):
+**Pruebas y persistencia.** Las pruebas de autenticación, catálogo y HTTP usan adaptadores de repositorio en memoria. Las cinco pruebas de `procurement.postgres.test.ts` sí ejercitan las operaciones transaccionales sobre PostgreSQL mediante Prisma, cuando se define `RECEIPTS_IT_DATABASE_URL` para una base de pruebas. Para revisar manualmente la conexión Prisma–PostgreSQL existe el script auxiliar `backend/src/scripts-prisma-read.ts`, que cuenta categorías y productos (con el seed inicial deberían ser 5 y 10):
 
 ```bash
 docker compose exec backend npx tsx src/scripts-prisma-read.ts
@@ -364,7 +366,9 @@ Al regresar a Prisma, inicia sesión nuevamente si hace falta. Los productos de 
 ## Limitaciones y funcionalidades no implementadas
 
 - **Autenticación:** recuperación de contraseña y límite de intentos fallidos quedan pendientes.
-- **Alcance funcional parcial:** la recepción de mercadería sin control de lote y la consulta de existencias están implementadas; la recepción con lotes, las transferencias y los flujos completos de caja, ventas y comprobantes quedan fuera del alcance funcional comprobado de esta versión.
+- **Operaciones de almacén:** recepción con/sin lote y consulta de existencias implementadas. Las transferencias y la gestión independiente de proveedores no tienen un flujo completo en esta versión.
+- **Caja y ventas:** la preparación de venta es un cálculo local; el botón de cobro permanece deshabilitado. Apertura/cierre operativo, cobro, registro definitivo de venta y emisión de comprobantes no forman parte del alcance comprobado.
+- **Reportes y administración:** hay vistas de consulta, filtros y exportación CSV según los datos disponibles. La opción PDF abre el diálogo de impresión del navegador; no es un generador de PDF del servidor.
 
 ## Documentación complementaria
 
