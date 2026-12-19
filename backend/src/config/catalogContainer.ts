@@ -1,3 +1,4 @@
+import { persistenceMode } from './persistenceMode.js';
 import type { CatalogRepository } from '../modules/catalog/application/ports/CatalogRepository.js';
 import { MemoryCatalogRepository } from '../modules/catalog/infrastructure/persistence/MemoryCatalogRepository.js';
 import { PrismaCatalogRepository } from '../modules/catalog/infrastructure/persistence/PrismaCatalogRepository.js';
@@ -11,10 +12,7 @@ let instance: CatalogRepository | undefined;
  */
 export function catalogRepository(): CatalogRepository {
   if (instance) return instance;
-  const mode = process.env.PERSISTENCE ?? 'prisma';
+  const mode = persistenceMode();
   if (mode === 'memory') return (instance = new MemoryCatalogRepository());
-  if (mode === 'prisma') {
-    return (instance = new PrismaCatalogRepository(getPrismaClient()));
-  }
-  throw new Error(`PERSISTENCE inválido: ${mode}`);
+  return (instance = new PrismaCatalogRepository(getPrismaClient()));
 }

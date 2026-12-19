@@ -1,5 +1,5 @@
 import {FormField} from '../ui/FormComponents';
-import {t,useLocale,localDateLocale} from '../../i18n';
+import {t} from '../../i18n';
 import { useRef, useState, type FormEvent } from 'react';
 import {LanguagePicker} from '../artico/LanguagePicker';
 import {useFieldValidation} from '../artico/useFieldValidation';

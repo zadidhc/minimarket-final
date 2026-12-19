@@ -5,3 +5,5 @@ services:
   backend:
     environment:
       PERSISTENCE: memory
+      ADMIN_USERNAME: ${ADMIN_USERNAME:-admin}
+      ADMIN_PASSWORD: ${ADMIN_PASSWORD:?Define ADMIN_PASSWORD en tu .env local para el modo memoria}

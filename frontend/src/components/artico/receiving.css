@@ -12,7 +12,7 @@
 
 /* Encabezado de paso con indicador 1 — 2 */
 .entry-step-header{display:flex;align-items:center;justify-content:space-between;gap:16px;flex-wrap:wrap;padding:20px 28px;margin-bottom:var(--panel-gap,24px)}
-.entry-step-header h1{margin:0;font-size:clamp(22px,2.4vw,28px)}
+.entry-step-header h2{margin:0;font-size:clamp(22px,2.4vw,28px)}
 .entry-stepper{display:flex;align-items:center;gap:12px;list-style:none;margin:0;padding:0;color:var(--muted,#64748b);font-size:15px}
 .entry-stepper li{display:flex;align-items:center;gap:8px}
 .entry-stepper li>span{display:inline-grid;place-items:center;width:30px;height:30px;border-radius:50%;background:#e2e8f0;color:var(--slate,#334155);font-weight:700;font-size:14px}

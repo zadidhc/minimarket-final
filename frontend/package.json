@@ -8,7 +8,9 @@
     "build": "tsc -b && vite build",
     "preview": "vite preview --host 0.0.0.0",
     "test:i18n": "node --test tests/localization.test.mjs",
-    "test:forms": "node --test tests/form-validation.test.mjs tests/dialog-templates.test.mjs tests/form-standard.test.mjs"
+    "test:forms": "node --test tests/form-validation.test.mjs tests/dialog-templates.test.mjs tests/form-standard.test.mjs",
+    "test:sale-selection": "node --test tests/sale-selection.test.mjs",
+    "test:quote": "npm run test:sale-selection"
   },
   "dependencies": {
     "react": "^19.2.0",

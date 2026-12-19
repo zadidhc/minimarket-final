@@ -1,5 +1,5 @@
 import type { AuthUser } from '../../../auth/domain/User.js';
-import type { TransactionPort } from '../../../../shared/application/ports/TransactionPort.js';
+import type { TransactionPort, TransactionContext } from '../../../../shared/application/ports/TransactionPort.js';
 import {
   RECEIPT_MOVEMENT_REASON,
   RECEIPT_STATUS,
@@ -9,10 +9,9 @@ import {
   assertTransition,
   replayMovements,
   validateNewReceipt,
+  type NewReceipt,
 } from '../../domain/StockReceipt.js';
 import type { InventoryHistoryRow, ReceiptDetail, ReceiptFilters, StockImpact, StockReceiptRepository } from '../ports/StockReceiptRepository.js';
-import type { NewReceipt } from '../../domain/StockReceipt.js';
-import type { TransactionContext } from '../../../../shared/application/ports/TransactionPort.js';
 
 const isId = (value: string) => /^\d{1,18}$/.test(value) && Number(value) > 0;
 
@@ -59,37 +58,41 @@ export class StockReceiptService {
     const branchId = branchOf(actor);
     const receipt = await this.repo.get(branchId, receiptId(id));
     if (!receipt) throw new ReceiptError('Recepción no encontrada.', 404);
-    if (receipt.status === RECEIPT_STATUS.PENDIENTE) {
-      const stock = new Map((await this.repo.findProducts(branchId, receipt.items.map((i) => i.productId))).map((p) => [p.id, p]));
-      return {
-        ...receipt,
-        items: receipt.items.map((item) => {
-          const p = stock.get(item.productId);
-          if (!p) return item;
-          try {
-            const after = applyEntry({ quantity: p.stock, averageCost: p.averageCost }, item.quantity, item.unitCost);
-            return { ...item, impact: { stockBefore: p.stock, costBefore: p.averageCost, stockAfter: after.quantity, costAfter: after.averageCost } };
-          } catch {
-            return item; // superaría el máximo: la confirmación lo rechazará con un mensaje claro
-          }
-        }),
-      };
-    }
-    if (receipt.status === RECEIPT_STATUS.RECIBIDA) {
-      const impacts = this.impacts(await this.repo.history(branchId, receipt.id));
-      const items = receipt.items.map((item) => {
-        const impact = impacts.get(item.id);
-        return impact ? { ...item, impact } : item;
-      });
-      return {
-        ...receipt,
-        items,
-        movements: items.flatMap((i) =>
-          i.impact ? [{ productCode: i.productCode, productName: i.productName, quantity: i.quantity, reason: RECEIPT_MOVEMENT_REASON, ...i.impact }] : [],
-        ),
-      };
-    }
+    if (receipt.status === RECEIPT_STATUS.PENDIENTE) return this.projectPending(branchId, receipt);
+    if (receipt.status === RECEIPT_STATUS.RECIBIDA) return this.withHistory(branchId, receipt);
     return receipt;
+  }
+
+  private async projectPending(branchId: string, receipt: ReceiptDetail): Promise<ReceiptDetail> {
+    const stock = new Map((await this.repo.findProducts(branchId, receipt.items.map((i) => i.productId))).map((p) => [p.id, p]));
+    return {
+      ...receipt,
+      items: receipt.items.map((item) => {
+        const p = stock.get(item.productId);
+        if (!p) return item;
+        try {
+          const after = applyEntry({ quantity: p.stock, averageCost: p.averageCost }, item.quantity, item.unitCost);
+          return { ...item, impact: { stockBefore: p.stock, costBefore: p.averageCost, stockAfter: after.quantity, costAfter: after.averageCost } };
+        } catch {
+          return item; // superaría el máximo: la confirmación lo rechazará con un mensaje claro
+        }
+      }),
+    };
+  }
+
+  private async withHistory(branchId: string, receipt: ReceiptDetail): Promise<ReceiptDetail> {
+    const impacts = this.impacts(await this.repo.history(branchId, receipt.id));
+    const items = receipt.items.map((item) => {
+      const impact = impacts.get(item.id);
+      return impact ? { ...item, impact } : item;
+    });
+    return {
+      ...receipt,
+      items,
+      movements: items.flatMap((i) =>
+        i.impact ? [{ productCode: i.productCode, productName: i.productName, quantity: i.quantity, reason: RECEIPT_MOVEMENT_REASON, ...i.impact }] : [],
+      ),
+    };
   }
 
   private impacts(history: InventoryHistoryRow[]): Map<string, StockImpact> {

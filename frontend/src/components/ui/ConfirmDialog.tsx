@@ -1,4 +1,4 @@
-import {t,useLocale,localDateLocale} from '../../i18n';
+import {t} from '../../i18n';
 import { useEffect, useId, useRef, type MouseEvent, type ReactNode, type SyntheticEvent } from 'react';
 
 export type ConfirmDialogVariant = 'default' | 'warning' | 'danger';

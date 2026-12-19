@@ -1,3 +1,4 @@
+import { persistenceMode } from './persistenceMode.js';
 import { randomBytes } from 'node:crypto';
 import { ROLES } from '../modules/auth/domain/User.js';
 import type { UserRepository } from '../modules/auth/application/ports/UserRepository.js';
@@ -10,7 +11,6 @@ import { getPrismaClient } from '../shared/infrastructure/prisma/prismaClient.js
 
 const DEFAULT_TTL_HOURS = 8;
 const DEMO_USERNAME = 'admin';
-const DEMO_PASSWORD = 'admin12345';
 
 let instance: AuthService | undefined;
 
@@ -33,9 +33,9 @@ function ttlSeconds(): number {
 /** En modo memoria no hay tabla users: se crea un usuario de demostración (ADMIN_USERNAME / ADMIN_PASSWORD). */
 function memoryUsers(hasher: ScryptPasswordHasher): UserRepository {
   const username = process.env.ADMIN_USERNAME?.trim() || DEMO_USERNAME;
-  const password = process.env.ADMIN_PASSWORD || DEMO_PASSWORD;
-  if (!process.env.ADMIN_PASSWORD) {
-    console.warn(`[auth] PERSISTENCE=memory: usuario de demostración "${username}" con la contraseña por defecto.`);
+  const password = process.env.ADMIN_PASSWORD;
+  if (!password || password.length < 8) {
+    throw new Error('PERSISTENCE=memory requiere ADMIN_PASSWORD de al menos 8 caracteres.');
   }
   const ready = hasher.hash(password).then(
     (passwordHash) =>
@@ -61,13 +61,10 @@ export function authService(): AuthService {
   if (instance) return instance;
   const hasher = new ScryptPasswordHasher();
   const tokens = new HmacTokenService(signingSecret(), ttlSeconds());
-  const mode = process.env.PERSISTENCE ?? 'prisma';
+  const mode = persistenceMode();
   if (mode === 'memory') {
     return (instance = new AuthService(memoryUsers(hasher), hasher, tokens));
   }
-  if (mode === 'prisma') {
-    const db = getPrismaClient();
-    return (instance = new AuthService(new PrismaUserRepository(db), hasher, tokens));
-  }
-  throw new Error(`PERSISTENCE inválido: ${mode}`);
+  const db = getPrismaClient();
+  return (instance = new AuthService(new PrismaUserRepository(db), hasher, tokens));
 }

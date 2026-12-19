@@ -1,6 +1,7 @@
-import { Router, type NextFunction, type Request, type Response } from 'express';
-import { ROLES, type AuthUser } from '../../../auth/domain/User.js';
-import { requirePermission, requireRole } from '../../../auth/infrastructure/http/authRoutes.js';
+import { type ErrorRequestHandler, Router } from 'express';
+import { ROLES } from '../../../auth/domain/User.js';
+import { currentAuthUser, requirePermission, requireRole } from '../../../auth/infrastructure/http/authRoutes.js';
+import { domainErrorHandler, parsePagination } from '../../../../shared/http/routeHelpers.js';
 import { ReceiptError } from '../../domain/StockReceipt.js';
 import type { StockReceiptService } from '../../application/use-cases/StockReceiptService.js';
 
@@ -11,42 +12,30 @@ import type { StockReceiptService } from '../../application/use-cases/StockRecei
 export function createStockReceiptRouter(getService: () => StockReceiptService) {
   const router = Router();
   const guard = [requireRole(ROLES.ALMACENERO, ROLES.ADMINISTRADOR), requirePermission('procurement:manage')];
-  const actor = (res: Response) => res.locals.user as AuthUser;
-  const route = (fn: (req: Request, res: Response) => Promise<void>) => (req: Request, res: Response, next: NextFunction) => {
-    Promise.resolve(fn(req, res)).catch(next);
-  };
-
-  router.get('/stock-receipts', ...guard, route(async (req, res) => {
+  router.get('/stock-receipts', ...guard, async (req, res) => {
     const text = (key: string) => (typeof req.query[key] === 'string' ? (req.query[key] as string) : '');
-    const page = Math.max(1, Math.min(100000, Number(text('page')) || 1));
-    const pageSize = Math.max(1, Math.min(50, Number(text('pageSize')) || 10));
-    res.set('Cache-Control', 'no-store').json(await getService().list(actor(res), { status: text('status'), q: text('q'), page, pageSize }));
-  }));
-  router.get('/stock-receipts/options', ...guard, route(async (_req, res) => {
-    res.set('Cache-Control', 'no-store').json(await getService().options(actor(res)));
-  }));
-  router.get('/stock-receipts/:id', ...guard, route(async (req, res) => {
-    res.set('Cache-Control', 'no-store').json(await getService().get(actor(res), String(req.params.id)));
-  }));
-  router.post('/stock-receipts', ...guard, route(async (req, res) => {
-    res.status(201).json(await getService().create(actor(res), req.body));
-  }));
-  router.put('/stock-receipts/:id', ...guard, route(async (req, res) => {
-    res.json(await getService().update(actor(res), String(req.params.id), req.body));
-  }));
-  router.post('/stock-receipts/:id/confirm', ...guard, route(async (req, res) => {
-    res.json(await getService().confirm(actor(res), String(req.params.id)));
-  }));
-  router.post('/stock-receipts/:id/cancel', ...guard, route(async (req, res) => {
-    res.json(await getService().cancel(actor(res), String(req.params.id)));
-  }));
+    const { page, pageSize } = parsePagination(text);
+    res.set('Cache-Control', 'no-store').json(await getService().list(currentAuthUser(res), { status: text('status'), q: text('q'), page, pageSize }));
+  });
+  router.get('/stock-receipts/options', ...guard, async (_req, res) => {
+    res.set('Cache-Control', 'no-store').json(await getService().options(currentAuthUser(res)));
+  });
+  router.get('/stock-receipts/:id', ...guard, async (req, res) => {
+    res.set('Cache-Control', 'no-store').json(await getService().get(currentAuthUser(res), String(req.params.id)));
+  });
+  router.post('/stock-receipts', ...guard, async (req, res) => {
+    res.status(201).json(await getService().create(currentAuthUser(res), req.body));
+  });
+  router.put('/stock-receipts/:id', ...guard, async (req, res) => {
+    res.json(await getService().update(currentAuthUser(res), String(req.params.id), req.body));
+  });
+  router.post('/stock-receipts/:id/confirm', ...guard, async (req, res) => {
+    res.json(await getService().confirm(currentAuthUser(res), String(req.params.id)));
+  });
+  router.post('/stock-receipts/:id/cancel', ...guard, async (req, res) => {
+    res.json(await getService().cancel(currentAuthUser(res), String(req.params.id)));
+  });
   return router;
 }
 
-export function stockReceiptErrorHandler(error: unknown, _req: Request, res: Response, next: NextFunction) {
-  if (error instanceof ReceiptError) {
-    res.status(error.statusCode).json({ error: error.message });
-    return;
-  }
-  next(error);
-}
+export const stockReceiptErrorHandler: ErrorRequestHandler = domainErrorHandler(ReceiptError);

@@ -1,5 +1,6 @@
-import { Router, type NextFunction, type Request, type RequestHandler, type Response } from 'express';
+import { type ErrorRequestHandler, Router, type Request, type RequestHandler, type Response } from 'express';
 import { AuthError, ROLES, type AuthUser } from '../../domain/User.js';
+import { domainErrorHandler } from '../../../../shared/http/routeHelpers.js';
 import type { AuthService } from '../../application/use-cases/AuthService.js';
 
 const bearerToken = (req: Request): string | undefined => {
@@ -8,7 +9,7 @@ const bearerToken = (req: Request): string | undefined => {
   return scheme?.toLowerCase() === 'bearer' && token ? token : undefined;
 };
 
-function currentAuthUser(res: Response): AuthUser {
+export function currentAuthUser(res: Response): AuthUser {
   const user = res.locals.user as AuthUser | undefined;
   if (!user) {
     throw new AuthError('Tu sesión no es válida o expiró. Inicia sesión nuevamente.', 401);
@@ -28,70 +29,51 @@ export function requireAuth(service: AuthService): RequestHandler {
   };
 }
 
+/** Evalúa una política de autorización sin duplicar el manejo de errores. */
+function authorize(check: (user: AuthUser, req: Request) => void): RequestHandler {
+  return (req, res, next) => {
+    check(currentAuthUser(res), req);
+    next();
+  };
+}
+
 /** Middleware: exige que el usuario autenticado tenga uno de los roles permitidos. */
 export function requireRole(...allowedRoles: string[]): RequestHandler {
-  return (_req, res, next) => {
-    try {
-      const user = currentAuthUser(res);
-      if (!allowedRoles.includes(user.role)) {
-        throw new AuthError('No tienes permiso para realizar esta operación.', 403);
-      }
-      next();
-    } catch (error) {
-      next(error);
+  return authorize((user) => {
+    if (!allowedRoles.includes(user.role)) {
+      throw new AuthError('No tienes permiso para realizar esta operación.', 403);
     }
-  };
+  });
 }
 
-/** Middleware: exige que el rol del usuario posea al menos todos los permisos requeridos. */
+/** Middleware: exige que el rol del usuario posea todos los permisos requeridos. */
 export function requirePermission(...requiredPermissions: string[]): RequestHandler {
-  return (_req, res, next) => {
-    try {
-      const user = currentAuthUser(res);
-      const granted = new Set(user.permissions);
-      if (!requiredPermissions.every((perm) => granted.has(perm))) {
-        throw new AuthError('No tienes los permisos necesarios para esta operación.', 403);
-      }
-      next();
-    } catch (error) {
-      next(error);
+  return authorize((user) => {
+    const granted = new Set(user.permissions);
+    if (!requiredPermissions.every((perm) => granted.has(perm))) {
+      throw new AuthError('No tienes los permisos necesarios para esta operación.', 403);
     }
-  };
+  });
 }
 
-/**
- * Middleware: restringe la operación a la sucursal asignada al usuario,
- * salvo para ADMINISTRADOR que puede operar sobre cualquier sucursal.
- */
+/** Restringe la operación a la sucursal asignada, excepto para ADMINISTRADOR. */
 export function requireBranchScope(
   resolveTargetBranchId: (req: Request) => string | undefined,
 ): RequestHandler {
-  return (req, res, next) => {
-    try {
-      const user = currentAuthUser(res);
-      if (user.role === ROLES.ADMINISTRADOR) {
-        next();
-        return;
-      }
-      const targetBranchId = resolveTargetBranchId(req);
-      if (targetBranchId && targetBranchId !== user.branchId) {
-        throw new AuthError('No puedes operar sobre una sucursal distinta a la asignada.', 403);
-      }
-      next();
-    } catch (error) {
-      next(error);
+  return authorize((user, req) => {
+    if (user.role === ROLES.ADMINISTRADOR) return;
+    const targetBranchId = resolveTargetBranchId(req);
+    if (targetBranchId && targetBranchId !== user.branchId) {
+      throw new AuthError('No puedes operar sobre una sucursal distinta a la asignada.', 403);
     }
-  };
+  });
 }
 
 export function createAuthRouter(service: AuthService): Router {
   const router = Router();
 
-  router.post('/login', (req, res, next) => {
-    service
-      .login(req.body?.username, req.body?.password)
-      .then((session) => res.json(session))
-      .catch(next);
+  router.post('/login', async (req, res) => {
+    res.json(await service.login(req.body?.username, req.body?.password));
   });
 
   router.get('/me', requireAuth(service), (_req, res) => {
@@ -106,13 +88,6 @@ export function createAuthRouter(service: AuthService): Router {
   return router;
 }
 
-export function authErrorHandler(error: unknown, _req: Request, res: Response, next: NextFunction): void {
-  if (error instanceof AuthError) {
-    if (error.statusCode === 401) {
-      res.set('WWW-Authenticate', 'Bearer');
-    }
-    res.status(error.statusCode).json({ error: error.message });
-    return;
-  }
-  next(error);
-}
+export const authErrorHandler: ErrorRequestHandler = domainErrorHandler(AuthError, (error, res) => {
+  if (error.statusCode === 401) res.set('WWW-Authenticate', 'Bearer');
+});

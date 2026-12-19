@@ -1,0 +1,48 @@
+/* Operational views inherit the shared Mínimo Ártico design tokens and components. */
+.operational-kpis{grid-template-columns:repeat(3,minmax(0,1fr))}
+.operational-actions{margin-bottom:20px}
+.operational-action-grid{display:flex;flex-wrap:wrap;gap:12px;padding:0 16px 16px}
+.operational-action-grid .artico-btn{flex:1;min-width:170px;justify-content:center}
+
+.shared-product-price{display:grid;justify-items:end;gap:3px}
+.shared-product-price .material-symbols-outlined{font-size:15px}
+.workspace-shell .inventory-summary{margin-bottom:20px}
+.artico-detail-grid .shared-product-price{justify-items:start}
+.artico-detail-grid .offer-price{justify-content:flex-start}
+.sale-layout{display:grid;grid-template-columns:minmax(0,1.2fr) minmax(0,1fr);align-items:start;gap:20px}
+.sale-layout>.artico-panel{min-width:0;padding:20px}
+.sale-layout .artico-panel-heading{padding:0 0 16px}
+.sale-catalog>.standard-field{margin:12px 0 16px}
+.sale-stepper{display:flex;list-style:none;margin:0 0 20px;padding:16px 20px;gap:20px;justify-content:space-between;flex-wrap:wrap;border:1px solid var(--artico-line);background:#fff;border-radius:10px}
+.sale-stepper li{display:flex;align-items:center;gap:8px;color:var(--artico-muted);font-size:14px}
+.sale-stepper li span{display:grid;place-items:center;background:#e2e8f0;width:30px;height:30px;border-radius:50%;font-weight:700;color:var(--artico-navy)}
+.sale-stepper li[aria-current=step]{font-weight:700;color:var(--artico-navy)}
+.sale-stepper li[aria-current=step] span{background:#38bdf8}
+.sale-products{display:grid;grid-template-columns:minmax(0,1fr);gap:10px}
+.sale-product{border:1px solid var(--artico-line);border-radius:8px;padding:12px;display:flex;align-items:center;justify-content:space-between;gap:12px;min-width:0}
+.sale-product-bottom{flex-shrink:0;display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}
+.sale-product-bottom .shared-product-price{justify-items:start}
+.sale-catalog .artico-pagination{margin-top:16px}
+.sale-cart{position:sticky;top:85px}
+.sale-undo{display:flex;align-items:center;flex-wrap:wrap;gap:8px;margin:0 0 12px}
+.sale-undo>span{flex:1;min-width:100px;overflow-wrap:anywhere}
+.sale-items{list-style:none;padding:0;margin:0;max-height:48vh;overflow:auto;scrollbar-width:thin}
+.sale-item{border-top:1px solid var(--artico-line);padding:12px 0}
+.sale-item-title{display:flex;justify-content:space-between;align-items:flex-start;gap:10px}
+.sale-item-title .artico-btn{flex-shrink:0}
+.sale-item-values{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,.8fr) minmax(0,.8fr);gap:10px;margin-top:9px;align-items:start}
+.sale-quantity{display:flex;align-items:center;gap:4px;flex-wrap:wrap}
+.sale-quantity input{flex:1;min-width:44px!important;width:44px!important;text-align:center;padding:6px!important}
+.sale-quantity .artico-btn{padding:5px;min-width:32px;min-height:44px}
+.sale-quantity small{white-space:nowrap}
+.sale-line-price{text-align:right;display:grid;gap:8px;min-width:0}
+.sale-line-price small{color:var(--artico-muted);font-size:12px}
+.sale-breakdown{display:grid;gap:8px;padding:12px 0;border-top:1px solid var(--artico-line);font-size:14px}
+.sale-breakdown>div{display:flex;justify-content:space-between;align-items:center;gap:8px}
+.sale-breakdown .sale-total{padding:10px 0 0;border-top:1px solid var(--artico-line);font-size:16px;font-weight:700}
+.sale-total strong{font-size:24px;color:var(--artico-navy)}
+.sale-checkout-note{display:flex;align-items:flex-start;gap:8px;padding:12px;border:1px solid #bae6fd;background:#eff8ff;border-radius:8px;margin:8px 0 12px;font-size:13px;color:#075985}
+.sale-cart>.artico-btn{width:100%;justify-content:center}
+@media(max-width:1000px){.sale-layout{grid-template-columns:1fr}.sale-cart{position:static}.sale-items{max-height:none}}
+@media(max-width:820px){.operational-kpis{grid-template-columns:repeat(2,minmax(0,1fr))}.operational-action-grid{flex-direction:column}.operational-action-grid .artico-btn{min-width:0;width:100%}.sale-layout>.artico-panel{padding:14px}}
+@media(max-width:540px){.operational-kpis{grid-template-columns:1fr}.sale-product{flex-direction:column;align-items:stretch}.sale-item-values{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}.sale-item-values>.standard-field{grid-column:1/-1}.sale-quantity input{max-width:120px}.sale-stepper{gap:8px;padding:12px}.sale-stepper li{font-size:12px}}

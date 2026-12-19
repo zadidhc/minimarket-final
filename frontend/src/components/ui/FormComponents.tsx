@@ -22,13 +22,13 @@ export function FormField({id,label,required=false,help,hint,error,full=false,cl
     {feedback&&<small className={feedback.kind==='error'?'standard-feedback standard-feedback-error':'standard-feedback standard-feedback-hint'} id={feedback.id} role={feedback.kind==='error'?'alert':undefined}>{t(feedback.text)}</small>}
   </div>;
 }
-export function FormPage({title,description,back,onBack,busy=false,children,className=''}:{
-  title:string;description?:string;back?:boolean;onBack?:()=>void;busy?:boolean;children:ReactNode;className?:string;
+export function FormPage({title,description,back,onBack,backLabel='Volver al listado',busy=false,children,className=''}:{
+  title:string;description?:string;back?:boolean;onBack?:()=>void;backLabel?:string;busy?:boolean;children:ReactNode;className?:string;
 }){
   const heading=useRef<HTMLHeadingElement>(null);
   useEffect(()=>{const frame=requestAnimationFrame(()=>heading.current?.focus({preventScroll:true}));return()=>cancelAnimationFrame(frame)},[title]);
   return <section className={'standard-form-page '+className}>
-    {back&&<ArticoButton icon="arrow_back" className="standard-form-back" disabled={busy} onClick={onBack}>{t("Volver al listado")}</ArticoButton>}
+    {back&&<ArticoButton icon="arrow_back" className="standard-form-back" disabled={busy} onClick={onBack}>{t(backLabel)}</ArticoButton>}
     <header className="standard-form-heading"><h1 ref={heading} tabIndex={-1}>{t(title)}</h1>{description&&<p>{t(description)}</p>}</header>
     {children}
   </section>;

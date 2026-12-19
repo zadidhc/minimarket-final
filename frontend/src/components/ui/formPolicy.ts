@@ -17,3 +17,12 @@ export function crudRoute(base:string,path:string):CrudRoute{
   return {kind:'other'};
 }
 export const createPath=(base:string,id?:string)=>id?base+'/editar/'+encodeURIComponent(id):base+'/nuevo';
+
+/** Read-only records use the same page convention as creation and editing. */
+export function detailRouteId(base:string,path:string):string|null{
+ const prefix=base+'/detalle/';
+ if(!path.startsWith(prefix))return null;
+ const id=path.slice(prefix.length);
+ return /^\d+$/.test(id)?id:null;
+}
+export const detailPath=(base:string,id:string)=>base+'/detalle/'+encodeURIComponent(id);

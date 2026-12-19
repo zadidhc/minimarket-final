@@ -1,7 +1,8 @@
+import {ProductIdentity,ProductPrice,ProductPhoto} from './components/artico/ProductPresentation';
 import {FormPage,FormField as Field,FormActions} from './components/ui/FormComponents';
 import {useFieldValidation} from './components/artico/useFieldValidation';
 import {useBeforeUnload} from './components/ui/useBeforeUnload';
-import {t,useLocale,formatCurrency,formatNumber} from './i18n';
+import {t,formatNumber} from './i18n';
 import {useEffect,useRef,useState,type FormEvent,type ReactNode} from 'react';
 import {OperationDialog} from './components/ui/OperationDialog';
 import {ArticoButton,StatusSwitch,SearchField,StatusFilter,ResponsiveFilters} from './components/artico/Controls';
@@ -40,18 +41,11 @@ function writeDraft(userId:string,path:string,draft:CatalogDraft):void{
 function removeDraft(userId:string,path:string):void{
  try{sessionStorage.removeItem(draftKey(userId,path))}catch{/* Sin acceso al almacenamiento. */}
 }
-function clearDraftsForUser(userId:string):void{
- try{
-  const prefix=`${DRAFT_PREFIX}${userId}:`;
-  for(let i=sessionStorage.length-1;i>=0;i--){const key=sessionStorage.key(i);if(key?.startsWith(prefix))sessionStorage.removeItem(key)}
- }catch{/* Sin acceso al almacenamiento. */}
-}
 function formFromProduct(p:Product):FormData{
  return {categoryId:p.categoryId,name:p.name,description:p.description||'',barcode:p.barcode||'',unitOfMeasure:p.unitOfMeasure,salePrice:String(p.salePrice),promotionalPrice:p.promotionalPrice==null?'':String(p.promotionalPrice),promotionStartAt:toLocal(p.promotionStartAt),promotionEndAt:toLocal(p.promotionEndAt),imageUrl:p.imageUrl||'',tracksExpiration:p.tracksExpiration,defaultVatAffectation:p.defaultVatAffectation};
 }
 
 const units=[{id:'NIU',name:'Unidad',help:'Productos por pieza, botella, bolsa o paquete.'},{id:'KGM',name:'Kilogramo',help:'Productos vendidos por peso en kg.'},{id:'GRM',name:'Gramo',help:'Productos vendidos por peso en g.'},{id:'LTR',name:'Litro',help:'Productos vendidos por volumen en L.'},{id:'MLT',name:'Mililitro',help:'Productos vendidos por volumen en mL.'}];
-const money=formatCurrency;
 const toLocal=(iso:string|null)=>{if(!iso)return '';const d=new Date(iso);return Number.isNaN(d.valueOf())?'':new Date(d.getTime()-d.getTimezoneOffset()*60000).toISOString().slice(0,16)};
 const api=async<T,>(path:string,init?:RequestInit):Promise<T>=>{const r=await fetch(`/api${path}`,{...init,headers:{'Content-Type':'application/json',...authHeader(),...init?.headers}});if(r.status===401){notifySessionExpired();throw new Error('Tu sesión expiró. Vuelve a iniciar sesión.')}const t=await r.text();let d:{error?:string};try{d=JSON.parse(t)}catch{d={error:t}}if(!r.ok)throw new Error(d.error||`No se pudo completar la operación (HTTP ${r.status}).`);return d as T};
 const isPrice=(x:string)=>/^\d+(\.\d{1,2})?$/.test(x.trim())&&Number(x)>0&&Number(x)<=9999.99;
@@ -91,22 +85,7 @@ function Icon({name,size=17}:{name:'search'|'plus'|'edit'|'archive'|'restore'|'a
  };
  return <svg {...common}>{shapes[name]}</svg>;
 }
-// MINIMARKET_IMAGENES_V1: URL guardada y representada visualmente con alternativa si falla.
-function ProductPhoto({url,name,preview=false}:{url:string|null|undefined;name:string;preview?:boolean}){
- const [failed,setFailed]=useState(false);
- const link=(url??'').trim();
- const valid=/^https?:\/\/\S+/i.test(link);
- const visible=valid&&!failed;
- return <div className={`product-photo${preview?' product-photo-preview':''}${visible?'':' product-photo-empty'}`}>
-  {visible?<img src={link} alt={t(`Fotografía de ${name||'producto'}`)} loading={preview?'eager':'lazy'} onError={()=>setFailed(true)}/>:
-   <span className="product-photo-fallback" aria-hidden="true">▧</span>}
-  {preview&&!visible&&<span className="product-photo-message" role="status">{t(valid?'No se pudo cargar esta imagen. Comprueba que sea un enlace directo y público.':'Escribe una dirección http:// o https:// de imagen.')}</span>}
- </div>;
-}
-
-const promotionNow=(p:Product)=>p.promotionalPrice!=null&&!!p.promotionStartAt&&!!p.promotionEndAt&&Date.now()>=new Date(p.promotionStartAt).getTime()&&Date.now()<=new Date(p.promotionEndAt).getTime();
-
-export default function App({user,onLogout,pathname,navigate,welcome=''}:{user:SessionUser;onLogout:()=>void;pathname:string;navigate:(path:string,replace?:boolean)=>void;welcome?:string}){
+export default function App({user,pathname,navigate,welcome=''}:{user:SessionUser;onLogout:()=>void;pathname:string;navigate:(path:string,replace?:boolean)=>void;welcome?:string}){
  // Confirmación para cerrar sesión y para descartar formularios con cambios.
  const [confirmDiscard,setConfirmDiscard]=useState(false);
  const [cats,setCats]=useState<Category[]>([]);const [items,setItems]=useState<Product[]>([]);const [total,setTotal]=useState(0);
@@ -231,8 +210,8 @@ export default function App({user,onLogout,pathname,navigate,welcome=''}:{user:S
     <ResponsiveFilters className="filters" active={!!(query||cat||status!=='ACTIVO')}><SearchField id="search" label="Buscar producto" value={query} onChange={v=>{setQuery(v);setPage(1)}} placeholder="Nombre, código o código de barras"/><div className="filter-group"><label htmlFor="category-filter">{t("Categoría")}</label><select id="category-filter" value={cat} onChange={e=>{setCat(e.target.value);setPage(1)}}><option value="">{t("Todas las categorías")}</option>{cats.map(c=><option value={c.id} key={c.id}>{c.name}</option>)}</select></div><StatusFilter value={status} onChange={v=>{setStatus(v);setPage(1)}} options={[[ 'TODOS','Todos'],['ACTIVO','Activos'],['INACTIVO','Inactivos']]}/></ResponsiveFilters>
     <div className="result-row"><p className="result" aria-live="polite">{loading?t('Cargando productos…'):`${formatNumber(total)} ${t(total===1?'producto encontrado':'productos encontrados')}`}</p>{(query||cat||status!=='ACTIVO')&&<button className="btn-link" onClick={filterReset}>{t("Limpiar filtros")}</button>}</div>
     {loading?<div className="loading-state" role="status">{t("Cargando catálogo…")}</div>:items.length===0?<div className="empty"><Icon name="search" size={28}/><h2>{t(query||cat||status!=='ACTIVO'?'Sin resultados para estos filtros':'Aún no hay productos registrados')}</h2><p>{t(query||cat||status!=='ACTIVO'?'Prueba con otros términos o limpia los filtros.':'Registra el primer producto para comenzar.')}</p>{query||cat||status!=='ACTIVO'?<button onClick={filterReset} className="btn-edit">{t("Limpiar filtros")}</button>:<button onClick={()=>edit(null)} className="primary"><Icon name="plus"/> {t("Registrar producto")}</button>}</div>:<>
-     <div className="table-view"><table><caption className="sr-only">{t("Listado de productos del minimarket")}</caption><thead><tr><th scope="col">{t("Código")}</th><th scope="col">{t("Producto")}</th><th scope="col">{t("Categoría")}</th><th scope="col" className="numeric">{t("Precio")}</th><th scope="col">{t("Estado")}</th><th scope="col">{t("Acciones")}</th></tr></thead><tbody>{items.map(p=><tr key={p.id}><td className="code-text">{p.code}</td><td><div className="product-identity">{p.imageUrl&&<ProductPhoto key={p.imageUrl} url={p.imageUrl} name={p.name}/>}<div className="product-identity-text"><strong className="product-name">{p.name}</strong>{p.barcode&&<div className="muted barcode-label">{t("Barras:")} {p.barcode}</div>}</div></div></td><td>{p.categoryName}</td><td className="numeric"><strong className={promotionNow(p)?'old-price':''}>{money(p.salePrice)}</strong>{promotionNow(p)&&<div className="offer-price"><Icon name="tag" size={14}/> {money(p.promotionalPrice!)}</div>}</td><td>{productStatus(p)}</td><td>{buttonActions(p)}</td></tr>)}</tbody></table></div>
-     <ul className="cards">{items.map(p=><li className="card" key={p.id}><div className="card-identity">{p.imageUrl&&<ProductPhoto key={p.imageUrl} url={p.imageUrl} name={p.name}/>}<div className="card-identity-text"><div className="card-title"><strong>{p.name}</strong>{productStatus(p)}</div><div className="muted">{p.code} · {p.categoryName}</div></div></div><div className="card-price">{promotionNow(p)?<><span className="old-price">{money(p.salePrice)}</span><strong className="offer-price">{money(p.promotionalPrice!)}</strong></>:<strong>{money(p.salePrice)}</strong>}</div>{buttonActions(p)}</li>)}</ul>
+     <div className="table-view"><table><caption className="sr-only">{t("Listado de productos del minimarket")}</caption><thead><tr><th scope="col">{t("Código")}</th><th scope="col">{t("Producto")}</th><th scope="col">{t("Categoría")}</th><th scope="col" className="numeric">{t("Precio")}</th><th scope="col">{t("Estado")}</th><th scope="col">{t("Acciones")}</th></tr></thead><tbody>{items.map(p=><tr key={p.id}><td className="code-text">{p.code}</td><td><ProductIdentity product={p}/></td><td>{p.categoryName}</td><td className="numeric"><ProductPrice product={p}/></td><td>{productStatus(p)}</td><td>{buttonActions(p)}</td></tr>)}</tbody></table></div>
+     <ul className="cards">{items.map(p=><li className="card" key={p.id}><div className="card-identity">{p.imageUrl&&<ProductPhoto key={p.imageUrl} url={p.imageUrl} name={p.name}/>}<div className="card-identity-text"><div className="card-title"><strong>{p.name}</strong>{productStatus(p)}</div><div className="muted">{p.code} · {p.categoryName}</div></div></div><div className="card-price"><ProductPrice product={p}/></div>{buttonActions(p)}</li>)}</ul>
     </>}
     {!loading&&pages>1&&<nav className="pagination" aria-label={t("Paginación de productos")}><button className="page-btn" disabled={page<=1} onClick={()=>setPage(x=>x-1)}><Icon name="arrow-left"/> {t("Anterior")}</button><span>{t("Página")} <strong>{page}</strong> {t("de")} <strong>{pages}</strong></span><button className="page-btn" disabled={page>=pages} onClick={()=>setPage(x=>x+1)}>{t("Siguiente")} <Icon name="arrow-right"/></button></nav>}
     {!loading&&pages===1&&total>0&&<p className="single-page" aria-live="polite">{t("Todos los resultados se muestran en esta página.")}</p>}

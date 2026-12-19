@@ -47,7 +47,7 @@ En una instalación local recién creada, PostgreSQL ejecuta automáticamente lo
 docker compose exec backend npx tsx src/scripts-seed-dev.ts
 ```
 
-Este último comando es solo para desarrollo. No se versionan `.env`, contraseñas reales, hashes de usuarios reales ni respaldos de bases de datos. El sistema bloquea la desactivación de la cuenta propia y conserva al menos un administrador activo por negocio (reglas validadas en el backend).
+Este último comando es solo para desarrollo. Genera una contraseña aleatoria diferente para cada cuenta nueva y la muestra una sola vez en una terminal interactiva. Si la cuenta ya existe, la conserva sin cambiar su contraseña ni su estado. Guarda las claves solo de forma local; no las compartas en capturas ni commits. Para automatización se admite `DEV_SEED_PASSWORD` mediante el entorno. No se versionan `.env`, contraseñas reales, hashes de usuarios reales ni respaldos de bases de datos. El sistema bloquea la desactivación de la cuenta propia y conserva al menos un administrador activo por negocio (reglas validadas en el backend).
 
 ## Tecnologías empleadas
 
@@ -179,11 +179,13 @@ docker compose up -d --build
 
 > **Cliente de Prisma.** Al iniciar, el contenedor `backend` ejecuta `npx prisma generate` antes de `npm run dev` (ver `backend/Dockerfile`). Es necesario porque `compose.yaml` monta la carpeta `./backend` sobre `/app` para el desarrollo en caliente, y ese montaje oculta el cliente generado durante la construcción de la imagen (`backend/src/generated/prisma` está en `.gitignore`, por lo que no existe en una copia recién clonada). El cliente queda en `backend/src/generated/prisma` de tu carpeta local y Git lo ignora.
 
-4. **Solo la primera vez:** crea el usuario administrador (ver [Inicio de sesión](#inicio-de-sesión)):
+4. **Solo la primera vez, en un entorno de demostración:** genera las cuentas ficticias de administrador, almacén y caja. Conserva localmente las claves iniciales que muestra la terminal:
 
 ```bash
-docker compose exec backend npx tsx src/scripts-create-admin.ts <usuario> <contraseña>
+docker compose exec backend npx tsx src/scripts-seed-dev.ts
 ```
+
+Si ya existen las cuentas, no se restablecen. Para crear un administrador propio, consulta [Inicio de sesión](#inicio-de-sesión).
 
 5. Verifica el estado de los contenedores. `minimarket-db` y `minimarket-backend` deben aparecer como **healthy** y el frontend como **Up**:
 
@@ -267,7 +269,7 @@ docker compose exec backend npx tsx src/scripts-create-admin.ts admin.tienda "Un
 
 **Secreto de firma (`AUTH_SECRET`).** Se define en el `.env` de la raíz (mínimo 32 caracteres) y `compose.yaml` lo pasa al backend. Si se deja vacío, el backend usa un secreto aleatorio y avisa en los logs: funciona, pero las sesiones se cierran cada vez que el backend se reinicia (por ejemplo, al guardar un archivo del backend en desarrollo).
 
-**Modo memoria.** Con `PERSISTENCE=memory` no hay tabla `users`; el backend crea un usuario de demostración `admin` con la contraseña `admin12345`, o con `ADMIN_USERNAME` y `ADMIN_PASSWORD` si se definen. Úsalo solo para pruebas.
+**Modo memoria.** Con `PERSISTENCE=memory` no hay tabla `users`; el backend crea un usuario de demostración según `ADMIN_USERNAME` (por defecto `admin`) y exige `ADMIN_PASSWORD` local de al menos ocho caracteres. Úsalo solo para pruebas.
 
 **Alcance.** Inicio y cierre de sesión, permisos por rol y gestión de cuentas administrativas. No se presenta la recuperación de contraseña ni el límite de intentos fallidos como funcionalidades implementadas.
 
@@ -327,7 +329,7 @@ docker compose exec -e PERSISTENCE=memory backend npx tsx -e "(async()=>{const m
 
 ### Prueba reproducible con `compose.memory.yaml`
 
-La opción predeterminada utiliza `PrismaCatalogRepository` y PostgreSQL. Para probar temporalmente `MemoryCatalogRepository` sin modificar `compose.yaml` ni el volumen de la base de datos, ejecuta desde la raíz del proyecto:
+La opción predeterminada utiliza `PrismaCatalogRepository` y PostgreSQL. Para probar temporalmente `MemoryCatalogRepository` sin modificar `compose.yaml` ni el volumen de la base de datos, define primero `ADMIN_PASSWORD` (al menos ocho caracteres) y, opcionalmente, `ADMIN_USERNAME` en el archivo local `.env`. Luego ejecuta desde la raíz del proyecto:
 
 ```bash
 # Cambiar el backend a almacenamiento temporal en memoria

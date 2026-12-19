@@ -1,7 +1,7 @@
 import {FormPage,FormField,FormActions} from '../ui/FormComponents';
 import {crudRoute,createPath} from '../ui/formPolicy';
 import {useBeforeUnload} from '../ui/useBeforeUnload';
-import {t,useLocale,localDateLocale} from '../../i18n';
+import {t} from '../../i18n';
 import {useEffect,useRef,useState,type FormEvent} from 'react';
 import {authHeader,notifySessionExpired} from '../../auth/session';
 import {ArticoButton,StatusSwitch,FieldHelp,SearchField,StatusFilter,ResponsiveFilters} from './Controls';
@@ -11,7 +11,6 @@ import {GridTable,Title,readApi} from './Management';
 import {useFieldValidation} from './useFieldValidation';
 import {businessErrors,branchErrors} from './organizationValidation';
 
-type Row=Record<string,unknown>;
 export type Business={id:string;trade_name:string;legal_name:string;ruc:string;logo_url:string|null;phone:string|null;email:string|null;tax_address:string|null;tax_regime:string};
 type Branch={id:string;code:string;name:string;address:string;phone:string|null;status:string;ubigeo_code:string|null;establishment_code:string|null;tax_configuration:string;district:string|null;province:string|null;department:string|null};
 type Geo={departments:{code:string;name:string}[];provinces:{code:string;name:string;department_code:string}[];districts:{code:string;name:string;province_code:string}[]};

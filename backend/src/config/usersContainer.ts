@@ -1,3 +1,4 @@
+import { persistenceMode } from './persistenceMode.js';
 import { ScryptPasswordHasher } from '../modules/auth/infrastructure/security/ScryptPasswordHasher.js';
 import { MemoryUserAccountRepository } from '../modules/users/infrastructure/persistence/MemoryUserAccountRepository.js';
 import { PrismaUserAccountRepository } from '../modules/users/infrastructure/persistence/PrismaUserAccountRepository.js';
@@ -10,14 +11,11 @@ let instance: UserAccountService | undefined;
 
 export function userAccountService(): UserAccountService {
   if (instance) return instance;
-  const mode = process.env.PERSISTENCE ?? 'prisma';
+  const mode = persistenceMode('PERSISTENCIA inválida');
   const hasher = new ScryptPasswordHasher();
   if (mode === 'memory') {
     return (instance = new UserAccountService(new MemoryUserAccountRepository(), hasher, new MemoryTransactionManager()));
   }
-  if (mode === 'prisma') {
-    const db = getPrismaClient();
-    return (instance = new UserAccountService(new PrismaUserAccountRepository(db), hasher, new PrismaTransactionManager(db)));
-  }
-  throw new Error(`PERSISTENCIA inválida: ${mode}`);
+  const db = getPrismaClient();
+  return (instance = new UserAccountService(new PrismaUserAccountRepository(db), hasher, new PrismaTransactionManager(db)));
 }

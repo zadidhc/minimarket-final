@@ -1,4 +1,4 @@
-import {t,useLocale,localDateLocale} from '../../i18n';
+import {t} from '../../i18n';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import {LanguagePicker} from './LanguagePicker';
 import {CurrencyReference} from './CurrencyReference';
@@ -22,10 +22,12 @@ export const adminNav:NavItem[]=[
 export function navFor(role:string):NavItem[]{
   if(role==='ADMINISTRADOR')return adminNav;
   if(role==='ALMACENERO')return [
+    {path:'/almacen',label:'Inicio de almacén',icon:'dashboard'},
     {path:'/inventario',label:'Existencias',icon:'inventory'},
     {path:'/entradas',label:'Entradas de mercadería',icon:'move_to_inbox'},
     {path:'/precios',label:'Catálogo de productos',icon:'inventory_2'},
   ];
+  if(role==='CAJERO')return [{path:'/ventas/nueva',label:'Punto de venta',icon:'point_of_sale'},{path:'/precios',label:'Consulta de precios',icon:'search'}];
   return [{path:'/precios',label:'Consulta de precios',icon:'search'}];
 }
 export const roleLabel=(role:string)=>({ADMINISTRADOR:'Administrador',ALMACENERO:'Almacenero',CAJERO:'Cajero',SUPERVISOR:'Supervisor'}[role.toUpperCase()]||role);
@@ -59,14 +61,21 @@ export function ArticoShell({user,path,navigate,onLogout,children,branchControl,
   },[mobileOpen,logout]);
   const initials=user.fullName.split(' ').filter(Boolean).slice(0,2).map(v=>v[0]).join('').toUpperCase();
   const nav=navFor(user.role);
-  const quickNav=user.role==='ADMINISTRADOR'?nav.filter(item=>['/dashboard','/usuarios','/reportes'].includes(item.path)):nav;
+  const quickNav=user.role==='ADMINISTRADOR'?nav.filter(item=>['/dashboard','/usuarios','/reportes'].includes(item.path)):user.role==='ALMACENERO'?nav.filter(item=>['/almacen','/inventario','/entradas'].includes(item.path)):nav;
   useEffect(()=>{if(mobileOpen)document.querySelector<HTMLButtonElement>('#artico-sidebar .artico-mobile-close')?.focus()},[mobileOpen]);
-  const isActive=(route:string)=>route===path||(['/productos','/entradas','/usuarios','/sucursales'].includes(route)&&path.startsWith(route+'/'));
+  const isActive=(route:string)=>route===path||(['/productos','/entradas','/usuarios','/sucursales','/precios','/inventario'].includes(route)&&path.startsWith(route+'/'));
   return <div className={`workspace-shell ${collapsed?'sidebar-collapsed':''} ${mobileOpen?'mobile-nav-open':''}`}>
     <a className="skip" href="#artico-content" tabIndex={mobileOpen?-1:0}>{t("Saltar al contenido")}</a>
     {mobileOpen&&<button className="artico-overlay" tabIndex={-1} onClick={closeMobile} aria-label={t("Cerrar menú")}/>}
     <aside id="artico-sidebar" className="artico-sidebar" role={mobileOpen?"dialog":undefined} aria-modal={mobileOpen||undefined} aria-label={t("Menú principal")}>
-      <button type="button" className="artico-mobile-close" onClick={closeMobile} aria-label={t("Cerrar menú")}><Symbol name="close"/></button><div className="artico-logo"><span className="artico-logo-icon">{business?.logo_url&&!logoFailed?<img className="artico-brand-image" src={business.logo_url} alt={t("Logotipo del negocio")} onError={()=>setLogoFailed(true)}/>:<Symbol name="storefront"/>}</span><div className="artico-nav-text"><strong title={business?.trade_name}>{business?.trade_name||"Minimarket Ártico"}</strong><small>{t(user.role==='ADMINISTRADOR'?'Admin Multi-Sucursal':roleLabel(user.role))}</small></div></div>
+      <button type="button" className="artico-mobile-close" onClick={closeMobile} aria-label={t("Cerrar menú")}><Symbol name="close"/></button>
+      <div className="artico-logo">
+        <button type="button" className="artico-logo-icon artico-sidebar-toggle" aria-controls="artico-sidebar" aria-expanded={!collapsed} title={t(collapsed?'Expandir menú':'Contraer menú')} onClick={()=>setCollapsed(v=>!v)} aria-label={t(collapsed?'Expandir menú':'Contraer menú')}>
+          {business?.logo_url&&!logoFailed?<img className="artico-brand-image" src={business.logo_url} alt="" onError={()=>setLogoFailed(true)}/>:<Symbol name="storefront"/>}
+          <span className="artico-sidebar-direction" aria-hidden="true"><Symbol name={collapsed?'chevron_right':'chevron_left'}/></span>
+        </button>
+        <div className="artico-nav-text"><strong title={business?.trade_name}>{business?.trade_name||"Minimarket Ártico"}</strong><small>{t(user.role==='ADMINISTRADOR'?'Admin Multi-Sucursal':roleLabel(user.role))}</small></div>
+      </div>
       <nav className="artico-nav" aria-label={t("Menú principal")}>
         {nav.map(item=><button type="button" key={item.path} title={t(item.label)} aria-label={t(item.label)} className={isActive(item.path)?'selected':''} aria-current={isActive(item.path)?'page':undefined} onClick={()=>{if(mobileOpen)closeMobile();navigate(item.path)}}><Symbol name={item.icon}/><span className="artico-nav-text">{t(item.label)}</span></button>)}
       </nav>
@@ -74,12 +83,11 @@ export function ArticoShell({user,path,navigate,onLogout,children,branchControl,
     </aside>
     <div className="artico-main" inert={mobileOpen}>
       <header className="artico-topbar">
-        <button type="button" className="artico-icon-button desktop-menu" aria-controls="artico-sidebar" aria-expanded={!collapsed} title={t(collapsed?'Expandir menú':'Contraer menú')} onClick={()=>setCollapsed(v=>!v)} aria-label={t(collapsed?'Expandir menú':'Contraer menú')}><Symbol name="menu"/></button>
         <button type="button" className="artico-mobile-home" onClick={()=>navigate(nav[0].path)} aria-label={t("Inicio")} title={business?.trade_name||"Minimarket Ártico"}>{business?.logo_url&&!logoFailed?<img src={business.logo_url} alt="" onError={()=>setLogoFailed(true)}/>:<Symbol name="storefront"/>}</button>
         <div className="artico-mobile-brand">{business?.logo_url&&!logoFailed?<img src={business.logo_url} alt="" onError={()=>setLogoFailed(true)}/>:<Symbol name="storefront"/>}<strong>{business?.trade_name||"Minimarket Ártico"}</strong></div><div className="artico-location"><Symbol name="location_on"/><span className="location-label">{t("Sucursal:")}</span>{branchControl||<strong>{user.branchName||t('Asignada')}</strong>}</div>
-        <div className="artico-topright"><LanguagePicker/><span className="artico-divider"/><span className="artico-avatar">{initials}</span><div className="artico-top-user"><strong>{user.fullName}</strong><small>{t(roleLabel(user.role))}</small></div><button className="artico-icon-button artico-desktop-exit" type="button" onClick={()=>setLogout(true)} title={t("Cerrar sesión")} aria-label={t("Cerrar sesión")}><Symbol name="logout"/></button><button className="artico-mobile-profile" type="button" onClick={()=>setLogout(true)} aria-label={user.fullName+" — "+t("Cerrar sesión")}>{initials}</button></div>
+        <div className="artico-topright"><LanguagePicker/><span className="artico-divider"/><span className="artico-avatar">{initials}</span><div className="artico-top-user"><strong>{user.fullName}</strong><small>{t(roleLabel(user.role))}</small></div><button className="artico-icon-button artico-desktop-exit" type="button" onClick={()=>setLogout(true)} title={t("Cerrar sesión")} aria-label={t("Cerrar sesión")}><Symbol name="logout"/></button><button className="artico-mobile-profile" type="button" onClick={()=>setLogout(true)} aria-label={initials+" — "+user.fullName+" — "+t("Cerrar sesión")}>{initials}</button></div>
       </header>
-      <main className="artico-content" id="artico-content" ref={mainRef} tabIndex={-1}>{['/dashboard','/productos','/inventario','/precios','/reportes'].includes(path)&&<CurrencyReference/>}{children}</main>
+      <main className="artico-content" id="artico-content" ref={mainRef} tabIndex={-1}>{['/dashboard','/productos','/almacen','/inventario','/ventas/nueva','/precios','/reportes'].includes(path)||path.startsWith('/precios/detalle/')||path.startsWith('/inventario/detalle/')?<CurrencyReference/>:null}{children}</main>
     </div>
     <nav className="artico-bottom-nav" aria-label={t("Navegación rápida")} inert={mobileOpen}>
       {quickNav.map(item=><button key={item.path} type="button" aria-current={isActive(item.path)?'page':undefined} onClick={()=>navigate(item.path)}><Symbol name={item.icon}/><span>{t(item.label)}</span></button>)}

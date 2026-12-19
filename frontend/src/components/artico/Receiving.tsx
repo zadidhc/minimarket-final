@@ -1,7 +1,7 @@
-import {FormField as Field,FormActions} from '../ui/FormComponents';
+import {FormField as Field,FormActions,FormPage} from '../ui/FormComponents';
 import {useBeforeUnload} from '../ui/useBeforeUnload';
 import {useFieldValidation} from './useFieldValidation';
-import {t,useLocale,formatCurrency,formatNumber,formatBusinessTimestamp} from '../../i18n';
+import {t,useLocale,formatCurrency,formatNumber} from '../../i18n';
 import {useEffect,useMemo,useState,type ReactNode} from 'react';
 import {authHeader,notifySessionExpired} from '../../auth/session';
 import {ArticoButton,StatusBadge, SearchField, ResponsiveFilters } from './Controls';
@@ -66,9 +66,6 @@ function Notice({text,onClose}:{text:string;onClose:()=>void}){
   if(!text)return null;
   return <div className="notice" role="status"><span><Symbol name="check_circle"/>{t(text)}</span><button type="button" className="artico-text-button" onClick={onClose} aria-label={t("Cerrar mensaje")}><Symbol name="close"/></button></div>;
 }
-function Crumbs({back,onBack,current}:{back:string;onBack:()=>void;current:string}){
-  return <nav className="entry-crumbs" aria-label={t("Ruta de navegación")}><button type="button" className="artico-text-button" onClick={onBack}><Symbol name="arrow_back"/>{t(back)}</button><span aria-hidden="true">/</span><strong className="entry-mono">{current}</strong></nav>;
-}
 function Stepper({step}:{step:1|2}){
   return <ol className="entry-stepper" aria-label={t("Pasos de la entrada")}>
     <li className={step===1?'current':'done'} aria-current={step===1?'step':undefined}><span>{step===1?'1':<Symbol name="check"/>}</span>{t("Proveedor y productos")}</li>
@@ -77,7 +74,7 @@ function Stepper({step}:{step:1|2}){
   </ol>;
 }
 function StepHeader({step,title}:{step:1|2;title:string}){
-  return <section className="artico-panel entry-step-header"><h1>{t(title)}</h1><Stepper step={step}/></section>;
+  return <section className="artico-panel entry-step-header"><h2>{t(title)}</h2><Stepper step={step}/></section>;
 }
 function SummaryCard({items}:{items:{label:string;value:ReactNode;big?:boolean}[]}){
   return <section className="artico-panel entry-summary">{items.map(i=><div key={i.label}><span>{t(i.label)}</span><strong className={i.big?'entry-big':''}>{i.value}</strong></div>)}</section>;
@@ -200,9 +197,8 @@ function EntryForm({id,navigate,branchName}:{id?:string;navigate:(p:string,n?:st
     }catch(err){setError(message(err));setBusy('')}
   }
   const exit=()=>dirty?setLeave(true):navigate(ENTRIES_PATH);
-  if(!options)return <><Crumbs back="Entradas" onBack={()=>navigate(ENTRIES_PATH)} current={id?t('Editar')+' · '+code:t('Nueva entrada')}/>{loadError?<div className="alert" role="alert"><span>{t(loadError)}</span><ArticoButton onClick={()=>setRetry(v=>v+1)}>{t("Reintentar")}</ArticoButton></div>:<div className="loading-state" role="status">{t("Cargando proveedores y productos…")}</div>}</>;
-  return <form className="entry-form" onSubmit={e=>{e.preventDefault();void save('review')}} noValidate>
-    <Crumbs back="Entradas" onBack={exit} current={(id?t('Editar entrada'):t('Nueva entrada'))+(code?' · '+code:'')}/>
+  if(!options)return <FormPage title={id?"Editar entrada":"Nueva entrada"} back onBack={()=>navigate(ENTRIES_PATH)} className="standard-form-wide">{loadError?<div className="alert" role="alert"><span>{t(loadError)}</span><ArticoButton onClick={()=>setRetry(v=>v+1)}>{t("Reintentar")}</ArticoButton></div>:<div className="loading-state" role="status">{t("Cargando proveedores y productos…")}</div>}</FormPage>;
+  return <FormPage title={(id?t("Editar entrada"):t("Nueva entrada"))+(code?" · "+code:"")} back onBack={exit} busy={Boolean(busy)} className="standard-form-wide"><form className="entry-form" onSubmit={e=>{e.preventDefault();void save('review')}} noValidate>
     <StepHeader step={1} title="Paso 1: Registro de mercadería"/>
     {error&&<div className="alert" role="alert"><span>{t(error)}</span></div>}
     <section className="artico-panel entry-head-grid" aria-label={t("Proveedor y documento")}>
@@ -233,7 +229,7 @@ function EntryForm({id,navigate,branchName}:{id?:string;navigate:(p:string,n?:st
             <option value="">{t("Selecciona un producto")}</option>
             {options.products.map(o=><option key={o.id} value={o.id} disabled={o.tracksExpiration}>{o.code} · {o.name}{o.tracksExpiration?' ('+t('Controla vencimiento — requiere lote')+')':''}</option>)}
           </select>
-          <ArticoButton icon="add" onClick={addProduct} disabled={!picked}>{t("Agregar producto")}</ArticoButton>
+          <ArticoButton icon="add" variant="primary" onClick={addProduct} disabled={!picked}>{t("Agregar producto")}</ArticoButton>
         </div>
         <small id="entry-picker-help" className={show("lines")?'field-feedback':'entry-hint'}>{show("lines")?t(head.lines):picked?t("Stock actual")+': '+qty(picked.stock,picked.unitOfMeasure)+' · '+t("Costo promedio")+': '+money(picked.averageCost):t("Por ahora se reciben productos sin control de vencimiento; los que requieren lote aparecen deshabilitados.")}</small>
       </div>
@@ -267,7 +263,7 @@ function EntryForm({id,navigate,branchName}:{id?:string;navigate:(p:string,n?:st
       </footer>
     </section>
     <OperationDialog operation="discard" open={leave} onCancel={()=>setLeave(false)} onConfirm={()=>{setLeave(false);navigate(ENTRIES_PATH)}}/>
-  </form>;
+  </form></FormPage>;
 }
 
 /* ---- Paso 2: revisión y confirmación (Figura 45) · Detalle de solo lectura (Figura 46) ---- */
@@ -286,10 +282,9 @@ function EntryDetail({id,navigate,flash,clearFlash}:{id:string;navigate:(p:strin
     }catch(e){setActionError(message(e));setRetry(v=>v+1)}finally{setBusy(false);setAction(null)}
   }
   const fallbackCode=entryCode(id);
-  if(!data)return <><Crumbs back="Entradas" onBack={()=>navigate(ENTRIES_PATH)} current={fallbackCode}/>{error?<div className="alert" role="alert"><span>{t(error)}</span><ArticoButton onClick={()=>setRetry(v=>v+1)}>{t("Reintentar")}</ArticoButton></div>:<div className="loading-state" role="status">{t("Consultando entrada…")}</div>}</>;
+  if(!data)return <FormPage title={t("Detalle de entrada")+" · "+fallbackCode} back onBack={()=>navigate(ENTRIES_PATH)} className="standard-form-wide">{error?<div className="alert" role="alert"><span>{t(error)}</span><ArticoButton onClick={()=>setRetry(v=>v+1)}>{t("Reintentar")}</ArticoButton></div>:<div className="loading-state" role="status">{t("Consultando entrada…")}</div>}</FormPage>;
   const code=entryCode(data.id,data.receivedAt);
-  if(data.status==='PENDIENTE')return <>
-    <Crumbs back="Editar productos" onBack={()=>navigate(ENTRIES_PATH+'/'+data.id+'/editar')} current={t('Revisión')+' · '+code}/>
+  if(data.status==='PENDIENTE')return <FormPage title={t('Revisión')+' · '+code} back backLabel="Volver a editar" onBack={()=>navigate(ENTRIES_PATH+'/'+data.id+'/editar')} busy={busy} className="standard-form-wide">
     <StepHeader step={2} title="Paso 2: Revisión y confirmación"/>
     <Notice text={notice} onClose={()=>{setNotice('');clearFlash()}}/>
     {actionError&&<div className="alert" role="alert"><span>{t(actionError)}</span></div>}
@@ -315,10 +310,10 @@ function EntryDetail({id,navigate,flash,clearFlash}:{id:string;navigate:(p:strin
     </section>
     <OperationDialog operation="receive" open={action==='confirm'} loading={busy} message={<>{t("Se sumarán al stock de")} {data.branchName} {formatNumber(data.itemCount)} {t(data.itemCount===1?'producto':'productos')} {t("por un total de")} {money(data.total)}. {t("Se registrará el movimiento de entrada y se recalculará el costo promedio. La entrada quedará de solo lectura.")}</>} onCancel={()=>setAction(null)} onConfirm={()=>void run()}/>
     <OperationDialog operation="voidReceipt" open={action==='cancel'} loading={busy} message={t("La entrada quedará ANULADA y no modificará el stock. No podrá confirmarse después.")} onCancel={()=>setAction(null)} onConfirm={()=>void run()}/>
-  </>;
+  </FormPage>;
   const received=data.status==='RECIBIDA';
   return <div className="entry-readonly">
-    <Crumbs back="Entradas" onBack={()=>navigate(ENTRIES_PATH)} current={code}/>
+    <ArticoButton icon="arrow_back" className="standard-form-back" onClick={()=>navigate(ENTRIES_PATH)}>{t("Volver al listado")}</ArticoButton>
     <div className="artico-page-title"><div className="entry-title-row"><h1>{t("Detalle de entrada")} <span className="entry-mono">{code}</span></h1><span className="entry-lock"><Symbol name="lock"/><StatusBadge value={data.status}/><small>{t("(solo lectura)")}</small></span></div><ArticoButton icon="print" onClick={()=>window.print()}>{t("Imprimir constancia")}</ArticoButton></div>
     <Notice text={notice} onClose={()=>{setNotice('');clearFlash()}}/>
     <div className="entry-banner" role="note"><Symbol name="lock"/><p>{t(received?'Esta entrada está confirmada y su información es histórica de solo lectura. No puede editarse libremente ni volver a confirmarse.':'Esta entrada fue anulada: no modificó el stock y su información es de solo lectura.')}</p></div>

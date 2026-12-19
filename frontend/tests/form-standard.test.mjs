@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {crudRoute,createPath,fieldFeedback} from '../src/components/ui/formPolicy.ts';
+import {crudRoute,createPath,fieldFeedback,detailRouteId,detailPath} from '../src/components/ui/formPolicy.ts';
 
 test('CRUD routes work for users and branches, including direct edit links',()=>{
   for(const base of ['/usuarios','/sucursales']){
@@ -17,4 +17,11 @@ test('a field has one feedback message, and error replaces the hint',()=>{
   assert.deepEqual(fieldFeedback('password','Error','Hint'),{id:'password-error',text:'Error',kind:'error'});
   assert.deepEqual(fieldFeedback('password',undefined,'Hint'),{id:'password-hint',text:'Hint',kind:'hint'});
   assert.equal(fieldFeedback('password','',''),undefined);
+});
+
+test('read-only pages support direct numeric record links and reject malformed ids',()=>{
+ for(const base of ['/inventario','/precios']){
+  assert.equal(detailRouteId(base,detailPath(base,'123')),'123');
+  for(const invalid of [base,base+'/detalle/',base+'/detalle/a',base+'/detalle/1/2',base+'/detalle/1%2F2'])assert.equal(detailRouteId(base,invalid),null);
+ }
 });

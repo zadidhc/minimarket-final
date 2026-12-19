@@ -17,6 +17,22 @@
 }
 .workspace-shell {grid-template-columns:260px minmax(0,1fr)}
 .artico-sidebar {padding:16px 12px 14px}
+/* Desktop: one brand-and-toggle control, with a visible direction chevron. */
+.artico-sidebar-toggle {display:none}
+@media(min-width:821px) {
+  .workspace-shell .artico-logo .artico-sidebar-toggle {
+    display:grid;grid-template-columns:26px 16px;place-items:center;justify-content:center;gap:2px;
+    flex:none;width:52px;height:44px;min-height:44px;padding:0;border:0;
+    border-radius:var(--artico-radius);background:var(--artico-accent);color:var(--artico-navy);cursor:pointer
+  }
+  .workspace-shell .artico-logo .artico-sidebar-toggle:hover {background:var(--artico-accent-hover)}
+  .workspace-shell .artico-sidebar-toggle>.material-symbols-outlined {font-size:24px}
+  .workspace-shell .artico-sidebar-toggle .artico-brand-image {width:26px;height:30px;object-fit:contain;border-radius:4px}
+  .workspace-shell .artico-sidebar-direction {display:grid;place-items:center}
+  .workspace-shell .artico-sidebar-direction .material-symbols-outlined {font-size:18px}
+  .workspace-shell .artico-logo .artico-nav-text {min-width:0;flex:1}
+  .workspace-shell .artico-logo .artico-nav-text :is(strong,small) {overflow:hidden;text-overflow:ellipsis}
+}
 .artico-logo {padding:0 4px 18px}
 .artico-logo-icon {background:var(--artico-accent);color:var(--artico-navy)}
 .artico-topbar {min-height:64px;padding:8px 24px}
@@ -207,6 +223,7 @@
 
 /* Single layout and feedback policy for every data-entry screen. */
 .standard-form-page{width:100%;max-width:1040px;min-width:0;margin:0 auto}
+.standard-form-page.standard-form-wide{max-width:none}
 .standard-form-heading{margin:0 0 24px}
 .standard-form-heading h1{font-size:28px;line-height:1.2;margin:0 0 8px;color:var(--artico-navy)}
 .standard-form-heading p{margin:0;font-size:14px;color:var(--artico-muted)}

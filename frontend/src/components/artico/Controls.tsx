@@ -1,4 +1,4 @@
-import {t,useLocale,localDateLocale} from '../../i18n';
+import {t} from '../../i18n';
 import {useEffect,useId,useRef,useState,type ButtonHTMLAttributes,type ReactNode} from 'react';
 import { Symbol } from './ArticoShell';
 

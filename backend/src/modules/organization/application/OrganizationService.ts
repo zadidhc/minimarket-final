@@ -1,6 +1,6 @@
 import {isValidPhone,isValidEmail,PHONE_FORMAT_MESSAGE,EMAIL_FORMAT_MESSAGE} from '../../../shared/validation/contactValidation.js';
 import type { AuthUser } from '../../auth/domain/User.js';
-import { HttpError } from '../../../shared/http/error-handler.js';
+import { OrganizationError } from '../domain/OrganizationError.js';
 
 export type BusinessInput={trade_name:string;legal_name:string;ruc:string;phone:string|null;email:string|null;tax_address:string|null;tax_regime:string;logo_url?:string|null};
 export type BranchInput={code:string;name:string;address:string;phone:string|null;ubigeo_code:string|null;establishment_code:string|null;tax_configuration:string};
@@ -14,7 +14,7 @@ export interface OrganizationRepository {
   setBranchStatus(actor:AuthUser,id:string,status:string):Promise<Row>;
   deleteBranch(actor:AuthUser,id:string):Promise<{id:string}>;
 }
-const invalid=(message:string):never=>{throw new HttpError(400,message)};
+const invalid=(message:string):never=>{throw new OrganizationError('invalid',message)};
 function object(raw:unknown):Row{
   if(!raw||typeof raw!=='object'||Array.isArray(raw))return invalid('Datos de formulario inválidos.');
   return raw as Row;

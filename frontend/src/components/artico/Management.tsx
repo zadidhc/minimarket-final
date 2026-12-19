@@ -1,10 +1,20 @@
 import {t,formatCurrency,formatNumber,formatDate,formatCalendarDate,formatBusinessTimestamp,getDisplayCurrency} from '../../i18n';
-import { useEffect, useMemo, useState, type ReactNode } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 import { authHeader, notifySessionExpired } from '../../auth/session';
-import { Symbol, roleLabel } from './ArticoShell';
-import { StatusBadge, SearchField, ResponsiveFilters, ArticoButton } from './Controls';
+import { Symbol } from './ArticoShell';
+import { ArticoButton, StatusBadge, SearchField, ResponsiveFilters } from './Controls';
 
+import {FormPage} from '../ui/FormComponents';
+import {detailRouteId,detailPath} from '../ui/formPolicy';
+import {ProductIdentity,ProductPrice,unitLabel,type CatalogPresentation} from './ProductPresentation';
 type Row=Record<string,unknown>;
+type ReadViewProps={path:string;navigate:(path:string)=>void};
+const asProduct=(r:Row)=>r as CatalogPresentation;
+function DetailButton({onClick}:{onClick:()=>void}){return <ArticoButton compact icon="visibility" onClick={onClick}>{t("Ver detalle")}</ArticoButton>}
+function Details({fields}:{fields:{label:string;value:ReactNode}[]}){
+ return <dl className="artico-detail-grid">{fields.map(f=><div key={f.label}><dt>{t(f.label)}</dt><dd>{f.value}</dd></div>)}</dl>;
+}
+
 export type Overview={
   branches:Row[];metrics:Row;byBranch:Row[];byPayment:Row[];alerts:Row[];users:Row[];roles:Row[];business:Row;registers:Row[];series:Row[];report:Row[];
 };
@@ -118,16 +128,45 @@ function ReportsPage({data}:{data:Overview}){
   </section>;
 }
 
-export function InventoryPage(){
-  const [rows,setRows]=useState<Row[]>([]);const [query,setQuery]=useState('');const [error,setError]=useState('');const [loading,setLoading]=useState(true);const [selected,setSelected]=useState<Row|null>(null);
+export function InventoryPage({path,navigate}:ReadViewProps){
+  const [rows,setRows]=useState<Row[]>([]),[query,setQuery]=useState(''),[error,setError]=useState(''),[loading,setLoading]=useState(true);
   useEffect(()=>{let alive=true;readApi<Row[]>('/api/workspace/inventory').then(r=>{if(alive)setRows(r)}).catch(e=>{if(alive)setError(e.message)}).finally(()=>{if(alive)setLoading(false)});return()=>{alive=false}},[]);
-  return <><Title title={t("Existencias por sucursal")} text={t("Consulta stock, mínimos, costos promedio y lotes de tu sucursal.")}/><ResponsiveFilters active={!!query}><SearchField label="Buscar producto" value={query} onChange={setQuery} placeholder="Código, nombre o categoría"/></ResponsiveFilters>
-    {error?<div className="alert" role="alert">{t(error)}</div>:loading?<div className="loading-state" role="status">{t("Consultando existencias…")}</div>:<GridTable rows={rows.filter(r=>[r.code,r.name,r.category].some(v=>s(v).toLowerCase().includes(query.toLowerCase())))} cols={[...cols(['code','Código'],['name','Producto'],['category','Categoría'],['quantity','Stock'],['minimum','Mínimo'],['average_cost','Costo promedio']),{key:'detail',label:'Detalle',render:r=><button className="artico-text-button" onClick={()=>setSelected(r)}>{t("Ver detalle")}</button>}]} empty={t("No hay existencias registradas para esta sucursal.")}/>}
-    {selected&&<Panel title={s(selected.name)} action={<button className="artico-text-button" onClick={()=>setSelected(null)}>{t("Cerrar detalle")}</button>}><p>{t("Stock")}: {formatNumber(selected.quantity)} · {t("Costo promedio")}: {formatCurrency(selected.average_cost,4)}</p>{selected.tracks_expiration?<GridTable rows={Array.isArray(selected.lots)?selected.lots as Row[]:[]} cols={cols(['code','Lote'],['expires','Vencimiento'],['quantity','Disponible'])}/>:<p>{t("Este producto no controla vencimiento.")}</p>}</Panel>}</>
+  const id=detailRouteId('/inventario',path);
+  const selected=rows.find(r=>String(r.id)===id);
+  const feedback=error?<div className="alert" role="alert">{t(error)}</div>:loading?<div className="loading-state" role="status">{t("Consultando existencias…")}</div>:null;
+  if(id)return <FormPage title="Detalle de inventario" description="Consulta las existencias de tu sucursal asignada." back onBack={()=>navigate('/inventario')}>
+    {feedback??(selected?<><section className="artico-panel standard-form-surface inventory-summary">
+      <h2>{s(selected.name)}</h2>
+      <Details fields={[{label:'Código',value:s(selected.code)},{label:'Categoría',value:s(selected.category)},{label:'Stock',value:<strong>{formatNumber(selected.quantity)}</strong>},{label:'Mínimo',value:formatNumber(selected.minimum)},{label:'Costo promedio',value:formatCurrency(selected.average_cost,4)},{label:'Control de vencimiento',value:t(selected.tracks_expiration?'Sí':'No')}]}/>
+    </section><Panel title={t('Lotes y fechas de vencimiento')}>{selected.tracks_expiration?<GridTable rows={Array.isArray(selected.lots)?selected.lots as Row[]:[]} cols={cols(['code','Lote'],['expires','Vencimiento'],['quantity','Disponible'])}/>:<p>{t("Este producto no controla vencimiento.")}</p>}</Panel></>:<div className="alert" role="alert">{t('No se encontró el producto en tu sucursal.')}</div>)}
+  </FormPage>;
+  return <><Title title="Existencias por sucursal" text="Consulta stock, mínimos, costos promedio y lotes de tu sucursal."/><ResponsiveFilters active={!!query}><SearchField label="Buscar producto" value={query} onChange={setQuery} placeholder="Código, nombre o categoría"/></ResponsiveFilters>
+    {feedback??<GridTable rows={rows.filter(r=>[r.code,r.name,r.category].some(v=>s(v).toLowerCase().includes(query.toLowerCase())))} cols={[...cols(['code','Código']),{key:'name',label:'Producto',render:r=><strong>{s(r.name)}</strong>},...cols(['category','Categoría'],['quantity','Stock'],['minimum','Mínimo'],['average_cost','Costo promedio']),{key:'detail',label:'Acciones',render:r=><DetailButton onClick={()=>navigate(detailPath('/inventario',String(r.id)))}/>}]} empty="No hay existencias registradas para esta sucursal."/>}</>
 }
-export function PricesPage(){
-  const [query,setQuery]=useState('');const [page,setPage]=useState(1);const [data,setData]=useState<{items:Row[];total:number}>({items:[],total:0});const [error,setError]=useState('');const [loading,setLoading]=useState(true);
-  useEffect(()=>{let active=true;setLoading(true);setError('');readApi<{items:Row[];total:number}>('/api/products?status=ACTIVO&pageSize=10&page='+page+'&q='+encodeURIComponent(query)).then(d=>{if(active)setData(d)}).catch(e=>{if(active)setError(e.message)}).finally(()=>{if(active)setLoading(false)});return()=>{active=false}},[query,page]);
-  const rows=useMemo(()=>Array.isArray(data.items)?data.items:[],[data]);
-  return <><Title title={t("Consulta de precios")} text={t("Productos activos del catálogo. Consulta el precio de venta y promociones.")}/><ResponsiveFilters active={!!query}><SearchField label="Buscar producto" value={query} onChange={v=>{setQuery(v);setPage(1)}} placeholder="Código, nombre o código de barras"/></ResponsiveFilters>{loading?<div className="loading-state" role="status">{t("Consultando catálogo…")}</div>:error?<div className="alert" role="alert">{t(error)}</div>:<GridTable rows={rows} cols={[...cols(['code','Código'],['name','Producto'],['categoryName','Categoría']),{key:'salePrice',label:'Precio normal',render:r=>fmt(r.salePrice)},{key:'promotionalPrice',label:'Precio promocional',render:r=>r.promotionalPrice!=null&&new Date(String(r.promotionStartAt)).getTime()<=Date.now()&&Date.now()<=new Date(String(r.promotionEndAt)).getTime()?fmt(r.promotionalPrice):'—'}]}/>}<div className="artico-pagination"><button disabled={page<=1} onClick={()=>setPage(v=>v-1)}>{t("Anterior")}</button><span>{t("Página")} {page}</span><button disabled={page*10>=data.total} onClick={()=>setPage(v=>v+1)}>{t("Siguiente")}</button></div></>
+function ProductDetail({id,navigate}:{id:string;navigate:ReadViewProps['navigate']}){
+ const [product,setProduct]=useState<Row|null>(null),[error,setError]=useState(''),[loading,setLoading]=useState(true);
+ useEffect(()=>{let active=true;
+  readApi<Row>('/api/products/'+encodeURIComponent(id)).then(r=>{if(active){if(r.status==='ACTIVO')setProduct(r);else setError('Producto no disponible.')}}).catch(e=>{if(active)setError(e.message)}).finally(()=>{if(active)setLoading(false)});
+  return()=>{active=false};
+ },[id]);
+ return <FormPage title="Detalle de producto" description="Ficha de producto (solo consulta)" back onBack={()=>navigate('/precios')}>
+  {loading?<div className="loading-state" role="status">{t('Consultando catálogo…')}</div>:error?<div className="alert" role="alert">{t(error)}</div>:product&&<section className="artico-panel standard-form-surface">
+   <ProductIdentity product={asProduct(product)} showCode/>
+   <Details fields={[{label:'Categoría',value:s(product.categoryName)},{label:'Unidad',value:unitLabel(s(product.unitOfMeasure))},{label:'Estado',value:<Status value={product.status}/>},{label:'Precio',value:<ProductPrice product={asProduct(product)}/>},{label:'Control de vencimiento',value:t(product.tracksExpiration?'Sí':'No')},{label:'Descripción',value:s(product.description)}]}/>
+  </section>}
+ </FormPage>
+}
+export function PricesPage({warehouse=false,path,navigate}:ReadViewProps&{warehouse?:boolean}){
+  const [query,setQuery]=useState(''),[page,setPage]=useState(1),[data,setData]=useState<{items:Row[];total:number}>({items:[],total:0}),[error,setError]=useState(''),[loading,setLoading]=useState(true);
+  const id=detailRouteId('/precios',path);
+  useEffect(()=>{if(id)return;let active=true;setLoading(true);setError('');
+   const timer=setTimeout(()=>readApi<{items:Row[];total:number}>('/api/products?status=ACTIVO&pageSize=10&page='+page+'&q='+encodeURIComponent(query.trim())).then(d=>{if(active)setData(d)}).catch(e=>{if(active)setError(e.message)}).finally(()=>{if(active)setLoading(false)}),300);
+   return()=>{active=false;clearTimeout(timer)};
+  },[query,page,id]);
+  if(id)return <ProductDetail key={id} id={id} navigate={navigate}/>;
+  return <><Title title={warehouse?"Catálogo de productos":"Consulta de precios"} text={warehouse?"Consulta las características de los productos activos del catálogo.":"Productos activos del catálogo. Consulta el precio de venta y promociones."}/>
+    <ResponsiveFilters active={!!query}><SearchField label="Buscar producto" value={query} onChange={v=>{setQuery(v);setPage(1)}} placeholder="Código, nombre o código de barras"/></ResponsiveFilters>
+    {loading?<div className="loading-state" role="status">{t("Consultando catálogo…")}</div>:error?<div className="alert" role="alert">{t(error)}</div>:<GridTable rows={data.items} cols={[...cols(['code','Código']),{key:'name',label:'Producto',render:r=><ProductIdentity product={asProduct(r)}/>},...cols(['categoryName','Categoría']),{key:'unitOfMeasure',label:'Unidad',render:r=>unitLabel(s(r.unitOfMeasure))},{key:'salePrice',label:'Precio',render:r=><ProductPrice product={asProduct(r)}/>},{key:'details',label:'Acciones',render:r=><DetailButton onClick={()=>navigate(detailPath('/precios',String(r.id)))}/>}]}/>}
+    <div className="artico-pagination"><ArticoButton compact disabled={loading||page<=1} onClick={()=>setPage(v=>v-1)}>{t("Anterior")}</ArticoButton><span>{t("Página")} {formatNumber(page)}</span><ArticoButton compact disabled={loading||page*10>=data.total} onClick={()=>setPage(v=>v+1)}>{t("Siguiente")}</ArticoButton></div>
+  </>
 }
