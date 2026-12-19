@@ -35,3 +35,7 @@ El código `PERSISTENCE=memory` funciona mediante el adaptador de catálogo en m
 2. Ejecutar `docker compose exec -T frontend npm run build` y `docker compose exec -T backend npm test`.
 3. Ejecutar `git status --short` y revisar archivos que se publicarán; nunca incluir `.env`, claves, tokens ni carpetas de respaldo.
 4. Comprobar `git diff --cached --check` antes de confirmar y publicar.
+
+## Entradas de mercadería (rama `feat/recepcion-mercaderia`)
+
+Capturas en `capturas/entradas/` (EV-23 a EV-38), tomadas siguiendo los prototipos de las Figuras 43 a 46 del informe. El detalle de cada una y el entorno en que se tomaron están en `docs/RECEPCION_MERCADERIA.md`, sección 7.
