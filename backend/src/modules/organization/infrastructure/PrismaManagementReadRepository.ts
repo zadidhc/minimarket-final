@@ -98,12 +98,16 @@ export class PrismaManagementReadRepository implements ManagementReadPort {
 
   async inventory(actorBranchId: string): Promise<Row[]> {
     await this.business(actorBranchId);
+    const localDate = Prisma.sql`(CURRENT_TIMESTAMP AT TIME ZONE 'America/Lima')::date`;
     return this.db.$queryRaw<Row[]>`
-      SELECT p.id::text,p.code,p.name,c.name AS category,i.quantity_on_hand::text AS quantity,
-        i.minimum_stock::text AS minimum,i.average_unit_cost::text AS average_cost,
+      SELECT p.id::text,p.code,p.name,c.name AS category,COALESCE(i.quantity_on_hand,0)::numeric(7,3)::text AS quantity,
+        COALESCE(i.minimum_stock,0)::numeric(7,3)::text AS minimum,COALESCE(i.average_unit_cost,0)::numeric(14,4)::text AS average_cost,
         p.tracks_expiration AS tracks_expiration,
-        COALESCE((SELECT jsonb_agg(jsonb_build_object('code',l.batch_code,'expires',l.expiration_date,'quantity',l.quantity_available::text) ORDER BY l.expiration_date) FROM batches l WHERE l.inventory_id=i.id),'[]'::jsonb) AS lots
-      FROM inventories i JOIN products p ON p.id=i.product_id JOIN categories c ON c.id=p.category_id
-      WHERE i.branch_id=${actorBranchId}::bigint ORDER BY p.name LIMIT 500`;
+        EXISTS(SELECT 1 FROM batches l WHERE l.inventory_id=i.id AND l.quantity_available>0 AND l.expiration_date<${localDate}) AS expired,
+        EXISTS(SELECT 1 FROM batches l WHERE l.inventory_id=i.id AND l.quantity_available>0 AND l.expiration_date BETWEEN ${localDate} AND ${localDate}+7) AS expiring,
+        COALESCE((SELECT jsonb_agg(jsonb_build_object('code',l.batch_code,'expires',l.expiration_date,'quantity',l.quantity_available::text) ORDER BY l.expiration_date,l.id) FROM batches l WHERE l.inventory_id=i.id),'[]'::jsonb) AS lots
+      FROM products p JOIN categories c ON c.id=p.category_id
+      LEFT JOIN inventories i ON i.product_id=p.id AND i.branch_id=${actorBranchId}::bigint
+      WHERE p.status='ACTIVO' OR i.id IS NOT NULL ORDER BY p.name,p.id LIMIT 500`;
   }
 }
