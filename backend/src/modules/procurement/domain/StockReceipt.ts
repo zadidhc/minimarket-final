@@ -162,21 +162,31 @@ export type StockSnapshot = { quantity: string; averageCost: string };
  * Resultado redondeado a 4 decimales, como inventories.average_unit_cost (numeric(14,4)).
  */
 export function applyEntry(current: StockSnapshot, quantity: number | string, unitCost: number | string): StockSnapshot {
+  return applyEntries(current, [{quantity, unitCost}]);
+}
+
+/** Todas las líneas de un ingreso atómico usan un solo redondeo de costo. */
+function applyEntries(
+  current: StockSnapshot,
+  entries: ReadonlyArray<{quantity:number|string; unitCost:number|string}>,
+): StockSnapshot {
   const q0 = toScaled(current.quantity, 3);
   const c0 = toScaled(current.averageCost, 4);
-  const q = toScaled(quantity, 3);
-  const c = toScaled(unitCost, 4);
-  if (q <= 0n) throw new ReceiptError('La cantidad recibida debe ser mayor que cero.');
-
-  const base = q0 > 0n ? q0 : 0n; // un stock en cero no pesa en el promedio
-  const total = base + q;
-  const value = base * c0 + q * c; // escala 3 + 4 = 7
-  const average = (value * 2n + total) / (total * 2n); // división con redondeo half-up → escala 4
-
-  if (q0 + q > toScaled(MAX_QUANTITY, 3)) {
-    throw new ReceiptError(`El stock resultante supera el máximo permitido (${MAX_QUANTITY}).`, 409);
+  let incoming=0n, value=0n;
+  for(const entry of entries){
+    const q=toScaled(entry.quantity,3);
+    if(q<=0n)throw new ReceiptError('La cantidad recibida debe ser mayor que cero.');
+    incoming+=q;
+    value+=q*toScaled(entry.unitCost,4);
   }
-  return { quantity: fromScaled(q0 + q, 3), averageCost: fromScaled(average, 4) };
+  if(q0+incoming > toScaled(MAX_QUANTITY,3)){
+    throw new ReceiptError(`El stock resultante supera el máximo permitido (${MAX_QUANTITY}).`,409);
+  }
+  const base=q0>0n?q0:0n;
+  const total=base+incoming;
+  value+=base*c0;
+  const average=(value*2n+total)/(total*2n);
+  return {quantity:fromScaled(q0+incoming,3), averageCost:fromScaled(average,4)};
 }
 
 /** Importe de una línea (cantidad × costo) con 2 decimales. */
@@ -192,7 +202,7 @@ export function assertEditable(current: string): void {
   }
 }
 
-export type HistoryMovement = { movementType: string; quantity: string; unitCost: string };
+export type HistoryMovement = { movementType: string; quantity: string; unitCost: string; transferId?: string | null };
 export type ReplayStep = { before: StockSnapshot; after: StockSnapshot };
 
 /**
@@ -202,17 +212,26 @@ export type ReplayStep = { before: StockSnapshot; after: StockSnapshot };
  */
 export function replayMovements(history: HistoryMovement[]): ReplayStep[] {
   let state: StockSnapshot = { quantity: '0.000', averageCost: '0.0000' };
-  return history.map((m) => {
-    const before = state;
-    if (m.movementType === 'ENTRADA') {
-      const q0 = toScaled(before.quantity, 3);
-      const safe = q0 < 0n ? { ...before, quantity: '0.000' } : before;
-      const next = applyEntry(safe, m.quantity, m.unitCost);
-      state = q0 < 0n ? { quantity: fromScaled(q0 + toScaled(m.quantity, 3), 3), averageCost: next.averageCost } : next;
+  const steps: ReplayStep[] = [];
+  for(let i=0;i<history.length;){
+    const m=history[i]!;
+    const before=state;
+    let nextIndex=i+1;
+    if(m.movementType==='ENTRADA'){
+      // El ingreso de una transferencia de varios lotes recalcula el promedio una sola vez
+      // por inventario. Sus movimientos aparecen consecutivos, bajo el mismo bloqueo de inventario.
+      if(m.transferId){
+        while(history[nextIndex]?.movementType==='ENTRADA'&&history[nextIndex]?.transferId===m.transferId) nextIndex++;
+      }
+      const q0=toScaled(before.quantity,3);
+      const safe=q0<0n?{...before,quantity:'0.000'}:before;
+      const next=applyEntries(safe,history.slice(i,nextIndex));
+      state=q0<0n?{...next,quantity:fromScaled(q0+toScaled(next.quantity,3),3)}:next;
     } else {
-      const sign = m.movementType === 'SALIDA' ? -1n : 1n;
-      state = { quantity: fromScaled(toScaled(before.quantity, 3) + sign * toScaled(m.quantity, 3), 3), averageCost: before.averageCost };
+      const sign=m.movementType==='SALIDA'?-1n:1n;
+      state={quantity:fromScaled(toScaled(before.quantity,3)+sign*toScaled(m.quantity,3),3),averageCost:before.averageCost};
     }
-    return { before, after: state };
-  });
+    while(i<nextIndex){steps.push({before,after:state});i++;}
+  }
+  return steps;
 }

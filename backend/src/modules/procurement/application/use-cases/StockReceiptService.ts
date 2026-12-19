@@ -97,7 +97,11 @@ export class StockReceiptService {
 
   private impacts(history: InventoryHistoryRow[]): Map<string, StockImpact> {
     const byInventory = new Map<string, InventoryHistoryRow[]>();
-    history.forEach((row) => byInventory.set(row.inventoryId, [...(byInventory.get(row.inventoryId) ?? []), row]));
+    for (const row of history) {
+      const rows = byInventory.get(row.inventoryId);
+      if (rows) rows.push(row);
+      else byInventory.set(row.inventoryId, [row]);
+    }
     const result = new Map<string, StockImpact>();
     for (const rows of byInventory.values()) {
       replayMovements(rows).forEach((step, index) => {

@@ -6,12 +6,29 @@ import {TransferService} from '../src/modules/transfers/application/TransferServ
 import {PrismaTransfers} from '../src/modules/transfers/infrastructure/PrismaTransfers.js';
 import {disconnectPrismaClient,getPrismaClient} from '../src/shared/infrastructure/prisma/prismaClient.js';
 
+import {StockReceiptService} from '../src/modules/procurement/application/use-cases/StockReceiptService.js';
+import {PrismaStockReceiptRepository} from '../src/modules/procurement/infrastructure/persistence/PrismaStockReceiptRepository.js';
+import {PrismaTransactionManager} from '../src/shared/infrastructure/prisma/PrismaTransactionManager.js';
+import type {TransactionContext} from '../src/shared/application/ports/TransactionPort.js';
+
 const url=process.env.TRANSFERS_IT_DATABASE_URL;
 describe.skipIf(!url)('PostgreSQL: transferencias entre sucursales',()=>{
   const fixture='TR-'+randomUUID().slice(0,12);
   let db:ReturnType<typeof getPrismaClient>,svc:TransferService,from:AuthUser,to:AuthUser,admin:AuthUser;
   let business='',foreign='',plain='',tracked='',lot='',foreignBusiness='';
   const branches:string[]=[];
+  const tempProducts:string[]=[];
+  let supplierId='';
+  const temporaryProduct=async(suffix:string,tracksExpiration:boolean)=>{
+    const [product]=await db.$queryRaw<{id:string}[]>`
+      INSERT INTO products(category_id,code,name,sale_price,tracks_expiration)
+      SELECT category_id,${fixture+suffix},${fixture+suffix},1,${tracksExpiration}
+      FROM products WHERE id=${plain}::bigint RETURNING id::text`;
+    tempProducts.push(product!.id);return product!.id;
+  };
+  const receipt=(tx=new PrismaTransactionManager(db))=>new StockReceiptService(new PrismaStockReceiptRepository(db),tx);
+  const stockIn=(productId:string,quantity:number,unitCost:number,batchCode?:string)=>
+    ({supplierId,notes:fixture,items:[{productId,quantity,unitCost,...(batchCode?{batchCode,expirationDate:'2099-12-31'}:{})}]});
   const product=()=>({productId:plain,quantity:'2'});
   const draft=(items:object[]=[product()])=>({originBranchId:from.branchId,destinationBranchId:to.branchId,reason:'Reposición',notes:fixture,items});
   const stock=async(branch:string,productId:string)=>(await db.$queryRaw<{stock:string;cost:string}[]>`
@@ -30,6 +47,7 @@ describe.skipIf(!url)('PostgreSQL: transferencias entre sucursales',()=>{
       JOIN businesses b ON b.id=s.business_id WHERE u.username='admin'`;
     if(!base)throw new Error('Falta seed de administrador.');
     business=base.business;
+    supplierId=(await db.$queryRaw<{id:string}[]>`SELECT id::text FROM suppliers LIMIT 1`)[0]!.id;
     foreignBusiness=(await db.$queryRaw<{id:string}[]>`INSERT INTO businesses(trade_name,legal_name,ruc,tax_regime)
       VALUES(${fixture},${fixture},${String(Date.now()).slice(-11)},'GENERAL') RETURNING id::text`)[0]!.id;
     for(const [label,org] of [['A',business],['B',business],['C',foreignBusiness]] as const){
@@ -68,8 +86,13 @@ describe.skipIf(!url)('PostgreSQL: transferencias entre sucursales',()=>{
         SELECT i.id FROM stock_transfer_items i JOIN stock_transfers t ON t.id=i.stock_transfer_id WHERE t.notes=${fixture})`;
       await tx.$executeRaw`DELETE FROM stock_transfer_items WHERE stock_transfer_id IN (SELECT id FROM stock_transfers WHERE notes=${fixture})`;
       await tx.$executeRaw`DELETE FROM stock_transfers WHERE notes=${fixture}`;
+      await tx.$executeRaw`DELETE FROM inventory_movements WHERE stock_receipt_item_id IN (
+        SELECT i.id FROM stock_receipt_items i JOIN stock_receipts r ON r.id=i.stock_receipt_id WHERE r.notes=${fixture})`;
+      await tx.$executeRaw`DELETE FROM stock_receipt_items WHERE stock_receipt_id IN (SELECT id FROM stock_receipts WHERE notes=${fixture})`;
+      await tx.$executeRaw`DELETE FROM stock_receipts WHERE notes=${fixture}`;
       await tx.$executeRaw`DELETE FROM batches b USING inventories i WHERE b.inventory_id=i.id AND i.branch_id=ANY(${branches}::text[]::bigint[])`;
       await tx.$executeRaw`DELETE FROM inventories WHERE branch_id=ANY(${branches}::text[]::bigint[])`;
+      await tx.$executeRaw`DELETE FROM products WHERE id=ANY(${tempProducts}::text[]::bigint[])`;
       await tx.$executeRaw`DELETE FROM users WHERE branch_id=ANY(${branches}::text[]::bigint[])`;
       await tx.$executeRaw`DELETE FROM branches WHERE id=ANY(${branches}::text[]::bigint[])`;
       if(foreignBusiness)await tx.$executeRaw`DELETE FROM businesses WHERE id=${foreignBusiness}::bigint`;
@@ -105,12 +128,43 @@ describe.skipIf(!url)('PostgreSQL: transferencias entre sucursales',()=>{
   });
 
   it('rechaza lote ajeno, cantidades duplicadas y sucursal de otro negocio',async()=>{
-    await expect(svc.save(admin,{...draft(),destinationBranchId:foreign})).rejects.toMatchObject({code:'TRANSFER_BRANCH_UNAVAILABLE'});
-    await expect(svc.save(to,draft())).rejects.toMatchObject({code:'TRANSFER_FORBIDDEN_BRANCH'});
-    await expect(svc.save(from,draft([product(),product()]))).rejects.toMatchObject({code:'TRANSFER_DUPLICATE_LINE'});
-    const [otherLot]=await db.$queryRaw<{id:string}[]>`SELECT b.id::text FROM batches b JOIN inventories i ON i.id=b.inventory_id
-      WHERE i.branch_id=${to.branchId}::bigint AND i.product_id=${tracked}::bigint`;
-    await expect(svc.save(from,draft([{productId:tracked,batchId:otherLot!.id,quantity:'1'}]))).rejects.toMatchObject({code:'TRANSFER_BATCH_INVALID'});
+    try {
+      await expect(svc.save(admin,{...draft(),destinationBranchId:foreign})).rejects.toMatchObject({code:'TRANSFER_BRANCH_UNAVAILABLE'});
+      await expect(svc.save(to,draft())).rejects.toMatchObject({code:'TRANSFER_FORBIDDEN_BRANCH'});
+      await expect(svc.save(from,draft([product(),product()]))).rejects.toMatchObject({code:'TRANSFER_DUPLICATE_LINE'});
+      const [otherLot]=await db.$queryRaw<{id:string}[]>`SELECT b.id::text FROM batches b JOIN inventories i ON i.id=b.inventory_id
+        WHERE i.branch_id=${to.branchId}::bigint AND i.product_id=${tracked}::bigint`;
+      await expect(svc.save(from,draft([{productId:tracked,batchId:otherLot!.id,quantity:'1'}]))).rejects.toMatchObject({code:'TRANSFER_BATCH_INVALID'});
+      const entry=await svc.save(from,draft());
+      expect((await svc.list({...admin,branchId:foreign})).items).toEqual([]);
+      await expect(svc.detail({...admin,branchId:foreign},entry.id)).rejects.toMatchObject({statusCode:404});
+      await svc.action(from,entry.id,'cancel');
+    } finally {
+      await db.$executeRaw`DELETE FROM branches WHERE id=${foreign}::bigint`;
+      await db.$executeRaw`DELETE FROM businesses WHERE id=${foreignBusiness}::bigint`;
+      foreignBusiness='';
+    }
+  });
+
+  it('no aplica ingresos parciales cuando el destino alcanza el límite y permite reintentar',async()=>{
+    const entry=await svc.save(from,draft([{productId:plain,quantity:'1'},{productId:tracked,batchId:lot,quantity:'1'}]));
+    await svc.action(from,entry.id,'dispatch');
+    const beforePlain=await stock(to.branchId,plain);
+    const beforeTracked=await stock(to.branchId,tracked);
+    await db.$executeRaw`UPDATE inventories SET quantity_on_hand=9999.999
+      WHERE branch_id=${to.branchId}::bigint AND product_id=${tracked}::bigint`;
+    try {
+      await expect(svc.action(to,entry.id,'receive')).rejects.toMatchObject({code:'TRANSFER_DESTINATION_LIMIT',statusCode:409});
+      expect((await svc.detail(to,entry.id)).status).toBe('EN_TRANSITO');
+      expect(await stock(to.branchId,plain)).toEqual(beforePlain);
+      expect((await movements(entry.id)).map(m=>m.type)).toEqual(['SALIDA','SALIDA']);
+    } finally {
+      await db.$executeRaw`UPDATE inventories SET quantity_on_hand=${beforeTracked!.stock}::numeric
+        WHERE branch_id=${to.branchId}::bigint AND product_id=${tracked}::bigint`;
+    }
+    expect((await svc.action(to,entry.id,'receive')).status).toBe('RECIBIDA');
+    expect((await movements(entry.id)).map(m=>m.type)).toEqual(['SALIDA','SALIDA','ENTRADA','ENTRADA']);
+    expect(Number((await stock(to.branchId,plain))?.stock)-Number(beforePlain?.stock)).toBe(1);
   });
 
   it('revierte todas las líneas si falla un saldo y permite editar/cancelar el borrador',async()=>{
@@ -125,5 +179,44 @@ describe.skipIf(!url)('PostgreSQL: transferencias entre sucursales',()=>{
     expect((await svc.action(from,transfer.id,'cancel')).status).toBe('CANCELADA');
     expect(await movements(transfer.id)).toEqual([]);
     await expect(svc.action(from,transfer.id,'dispatch')).rejects.toMatchObject({statusCode:409});
+  });
+  it('reconstruye el costo de una recepción posterior igual al saldo real de una transferencia multilote',async()=>{
+    const productId=await temporaryProduct('multilote',true);
+    const receiving=receipt();
+    for(const [q,b] of [[2,'origen-1'],[1,'origen-2']] as const){
+      const entry=await receiving.create(from,stockIn(productId,q,0.0003,b));
+      await receiving.confirm(from,entry.id);
+    }
+    const opening=await receiving.create(to,stockIn(productId,1,0.0001,'destino-inicial'));
+    await receiving.confirm(to,opening.id);
+    const batches=(await svc.options(from)).batches.filter(row=>row.productId===productId);
+    const transfer=await svc.save(from,draft(batches.map(b=>({productId,batchId:b.id,quantity:String(Number(b.stock))}))));
+    await svc.action(from,transfer.id,'dispatch');
+    await svc.action(to,transfer.id,'receive');
+    expect(await stock(to.branchId,productId)).toEqual({stock:'4.000',cost:'0.0003'});
+    const next=await receiving.create(to,stockIn(productId,1,1,'destino-posterior'));
+    const received=await receiving.confirm(to,next.id);
+    expect(received.items[0]?.impact).toMatchObject({stockBefore:'4.000',costBefore:'0.0003'});
+    expect((await receiving.get(to,next.id)).items[0]?.impact).toEqual(received.items[0]?.impact);
+  });
+
+  it('reconstruye el orden efectivo cuando una transacción que empezó primero confirma después',async()=>{
+    const productId=await temporaryProduct('orden',false);
+    const receiving=receipt(), first=await receiving.create(to,stockIn(productId,1,2)), second=await receiving.create(to,stockIn(productId,1,6));
+    const signal=Promise.withResolvers<void>(), resume=Promise.withResolvers<void>();
+    const delayed=new StockReceiptService(new PrismaStockReceiptRepository(db),{
+      run:<T>(work:(tx:TransactionContext)=>Promise<T>)=>db.$transaction(async tx=>{
+        await tx.$queryRaw`SELECT now() AS opened`;
+        signal.resolve();await resume.promise;
+        return work(tx);
+      }),
+    });
+    const late=delayed.confirm(to,second.id);
+    await signal.promise;
+    try { await receiving.confirm(to,first.id); }
+    finally { resume.resolve(); }
+    const confirmed=await late;
+    expect(await stock(to.branchId,productId)).toEqual({stock:'2.000',cost:'4.0000'});
+    expect(confirmed.items[0]?.impact).toEqual({stockBefore:'1.000',stockAfter:'2.000',costBefore:'2.0000',costAfter:'4.0000'});
   });
 });
