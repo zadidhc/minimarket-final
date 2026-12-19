@@ -78,6 +78,14 @@ test('workspace routes expose a visible, keyboard-operated layout in ES/EN', {sk
                 assert.equal(content,width,role+' '+lang+' '+route+' at '+width);
                 const unnamed=await page.locator('#artico-content').evaluate(el=>[...el.querySelectorAll('button')].filter(b=>b.getClientRects().length>0&&!(b.getAttribute('aria-label')||b.getAttribute('aria-labelledby')||b.textContent?.trim()||b.getAttribute('title'))).length);
                 assert.equal(unnamed,0,role+' '+lang+' '+route+' unnamed button');
+                if(width<=390){
+                  const overlap=await page.locator('.artico-bottom-nav button > span:last-child').evaluateAll(labels=>labels.flatMap(label=>{
+                    const button=label.parentElement.getBoundingClientRect();
+                    const range=document.createRange();range.selectNodeContents(label);
+                    return [...range.getClientRects()].some(text=>text.left<button.left-.75||text.right>button.right+.75)?[label.textContent.trim()]:[];
+                  }));
+                  assert.deepEqual(overlap,[],role+' '+lang+' '+route+' mobile labels overlap');
+                }
                 if(axePath&&width===390){
                   await page.addScriptTag({path:axePath});
                   const violations=await page.evaluate(async()=>{const out=await window.axe.run({runOnly:{type:'tag',values:['wcag2a','wcag2aa','wcag21a','wcag21aa']}});return out.violations.map(v=>({id:v.id,nodes:v.nodes.map(n=>n.target)}))});
