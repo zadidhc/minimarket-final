@@ -40,10 +40,12 @@ Referencia: [Nielsen Norman Group](https://www.nngroup.com/articles/ten-usabilit
 
 ## Accesibilidad: interpretación
 
-- Muestreo alineado con WCAG 2.2 A/AA: contraste de texto y controles, teclado, orden/visibilidad/obstrucción del foco, nombre/rol/valor, mensajes de error, reflujo y relación visible–accesible. Una pasada automatizada en esas reglas no certifica conformidad.
-- Meta táctil de diseño: **44×44 CSS px**. En WCAG 2.2 el [criterio AA 2.5.8](https://www.w3.org/TR/WCAG22/#target-size-minimum) usa **24×24 CSS px** con excepciones (por ejemplo, separación), no 44 px; 44×44 corresponde al objetivo ampliado del [criterio 2.5.5 AAA](https://www.w3.org/TR/WCAG22/#target-size-enhanced), con sus propias excepciones. Un botón de 28 px necesita evaluación de consistencia táctil, pero no es automáticamente un incumplimiento AA.
+- Objetivo contractual: [WCAG 2.1 A/AA](https://www.w3.org/TR/WCAG21/). Muestreo de: contraste de texto y controles (1.4.3/1.4.11), teclado y orden/foco visible (2.1.1/2.4.3/2.4.7), nombre/rol/valor (4.1.2), mensajes de error/estado (3.3.1/4.1.3) y reflujo (1.4.10). El escaneo incluyó también reglas A/AA posteriores como revisión complementaria; no certifica conformidad.
+- Meta táctil de diseño: **44×44 CSS px**. En WCAG 2.2 el [criterio AA 2.5.8](https://www.w3.org/TR/WCAG22/#target-size-minimum) usa **24×24 CSS px** con excepciones (por ejemplo, separación), no 44 px; 44×44 corresponde al objetivo ampliado del [criterio 2.5.5 AAA de WCAG 2.1](https://www.w3.org/TR/WCAG21/#target-size), con sus propias excepciones. Un botón de 28 px necesita evaluación de consistencia táctil, pero no es automáticamente un incumplimiento AA.
 
 ## Resultados verificados en ejecución
+
+La matriz amplia corresponde a la rama de revisión de interfaz partiendo de `41e2fe0`; el arreglo de foco y objetivos táctiles se conserva en `91a6636`. Las revalidaciones integradas se registran aparte por SHA.
 
 - **Chromium 158.0.8127.0:** 291 combinaciones previstas de página/rol/idioma/tamaño (incluye login de administración). 287 terminaron en el recorrido largo; 4 medidas de Transferencias en inglés para almacén se interrumpieron por caída del renderizador. Una repetición aislada de Transferencias completó sus 10 combinaciones ES/EN después de los ajustes. No hubo excedente horizontal del documento ni escala inicial distinta de 1 en las mediciones válidas. Encabezados y selector de idioma se verificaron en los tres perfiles.
 - **Firefox 153.0:** 291/291 combinaciones completas, sin excedente de ancho, escala distinta de 1 ni desvíos de ruta en el recorrido. En los tres perfiles se verificaron End y Escape en idioma, foco inicial y ciclo de foco del menú, y retorno al disparador al cerrarlo.
@@ -60,7 +62,7 @@ Referencia: [Nielsen Norman Group](https://www.nngroup.com/articles/ten-usabilit
 | En el formulario móvil del catálogo, los botones de ayuda medían 28×28; inicio y perfil, 40×40. | Se amplió el área accionable a 44×44 px sin agrandar el pictograma de ayuda. La prueba verifica dimensiones, apertura y cierre por Escape, y retorno del foco. Es una mejora del objetivo táctil, no una infracción AA deducida por medir menos de 44. |
 | El recorrido anterior no comprobaba alto exacto ni tableta horizontal. | `test:workspace` ahora comprueba las cinco geometrías, escala inicial, rutas principales/nuevas de los tres perfiles y navegación móvil por teclado. |
 
-El build y las 26 pruebas frontend unitarias de formularios, localización y selección de venta pasaron en la rama de esta revisión. Vite conserva un aviso por el tamaño del bundle principal (~510 kB minificados), no un fallo de carga.
+El build y las 26 pruebas frontend unitarias de formularios, localización y selección de venta pasaron en la rama de interfaz. Tras integrar el caso CSV, fueron 27; se corrigió una importación no utilizada de Transferencias para que la comprobación estricta también pase. Vite conserva un aviso por el tamaño del bundle principal (~510 kB minificados), no un fallo de carga.
 
 ## Límites
 

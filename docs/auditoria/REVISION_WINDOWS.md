@@ -13,6 +13,7 @@ $Revision = "rev-" + [Guid]::NewGuid().ToString('N').Substring(0,12)
 docker compose -f compose.revision.yaml config --quiet
 docker compose -f compose.revision.yaml up -d --build --wait
 docker compose -f compose.revision.yaml exec -T -e "DEV_SEED_PASSWORD=$Revision" backend npx tsx src/scripts-seed-dev.ts
+docker compose -f compose.revision.yaml exec -T db psql -U revision_local -d minimarket_revision -Atc "SHOW server_version"
 Invoke-RestMethod http://127.0.0.1:13000/health
 Start-Process http://127.0.0.1:15173
 ```
