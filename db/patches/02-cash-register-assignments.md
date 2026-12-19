@@ -8,10 +8,18 @@ reales automáticamente. El script de usuarios de prueba asigna solo la caja
 
 La pantalla del cajero está en **Turno de caja**. Una asignación requiere una
 caja activa en la sucursal activa del cajero, con rol y permiso `cash:manage`.
-Si falta, no es posible abrir un turno. Esta entrega no incluye un editor de
-asignaciones en Administración; el responsable autorizado puede provisionarlas
-por SQL. Ejecutar como administrador de la base y sustituir los parámetros por
-los valores validados de su operación:
+Si falta, no es posible abrir un turno. Usa **Administración → Cajas → Asignar cajeros** para asignaciones normales.
+La asignación exige una caja activa de la misma sucursal y un cajero con
+permiso vigente; no se modifica mientras exista un turno abierto. La
+administración de códigos, nombres, sucursales y estados está en la misma vista.
+Una caja sin historial ni asignaciones se puede trasladar a otra sucursal
+activa del mismo negocio. Si ya tiene turnos, se conserva su sucursal para no
+alterar la atribución histórica y se registra una caja distinta en destino.
+
+El SQL de abajo se conserva solo para el aprovisionamiento técnico autorizado
+durante una migración, **sin turnos abiertos ni usuarios operando**. Ejecutar
+como administrador de la base, sustituyendo los parámetros por los valores
+validados de su operación:
 
 ```sql
 PREPARE assign_cash_register(text, text, text, text) AS
@@ -36,4 +44,3 @@ La aplicación bloquea el cambio de sucursal o rol y la desactivación de un
 usuario con turno abierto. Debe conciliar el turno primero. La asignación se comprueba para abrir un turno nuevo. Si la caja
 pierde posteriormente su asignación o se desactiva, la misma cuenta autorizada
 puede cerrar su turno existente dentro de su sucursal para no dejarlo bloqueado.
-La interfaz administrativa de cajas continúa de consulta; no se agrega RF-15.

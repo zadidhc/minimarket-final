@@ -34,6 +34,10 @@ import { PrismaTransactionManager } from './shared/infrastructure/prisma/PrismaT
 import { createCashShiftRouter, cashShiftErrorHandler } from './modules/cash/infrastructure/cashShiftRoutes.js';
 import { PrismaCashShiftService } from './modules/cash/infrastructure/PrismaCashShiftService.js';
 
+import { CashRegisterService } from './modules/cash/application/CashRegisterService.js';
+import { PrismaCashRegisters } from './modules/cash/infrastructure/PrismaCashRegisters.js';
+import { createCashRegisterRouter, cashRegisterErrorHandler } from './modules/cash/infrastructure/cashRegisterRoutes.js';
+
 export function createApp(repo?: CatalogRepository, auth?: AuthService, receipts?: StockReceiptService, users?: UserAccountService): Express {
   const app = express();
   app.disable('x-powered-by');
@@ -78,6 +82,11 @@ export function createApp(repo?: CatalogRepository, auth?: AuthService, receipts
     const prisma = getPrismaClient();
     return new SaleService(new PrismaSaleRepository(prisma), new PrismaTransactionManager(prisma));
   }));
+  app.use('/api', createCashRegisterRouter(() => {
+    if (!usesPrisma()) throw new HttpError(503, 'La configuración requiere PostgreSQL.');
+    return new CashRegisterService(new PrismaCashRegisters(getPrismaClient()));
+  }));
+  app.use(cashRegisterErrorHandler);
   app.use(authErrorHandler);
   app.use(salesErrorHandler);
   app.use(cashShiftErrorHandler);
