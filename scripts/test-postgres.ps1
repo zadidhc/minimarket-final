@@ -6,6 +6,8 @@ param([switch]$KeepDatabase)
 $ErrorActionPreference = 'Stop'
 $testDb = "minimarket_it_$(Get-Date -Format yyyyMMddHHmmss)_$([guid]::NewGuid().ToString('N').Substring(0,8))"
 $created = $false
+$cashierDb = "${testDb}_cajero"
+$cashierCreated = $false
 $itPassword = 'it-' + [guid]::NewGuid().ToString('N')
 
 function Invoke-Compose {
@@ -32,19 +34,25 @@ try {
         Invoke-Compose -Arguments @('exec','-T','db','psql','-v','ON_ERROR_STOP=1','-U',$pgUser,'-d',$testDb,'-f',"/docker-entrypoint-initdb.d/$file")
     }
 
+    # La prueba del cajero abre turnos y vende; no comparte registros con el resto de la suite.
+    Invoke-Compose -Arguments @('exec','-T','db','createdb','-U',$pgUser,'-T',$testDb,$cashierDb)
+    $cashierCreated = $true
+
     # Se deriva la conexion del contenedor sin imprimir ni guardar la clave.
     # Se comprueba el nombre antes de reutilizarlo y nunca se consulta otra BD.
-    $command = ': ${DATABASE_URL:?}; case $IT_DB in minimarket_it_*) ;; *) exit 1 ;; esac; export DATABASE_URL=${DATABASE_URL%/*}/$IT_DB?schema=public; export RECEIPTS_IT_DATABASE_URL=$DATABASE_URL MINIMARKET_IT_DATABASE_URL=$DATABASE_URL CUSTOMERS_IT_DATABASE_URL=$DATABASE_URL TRANSFERS_IT_DATABASE_URL=$DATABASE_URL SALES_IT_DATABASE_URL=$DATABASE_URL; npx tsx src/scripts-seed-dev.ts; unset DATABASE_URL; npm test -- --no-file-parallelism --reporter=verbose'
-    Invoke-Compose -Arguments @('exec','-T','-e',"IT_DB=$testDb",'-e',"DEV_SEED_PASSWORD=$itPassword",'backend','sh','-ec',$command)
+    $command = ': ${DATABASE_URL:?}; case "$IT_DB" in minimarket_it_*) ;; *) exit 1 ;; esac; test "$IT_CASHIER_DB" = "${IT_DB}_cajero"; base=${DATABASE_URL%/*}; export DATABASE_URL="$base/$IT_DB?schema=public"; export RECEIPTS_IT_DATABASE_URL=$DATABASE_URL MINIMARKET_IT_DATABASE_URL=$DATABASE_URL CUSTOMERS_IT_DATABASE_URL=$DATABASE_URL TRANSFERS_IT_DATABASE_URL=$DATABASE_URL SALES_IT_DATABASE_URL=$DATABASE_URL; export CASHIER_READ_IT_DATABASE_URL="$base/$IT_CASHIER_DB?schema=public"; npx tsx src/scripts-seed-dev.ts; DATABASE_URL="$CASHIER_READ_IT_DATABASE_URL" npx tsx src/scripts-seed-dev.ts; unset DATABASE_URL; npm test -- --no-file-parallelism --reporter=verbose'
+    Invoke-Compose -Arguments @('exec','-T','-e',"IT_DB=$testDb",'-e',"IT_CASHIER_DB=$cashierDb",'-e',"DEV_SEED_PASSWORD=$itPassword",'backend','sh','-ec',$command)
 } finally {
     try {
-        if ($created) {
-            if ($KeepDatabase) {
-                Write-Host "Base de pruebas conservada: $testDb"
-            } else {
-                # Elimina exclusivamente la base nueva creada por este script.
-                Invoke-Compose -Arguments @('exec','-T','db','dropdb','-U',$pgUser,$testDb)
-                Write-Host "Base temporal eliminada: $testDb"
+        try {
+            if ($cashierCreated) {
+                if ($KeepDatabase) { Write-Host "Base de caja conservada: $cashierDb" }
+                else { Invoke-Compose -Arguments @('exec','-T','db','dropdb','-U',$pgUser,$cashierDb) }
+            }
+        } finally {
+            if ($created) {
+                if ($KeepDatabase) { Write-Host "Base de pruebas conservada: $testDb" }
+                else { Invoke-Compose -Arguments @('exec','-T','db','dropdb','-U',$pgUser,$testDb) }
             }
         }
     } finally {

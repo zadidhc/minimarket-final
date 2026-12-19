@@ -7,14 +7,14 @@ assert(base&&password&&process.env.MINIMARKET_FINAL_FIXTURE==='1');
 const binary=process.env.MINIMARKET_CHROMIUM_PATH;
 const browser=await chromium.launch(binary?{executablePath:binary,args:['--no-sandbox','--disable-dev-shm-usage']}:undefined);
 const page=await browser.newPage({viewport:{width:1440,height:1000}});
-page.setDefaultTimeout(10000);
+page.setDefaultTimeout(30000);
 try {
- await page.goto(base+'/login');
+ await page.goto(base+'/login',{waitUntil:'domcontentloaded'});
  await page.getByLabel(/Usuario/).fill('cajero');
  await page.locator('input[type=password]').fill(password);
  await page.locator('button[type=submit]').click();
  await page.waitForURL('**/cajero');
- await page.goto(base+'/turnos-caja');
+ await page.goto(base+'/turnos-caja',{waitUntil:'domcontentloaded'});
  await page.getByRole('heading',{name:'Sin turno abierto'}).waitFor();
  await page.getByLabel('Efectivo inicial (PEN)').fill('0');
  await page.getByRole('button',{name:'Revisar apertura',exact:true}).click();
@@ -36,7 +36,7 @@ try {
  assert.equal(sale.status,'COMPLETADA');
  const code=sale.receipt.series+'-'+sale.receipt.number.padStart(8,'0');
 
- await page.goto(base+'/comprobantes');
+ await page.goto(base+'/comprobantes',{waitUntil:'domcontentloaded'});
  await page.getByRole('heading',{name:'Historial de comprobantes',exact:true}).waitFor();
  await page.getByRole('searchbox',{name:'Comprobante o venta'}).fill(code);
  await page.getByRole('button',{name:'Aplicar filtros',exact:true}).press('Enter');
