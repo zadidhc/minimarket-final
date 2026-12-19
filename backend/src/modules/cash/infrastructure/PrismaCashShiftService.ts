@@ -80,14 +80,18 @@ export class PrismaCashShiftService implements CashShiftService {
   async open(actor: CashShiftActor, registerId: bigint, openingCash: string) {
     return this.db.$transaction(async tx => {
       const scope = await this.scope(tx, actor);
-      const assigned = await tx.$queryRaw<{id: bigint}[]>`
-        SELECT r.id FROM cash_register_assignments a
-        JOIN cash_registers r ON r.id = a.cash_register_id
-        JOIN branches b ON b.id = r.branch_id
-        WHERE a.user_id = ${scope.userId} AND r.id = ${registerId} AND r.branch_id = ${scope.branchId}
-          AND r.status = 'ACTIVA' AND b.status = 'ACTIVA'
-        FOR SHARE OF a, r, b
+      // Register administration takes FOR UPDATE after locking the cashier being assigned.
+      // Acquire the register lock before checking the assignment, so a concurrent revocation
+      // or deactivation cannot leave a new shift stranded.
+      const registers = await tx.$queryRaw<{ id: bigint }[]>`
+        SELECT r.id FROM cash_registers r JOIN branches b ON b.id = r.branch_id
+        WHERE r.id = ${registerId} AND r.branch_id = ${scope.branchId}
+          AND r.status = 'ACTIVA' AND b.status = 'ACTIVA' FOR SHARE OF r, b
       `;
+      const assigned = registers.length ? await tx.$queryRaw<{ user_id: bigint }[]>`
+        SELECT user_id FROM cash_register_assignments
+        WHERE user_id = ${scope.userId} AND cash_register_id = ${registerId}
+      ` : [];
       if (!assigned.length) {
         throw new CashShiftError(403, 'Selecciona una caja activa asignada a tu usuario en esta sucursal.', 'REGISTER_UNAVAILABLE');
       }
