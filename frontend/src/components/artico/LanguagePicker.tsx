@@ -13,7 +13,7 @@ export function LanguagePicker(){
  },[open]);
  const close=()=>{setOpen(false);trigger.current?.focus()};
  const choose=(value:Locale)=>{setLocale(value);close()};
- return <><div className="artico-lang-picker" ref={root} onKeyDown={e=>{
+ return <div className="artico-lang-picker" ref={root} onKeyDown={e=>{
   if(e.key==='Escape'&&open){e.preventDefault();close()}
   if(['ArrowDown','ArrowUp','Home','End'].includes(e.key)){
    e.preventDefault();if(!open){setOpen(true);return}
@@ -27,7 +27,5 @@ export function LanguagePicker(){
   {open&&<div className="artico-lang-menu" id={id} role="listbox" aria-label={t('Opciones de idioma')}>
    {options.map((option,i)=><button key={option.id} type="button" role="option" aria-selected={locale===option.id} ref={el=>{items.current[i]=el}} onClick={()=>choose(option.id)}><span lang={option.id}>{option.label}</span>{locale===option.id&&<Icon name="check"/>}</button>)}
   </div>}
- </div><div className="artico-lang-mobile" role="group" aria-label={t("Seleccionar idioma")}>
- {options.map(option=><button key={option.id} type="button" lang={option.id} aria-label={option.label} aria-pressed={locale===option.id} onClick={()=>setLocale(option.id)}>{option.short}</button>)}
- </div></>
+ </div>
 }
