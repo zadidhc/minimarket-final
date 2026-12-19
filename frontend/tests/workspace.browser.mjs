@@ -155,3 +155,26 @@ test('mobile workspace keeps 44px key controls and moves focus to the selected p
     await expectFocused(help);
   }finally{await browser.close()}
 });
+
+test('mobile fixed navigation does not conceal the focused business address', {skip:!baseURL||!password}, async()=>{
+  const executablePath=engine==='chromium'?process.env.MINIMARKET_CHROMIUM_PATH:undefined;
+  const browser=await engines[engine].launch(executablePath?{executablePath,args:['--no-sandbox','--disable-dev-shm-usage']}:undefined);
+  try{
+    const page=await browser.newPage({baseURL,viewport:{width:390,height:844},deviceScaleFactor:2});
+    await page.goto('/login');
+    await page.locator('#login-username').fill('admin');
+    await page.locator('#login-password').fill(password);
+    await page.locator('form button[type=submit]').click();
+    await page.locator('#artico-content').waitFor();
+    await page.goto('/negocio');
+    const field=page.locator('#business-tax-address');
+    await field.waitFor();
+    // Move an unfocused field behind the bar, just like advancing through fields near a scroll boundary.
+    await field.evaluate(el=>window.scrollBy(0,el.getBoundingClientRect().bottom-830));
+    await field.focus();
+    await page.evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve))));
+    await expectFocused(field);
+    const [rect,bar]=await Promise.all([field.boundingBox(),page.locator('.artico-bottom-nav').boundingBox()]);
+    assert.ok(rect&&bar&&rect.y+rect.height<=bar.y-2,'focused address and focus outline must clear the quick navigation');
+  }finally{await browser.close()}
+});

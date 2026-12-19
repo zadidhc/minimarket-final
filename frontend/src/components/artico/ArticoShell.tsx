@@ -61,6 +61,29 @@ export function ArticoShell({user,path,navigate,onLogout,children,context,busine
   const [mobileOpen,setMobileOpen]=useState(false);
   const [logout,setLogout]=useState(false);
   const mainRef=useRef<HTMLElement>(null);
+  const headerRef=useRef<HTMLElement>(null);
+  const quickNavRef=useRef<HTMLElement>(null);
+  const revealFocusedControl=(target:EventTarget)=>{
+    if(!(target instanceof HTMLElement)||target===mainRef.current||target.closest('dialog,[role="dialog"]'))return;
+    // Native focus scrolling only checks the viewport; the sticky bars are inside it.
+    requestAnimationFrame(()=>{
+      if(document.activeElement!==target||!target.isConnected)return;
+      const header=headerRef.current?.getBoundingClientRect();
+      const quick=quickNavRef.current?.getBoundingClientRect();
+      const top=Math.max(0,header?.bottom??0)+6;
+      const viewport=window.innerHeight;
+      let bottom=(quick&&quick.height>0?quick.top:viewport)-6;
+      const actions=target.closest('form')?.querySelector<HTMLElement>('.form-actions');
+      if(actions&&!actions.contains(target)&&getComputedStyle(actions).position==='sticky'){
+        const bounds=actions.getBoundingClientRect();
+        if(bounds.top>=top&&bounds.top<bottom)bottom=bounds.top-6;
+      }
+      const rect=target.getBoundingClientRect();
+      if(rect.height<=0||bottom<=top)return;
+      const dy=rect.top<top||rect.height>bottom-top?rect.top-top:rect.bottom>bottom?rect.bottom-bottom:0;
+      if(dy)window.scrollBy({top:dy,behavior:'instant'});
+    });
+  };
   const previousPath=useRef(path);
   const mobileToggle=useRef<HTMLButtonElement>(null);
   useEffect(()=>{setMobileOpen(false);if(previousPath.current!==path){previousPath.current=path;mainRef.current?.focus()}},[path]);
@@ -103,14 +126,14 @@ export function ArticoShell({user,path,navigate,onLogout,children,context,busine
       <div className="artico-account"><div className="artico-avatar">{initials}</div><div className="artico-nav-text"><strong>{user.fullName}</strong><small>{t("Sesión activa")}</small></div><button type="button" className="artico-exit" onClick={()=>setLogout(true)} aria-label={t("Cerrar sesión")}><Symbol name="logout"/><span className="artico-sheet-exit-text">{t("Salir")}</span></button></div>
     </aside>
     <div className="artico-main" inert={mobileOpen}>
-      <header className="artico-topbar">
+      <header className="artico-topbar" ref={headerRef}>
         <button type="button" className="artico-mobile-home" onClick={()=>navigate(nav[0].path)} aria-label={t("Inicio")} title={business?.trade_name||"Minimarket Ártico"}>{business?.logo_url&&!logoFailed?<img src={business.logo_url} alt="" onError={()=>setLogoFailed(true)}/>:<Symbol name="storefront"/>}</button>
         <div className="artico-mobile-brand">{business?.logo_url&&!logoFailed?<img src={business.logo_url} alt="" onError={()=>setLogoFailed(true)}/>:<Symbol name="storefront"/>}<strong>{business?.trade_name||"Minimarket Ártico"}</strong></div><WorkspaceContext context={context}/>
         <div className="artico-topright"><LanguagePicker/><span className="artico-divider"/><span className="artico-avatar">{initials}</span><div className="artico-top-user"><strong>{user.fullName}</strong><small>{t(roleLabel(user.role))}</small></div><button className="artico-icon-button artico-desktop-exit" type="button" onClick={()=>setLogout(true)} title={t("Cerrar sesión")} aria-label={t("Cerrar sesión")}><Symbol name="logout"/></button><button className="artico-mobile-profile" type="button" onClick={()=>setLogout(true)} aria-label={initials+" — "+user.fullName+" — "+t("Cerrar sesión")}>{initials}</button></div>
       </header>
-      <main className="artico-content" id="artico-content" ref={mainRef} tabIndex={-1}><ConnectionNotice/>{['/dashboard','/productos','/almacen','/inventario','/ventas/nueva','/precios'].includes(path)||path.startsWith('/precios/detalle/')||path.startsWith('/inventario/detalle/')?<CurrencyReference/>:null}{children}</main>
+      <main className="artico-content" id="artico-content" ref={mainRef} onFocus={event=>revealFocusedControl(event.target)} tabIndex={-1}><ConnectionNotice/>{['/dashboard','/productos','/almacen','/inventario','/ventas/nueva','/precios'].includes(path)||path.startsWith('/precios/detalle/')||path.startsWith('/inventario/detalle/')?<CurrencyReference/>:null}{children}</main>
     </div>
-    <nav className="artico-bottom-nav" aria-label={t("Navegación rápida")} inert={mobileOpen}>
+    <nav className="artico-bottom-nav" ref={quickNavRef} aria-label={t("Navegación rápida")} inert={mobileOpen}>
       {quickNav.map(item=><button key={item.path} type="button" aria-current={isActive(item.path)?'page':undefined} onClick={()=>navigate(item.path)}><Symbol name={item.icon}/><span>{t(item.label)}</span></button>)}
       <button type="button" ref={mobileToggle} aria-controls="artico-sidebar" aria-expanded={mobileOpen} onClick={()=>setMobileOpen(v=>!v)}><Symbol name="menu"/><span>{t("Más")}</span></button>
     </nav>
