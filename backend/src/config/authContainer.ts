@@ -54,7 +54,10 @@ function memoryUsers(hasher: ScryptPasswordHasher): UserRepository {
         },
       ]),
   );
-  return { findByUsername: async (name) => (await ready).findByUsername(name) };
+  return {
+    findByUsername: async (name) => (await ready).findByUsername(name),
+    findSessionByUsername: async (name) => (await ready).findSessionByUsername(name),
+  };
 }
 
 export function authService(): AuthService {
