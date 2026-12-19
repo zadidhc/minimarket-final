@@ -1,4 +1,5 @@
 import type { PrismaClient, Prisma } from '../../../generated/prisma/client.js';
+import { isPrismaUniqueViolation } from '../../../shared/infrastructure/prisma/prismaConstraint.js';
 import type { AuthUser } from '../../auth/domain/User.js';
 import { OrganizationError, type OrganizationErrorKind } from '../domain/OrganizationError.js';
 import type { BusinessInput,BranchInput,OrganizationRepository,Row } from '../application/OrganizationService.js';
@@ -106,8 +107,8 @@ export class PrismaOrganizationRepository implements OrganizationRepository {
   }
   private translate(error:unknown):never{
     const e=error as {code?:string;meta?:{code?:string}};
-    if(e.code==='23505'||e.code==='P2002'||e.meta?.code==='23505')return fail('conflict','El código o RUC ya está registrado.');
-    if(e.code==='23503'||e.meta?.code==='23503')return fail('invalid','La referencia seleccionada no existe.');
+    if(isPrismaUniqueViolation(error))return fail('conflict','El código o RUC ya está registrado.');
+    if(e?.code==='23503'||e?.meta?.code==='23503')return fail('invalid','La referencia seleccionada no existe.');
     throw error;
   }
 }
