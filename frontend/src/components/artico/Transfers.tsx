@@ -71,6 +71,7 @@ export function TransfersPage({user}:{user:SessionUser}){
   const [list,setList]=useState<Head[]|null>(null);
   const [detail,setDetail]=useState<Detail|null>(null);
   const [action,setAction]=useState<Action|null>(null);
+  useEffect(()=>{if(suspended&&!busy)setAction(null)},[suspended,busy]);
   const [origin,setOrigin]=useState(admin?'':assigned);
   const [destination,setDestination]=useState('');
   const [reason,setReason]=useState('');
