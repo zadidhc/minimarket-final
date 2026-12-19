@@ -47,7 +47,7 @@ export function ConnectionNotice(){
   },[state.online,state.guards.length,impaired]);
   return bannerVisible?<section className={'connection-notice'+(impaired?' connection-impaired':'')} ref={box} tabIndex={-1} aria-label={t('Estado de conexión y operaciones')}>
     <Feedback tone={!state.online?'connection':state.guards.length?'warning':'success'}
-      title={!state.online?'Conexión interrumpida':state.guards.length?'Resultado por confirmar':state.revision>0?'Resultado verificado':'Conexión recuperada'}
+      title={!state.online?'Conexión interrumpida':state.guards.length?'Resultado por confirmar':state.revision>0?'Resultado verificado':'Servidor disponible'}
       announce={impaired?'assertive':'polite'} detail={<>
         <p>{t(actionMessage)}</p>
         {state.guards.length>0&&<>
