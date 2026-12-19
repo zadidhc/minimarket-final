@@ -16,3 +16,9 @@
 .operational-reports .report-record dt{color:#334155;font-size:.875rem}
 .operational-reports .report-record dd{margin:0;overflow-wrap:anywhere;font-weight:500}
 .operational-reports .report-record dd .artico-status{white-space:normal}
+/* Keep both paging controls usable when a localized count needs extra space. */
+@media(max-width:390px){
+ .operational-reports .report-paging{display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}
+ .operational-reports .report-paging [role=status]{grid-column:1/-1;grid-row:1;min-inline-size:0;overflow-wrap:anywhere}
+ .operational-reports .report-paging button{min-inline-size:0}
+}
