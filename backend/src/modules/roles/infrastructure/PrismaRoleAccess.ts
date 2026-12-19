@@ -53,6 +53,10 @@ export class PrismaRoleAccess implements RoleAccessPort {
       const granted = available.filter(x=>newGrants.has(x.name) && !currentGrants.has(x.name));
       if (revoked.length) await tx.permission_role.deleteMany({ where: { role_id: id, permission_id: { in: revoked } } });
       if (granted.length) await tx.permission_role.createMany({ data: granted.map(x=>({ role_id: id, permission_id: x.id })) });
+      if (revoked.length || granted.length) {
+        await tx.$executeRaw`DELETE FROM public.auth_sessions a USING public.users u
+          WHERE u.id=a.user_id AND u.role_id=${id}`;
+      }
       if (current.description !== input.description) await tx.roles.update({ where: { id }, data: { description: input.description } });
       const saved = await tx.roles.findUniqueOrThrow({ where: { id }, include: roleFields(scope.business_id) });
       return roleProfile(saved, available.map(x=>x.name));
@@ -65,14 +69,14 @@ export class PrismaRoleAccess implements RoleAccessPort {
       JOIN public.roles r ON r.id=u.role_id JOIN public.permission_role pr ON pr.role_id=r.id
       JOIN public.permissions p ON p.id=pr.permission_id
       WHERE u.id=${roleId(actor.id)} AND u.branch_id=${roleId(actor.branchId)}
-       AND u.status='ACTIVO' AND r.name='ADMINISTRADOR' AND r.status='ACTIVO' AND p.name='users:manage'
+       AND u.status='ACTIVO' AND r.name='ADMINISTRADOR' AND r.status='ACTIVO' AND b.status='ACTIVA' AND p.name='users:manage'
       FOR SHARE OF u, b, r, pr, p
     ` : await tx.$queryRaw<{business_id: bigint}[]>`
       SELECT b.business_id FROM public.users u JOIN public.branches b ON b.id=u.branch_id
       JOIN public.roles r ON r.id=u.role_id JOIN public.permission_role pr ON pr.role_id=r.id
       JOIN public.permissions p ON p.id=pr.permission_id
       WHERE u.id=${roleId(actor.id)} AND u.branch_id=${roleId(actor.branchId)}
-       AND u.status='ACTIVO' AND r.name='ADMINISTRADOR' AND r.status='ACTIVO' AND p.name='users:manage'
+       AND u.status='ACTIVO' AND r.name='ADMINISTRADOR' AND r.status='ACTIVO' AND b.status='ACTIVA' AND p.name='users:manage'
     `;
     if (!rows[0]) throw new RoleAccessError(403, 'ROLE_ACCESS_FORBIDDEN');
     return rows[0];
