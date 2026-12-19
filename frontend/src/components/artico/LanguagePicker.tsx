@@ -1,7 +1,12 @@
 import {useEffect,useId,useRef,useState} from 'react';
 import {getLocale,setLocale,t,useLocale,type Locale} from '../../i18n';
 const options=[{id:'es',label:'ES · Español',short:'ES'},{id:'en',label:'EN · English',short:'EN'}] as const;
-const Icon=({name}:{name:string})=><span aria-hidden="true" className="material-symbols-outlined">{name}</span>;
+const Icon=({name}:{name:'language'|'keyboard_arrow_down'|'check'})=><svg
+ className="artico-lang-icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+ strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" focusable="false" aria-hidden="true">
+  {name==='language'?<><circle cx="12" cy="12" r="9"/><path d="M3 12h18"/><ellipse cx="12" cy="12" rx="4" ry="9"/></>
+    :name==='keyboard_arrow_down'?<path d="m7 10 5 5 5-5"/>:<path d="m6 12 4 4 8-8"/>}
+ </svg>;
 export function LanguagePicker(){
  const locale=useLocale();const [open,setOpen]=useState(false);
  const id=useId();const root=useRef<HTMLDivElement>(null);const trigger=useRef<HTMLButtonElement>(null);const items=useRef<(HTMLButtonElement|null)[]>([]);

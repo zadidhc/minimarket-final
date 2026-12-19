@@ -115,7 +115,10 @@ function EntryList({navigate,flash,clearFlash}:{navigate:(p:string,n?:string)=>v
     </ResponsiveFilters>
     {error?<Feedback tone="error" title="Consulta de entradas interrumpida" detail={error} actions={<ArticoButton onClick={()=>setRetry(v=>v+1)}>{t("Reintentar")}</ArticoButton>}/>
     :loading?<div className="loading-state" role="status">{t("Consultando entradas…")}</div>
-    :<div className="artico-table entry-table entry-cards"><table>
+    :!data.items.length?<div className="artico-table artico-empty" role="status"><Symbol name="inbox"/>
+      <p>{t(query||status?'Sin resultados para estos filtros.':'Aún no hay entradas registradas en tu sucursal.')}</p>
+      <p>{t(query||status?'Prueba con otros términos o limpia los filtros.':'Usa Nueva entrada para empezar a registrar mercadería.')}</p>
+    </div>:<div className="artico-table entry-table entry-cards"><table>
       <thead><tr><th scope="col">{t("N.° entrada")}</th><th scope="col">{t("Proveedor")}</th><th scope="col">{t("Sucursal")}</th><th scope="col">{t("Fecha")}</th><th scope="col">{t("Documento")}</th><th scope="col" className="entry-num">{t("Total")}</th><th scope="col">{t("Estado")}</th><th scope="col"><span className="sr-only">{t("Acciones")}</span></th></tr></thead>
       <tbody>{data.items.map(r=>{const code=entryCode(r.id,r.receivedAt);const pending=r.status==='PENDIENTE';return <tr key={r.id}>
         <td><strong className="entry-mono">{code}</strong></td><td data-label={t("Proveedor")}><strong>{r.supplierName}</strong></td><td data-label={t("Sucursal")}>{r.branchName}</td>
@@ -126,7 +129,7 @@ function EntryList({navigate,flash,clearFlash}:{navigate:(p:string,n?:string)=>v
           :<button type="button" className="entry-icon-btn" onClick={()=>navigate(ENTRIES_PATH+'/'+r.id)} aria-label={t("Ver detalle")+' '+code} title={t("Ver detalle")}><Symbol name="visibility"/></button>}
           {pending&&<button type="button" className="entry-icon-btn" onClick={()=>navigate(ENTRIES_PATH+'/'+r.id)} aria-label={t("Revisar y confirmar")+' '+code} title={t("Revisar y confirmar")}><Symbol name="fact_check"/></button>}
         </td></tr>})}</tbody>
-    </table>{!data.items.length&&<div className="artico-empty"><Symbol name="inbox"/><p>{t(query||status?'Sin resultados para estos filtros.':'Aún no hay entradas registradas en tu sucursal.')}</p></div>}</div>}
+    </table></div>}
     {!loading&&!error&&data.total>10&&<div className="artico-pagination"><button disabled={page<=1} onClick={()=>setPage(v=>v-1)}>{t("Anterior")}</button><span>{t("Página")} {page} / {pages}</span><button disabled={page>=pages} onClick={()=>setPage(v=>v+1)}>{t("Siguiente")}</button></div>}
     <p className="report-result-count" role="status">{formatNumber(data.total)} {t("registros")}</p>
   </>;

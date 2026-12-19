@@ -273,6 +273,7 @@ button:focus-visible,input:focus-visible,select:focus-visible,a:focus-visible,te
 .artico-lang-menu {position:absolute;right:0;top:calc(100% + 4px);width:192px;padding:4px;background:#fff;border:1px solid #cbd5e1;border-radius:10px;box-shadow:0 6px 20px #0f172a1c;display:flex;flex-direction:column;gap:4px;z-index:40}
 .artico-lang-menu button {width:100%;min-height:38px;display:flex;align-items:center;justify-content:space-between;padding:4px 8px;border:0;border-radius:6px;background:#fff;color:#0f172a;}
 .artico-lang-menu button:hover,.artico-lang-menu button:focus-visible {background:#f8fafc}
+.artico-lang-icon{flex:none;display:block}
 .artico-lang-menu button .material-symbols-outlined {font-size:18px;color:#0284c7}
 .lang-short {display:none}
 @media(max-width:1000px){.artico-topbar .lang-full{display:none}.artico-topbar .lang-short{display:inline}.artico-topbar .artico-lang-trigger{;padding:4px 7px}}
