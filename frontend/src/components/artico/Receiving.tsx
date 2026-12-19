@@ -1,3 +1,4 @@
+import {apiFetch, connection, useConnection, useWriteSuspended} from '../../network/browserConnection';
 import {FormField as Field,FormActions,FormPage} from '../ui/FormComponents';
 import {useBeforeUnload} from '../ui/useBeforeUnload';
 import {useFieldValidation} from './useFieldValidation';
@@ -45,7 +46,7 @@ const decimals=(value:string)=>(value.split('.')[1]??'').length;
 const message=(e:unknown)=>e instanceof Error?e.message:'No se pudo completar la operación.';
 
 async function sendApi<T>(url:string,method:'POST'|'PUT',body?:unknown):Promise<T>{
-  const response=await fetch(url,{method,headers:{...authHeader(),'Content-Type':'application/json'},body:body===undefined?undefined:JSON.stringify(body)});
+  const response=await apiFetch(url,{method,headers:{...authHeader(),'Content-Type':'application/json'},body:body===undefined?undefined:JSON.stringify(body)});
   if(response.status===401)notifySessionExpired();
   const result=await response.json().catch(()=>({}));
   if(!response.ok)throw new Error(result.error||'No se pudo completar la operación (HTTP '+response.status+').');
@@ -151,6 +152,7 @@ function lineErrors(line:Draft,tracksExpiration:boolean){
 }
 
 function EntryForm({id,navigate,branchName}:{id?:string;navigate:(p:string,n?:string)=>void;branchName:string}){
+  const suspended=useWriteSuspended('/api/stock-receipts');
   const [options,setOptions]=useState<{suppliers:Supplier[];products:Product[]}|null>(null);
   const [loadError,setLoadError]=useState('');const [retry,setRetry]=useState(0);
   const [supplierId,setSupplierId]=useState('');const [documentType,setDocumentType]=useState('GUIA_REMISION');const [documentNumber,setDocumentNumber]=useState('');
@@ -202,6 +204,7 @@ function EntryForm({id,navigate,branchName}:{id?:string;navigate:(p:string,n?:st
     setPicker('');const next=lines.length;requestAnimationFrame(()=>document.getElementById('line-qty-'+next)?.focus());
   }
   async function save(mode:'draft'|'review'){
+    if(suspended)return;
     if(busy)return;
     setError('');
     if(!validation.check()||!valid)return;
@@ -282,8 +285,8 @@ function EntryForm({id,navigate,branchName}:{id?:string;navigate:(p:string,n?:st
       <footer className="entry-footer">
         <p className="entry-total"><span>{t("Total de la entrada")}:</span><strong className="entry-big">{money(total)}</strong></p>
         <FormActions className="entry-buttons">
-          <ArticoButton icon="save" onClick={()=>void save('draft')} disabled={Boolean(busy)}>{t(busy==='draft'?'Guardando…':'Guardar borrador')}</ArticoButton>
-          <ArticoButton variant="primary" type="submit" disabled={Boolean(busy)}>{t(busy==='review'?'Guardando…':'Revisar y confirmar')}<Symbol name="arrow_forward"/></ArticoButton>
+          <ArticoButton icon="save" onClick={()=>void save('draft')} disabled={Boolean(busy)||suspended}>{t(busy==='draft'?'Guardando…':'Guardar borrador')}</ArticoButton>
+          <ArticoButton variant="primary" type="submit" disabled={Boolean(busy)||suspended}>{t(busy==='review'?'Guardando…':'Revisar y confirmar')}<Symbol name="arrow_forward"/></ArticoButton>
         </FormActions>
       </footer>
     </section>
@@ -293,13 +296,15 @@ function EntryForm({id,navigate,branchName}:{id?:string;navigate:(p:string,n?:st
 
 /* ---- Paso 2: revisión y confirmación (Figura 45) · Detalle de solo lectura (Figura 46) ---- */
 function EntryDetail({id,navigate,flash,clearFlash}:{id:string;navigate:(p:string,n?:string)=>void;flash:string;clearFlash:()=>void}){
+  const {revision}=useConnection();
+  const suspended=connection.isSuspended('/api/stock-receipts');
   const [data,setData]=useState<Detail|null>(null);const [error,setError]=useState('');const [retry,setRetry]=useState(0);
   const [action,setAction]=useState<'confirm'|'cancel'|null>(null);const [busy,setBusy]=useState(false);
   const [notice,setNotice]=useState(flash);const [actionError,setActionError]=useState('');
   useEffect(()=>{setNotice(flash)},[flash]);
-  useEffect(()=>{let active=true;setError('');readApi<Detail>('/api/stock-receipts/'+id).then(d=>{if(active)setData(d)}).catch(e=>{if(active)setError(message(e))});return()=>{active=false}},[id,retry]);
+  useEffect(()=>{let active=true;setError('');readApi<Detail>('/api/stock-receipts/'+id).then(d=>{if(active)setData(d)}).catch(e=>{if(active)setError(message(e))});return()=>{active=false}},[id,retry,revision]);
   async function run(){
-    if(!action)return;setBusy(true);setActionError('');
+    if(!action||suspended)return;setBusy(true);setActionError('');
     try{
       const result=await sendApi<Detail>(`/api/stock-receipts/${id}/${action}`,'POST');
       setData(result);setNotice(action==='confirm'?'Entrada confirmada. El stock y el costo promedio se actualizaron.':'Entrada anulada. El stock no se modificó.');
@@ -326,10 +331,10 @@ function EntryDetail({id,navigate,flash,clearFlash}:{id:string;navigate:(p:strin
         </tr>)}</tbody>
       </table></EntryScrollTable>
       <footer className="entry-footer">
-        <FormActions className="entry-buttons"><ArticoButton icon="arrow_back" onClick={()=>navigate(ENTRIES_PATH+'/'+data.id+'/editar')} disabled={busy}>{t("Volver a editar")}</ArticoButton><button type="button" className="artico-text-button entry-danger-link" onClick={()=>setAction('cancel')} disabled={busy}><Symbol name="block"/>{t("Anular entrada")}</button></FormActions>
+        <FormActions className="entry-buttons"><ArticoButton icon="arrow_back" onClick={()=>navigate(ENTRIES_PATH+'/'+data.id+'/editar')} disabled={busy}>{t("Volver a editar")}</ArticoButton><button type="button" className="artico-text-button entry-danger-link" onClick={()=>setAction('cancel')} disabled={busy||suspended}><Symbol name="block"/>{t("Anular entrada")}</button></FormActions>
         <FormActions className="entry-buttons">
           <ArticoButton icon="save" onClick={()=>navigate(ENTRIES_PATH,'Entrada '+code+' guardada como PENDIENTE. El stock no cambia hasta confirmarla.')} disabled={busy}>{t("Guardar como borrador")}</ArticoButton>
-          <ArticoButton variant="primary" icon="check_circle" onClick={()=>setAction('confirm')} disabled={busy}>{t(busy?'Procesando…':'Confirmar entrada')}</ArticoButton>
+          <ArticoButton variant="primary" icon="check_circle" onClick={()=>setAction('confirm')} disabled={busy||suspended}>{t(busy?'Procesando…':'Confirmar entrada')}</ArticoButton>
         </FormActions>
       </footer>
     </section>

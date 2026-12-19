@@ -53,7 +53,7 @@ export function createApp(repo?: CatalogRepository, auth?: AuthService, receipts
   app.use('/api/admin/users', express.json({ limit: '1mb', strict: false }));
   app.use(express.json({ limit: '1mb' }));
 
-  app.get('/health', (_req, res) => {
+  app.get(['/health', '/api/health'], (_req, res) => {
     res.json({ status: 'ok', service: 'minimarket-backend' });
   });
 

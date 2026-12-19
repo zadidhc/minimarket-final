@@ -1094,5 +1094,17 @@
   "Descargar PDF": "Download PDF",
   "Descargar Excel (.xlsx)": "Download Excel (.xlsx)",
   "Consultando reporte…": "Loading report…",
-  "{count} registros en esta página": "{count} records on this page"
+  "{count} registros en esta página": "{count} records on this page",
+  "Se perdió la conexión con el servidor. No se enviarán más operaciones hasta recuperarla.": "Connection to the server was lost. No further operations will be sent until it returns.",
+  "El servidor no confirmó el resultado. Compruébalo antes de repetir la operación.": "The server did not confirm the outcome. Check it before attempting the operation again.",
+  "Hay una operación sin confirmar en este módulo. No se enviará otra hasta verificar su resultado.": "This module has an unconfirmed operation. Another will not be sent until its outcome is verified.",
+  "Ya hay un envío en curso. Espera su respuesta.": "A request is already in progress. Wait for its response.",
+  "Resultado pendiente de verificación. Las escrituras siguen bloqueadas en estos módulos.": "The outcome still needs verification. Changes remain blocked in these modules.",
+  "Se verificó el estado registrado en el servidor. Consulta el detalle antes de continuar.": "The recorded status was verified on the server. Check the details before continuing.",
+  "Conexión recuperada. Puedes volver a enviar operaciones.": "Connection restored. You can send operations again.",
+  "Estado de conexión y operaciones": "Connection and operation status",
+  "Si la consulta no permite confirmar el resultado, conserva el bloqueo y consulta a administración. No repitas el envío.": "If the check cannot confirm the outcome, leave the block in place and contact administration. Do not resend.",
+  "Comprobando conexión…": "Checking connection…",
+  "Comprobar conexión y resultado": "Check connection and outcome",
+  "Administración": "Administration"
 }

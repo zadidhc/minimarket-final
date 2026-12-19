@@ -1,3 +1,4 @@
+import {apiFetch} from '../../network/browserConnection';
 import {isValidPhone,PHONE_FORMAT_MESSAGE} from './contactValidation';
 import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
 import { authHeader, notifySessionExpired, type SessionUser } from '../../auth/session';
@@ -49,7 +50,7 @@ const value = (row: Record<string, unknown>, ...keys: string[]) => {
 };
 
 async function writeApi<T>(url: string, method: string, body?: unknown): Promise<T> {
-  const response = await fetch(url, {
+  const response = await apiFetch(url, {
     method,
     headers: { ...authHeader(), 'Content-Type': 'application/json' },
     ...(body === undefined ? {} : { body: JSON.stringify(body) }),

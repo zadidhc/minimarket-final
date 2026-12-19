@@ -1,3 +1,4 @@
+import {useWriteSuspended} from '../../network/browserConnection';
 import {cloneElement,isValidElement,useEffect,useRef,type ReactElement,type ReactNode} from 'react';
 import {t} from '../../i18n';
 import {ArticoButton,FieldHelp} from '../artico/Controls';
@@ -36,10 +37,13 @@ export function FormPage({title,description,back,onBack,backLabel='Volver al lis
 export function FormActions({onCancel,cancelLabel='Cancelar',submitLabel='Guardar cambios',busy=false,disabled=false,submitDisabled=false,children,className=''}:{
   onCancel?:()=>void;cancelLabel?:string;submitLabel?:string;busy?:boolean;disabled?:boolean;submitDisabled?:boolean;children?:ReactNode;className?:string;
 }){
+  const route=typeof window==='undefined'?'':window.location.pathname.split('/')[1];
+  const family:Record<string,string>={productos:'products',categorias:'categories',inventario:'inventory',usuarios:'admin',sucursales:'admin',negocio:'admin',clientes:'customers',proveedores:'suppliers',entradas:'stock-receipts',transferencias:'stock-transfers',ventas:'sales','turnos-caja':'cash-shifts'};
+  const suspended=useWriteSuspended('/api/'+(family[route??'']??'other'));
   return <div className={'standard-form-actions '+className}>
     {children??<>
       {onCancel&&<ArticoButton onClick={onCancel} disabled={busy||disabled}>{t(cancelLabel)}</ArticoButton>}
-      <ArticoButton variant="primary" type="submit" aria-busy={busy} disabled={busy||disabled||submitDisabled}>{t(busy?'Guardando…':submitLabel)}</ArticoButton>
+      <ArticoButton variant="primary" type="submit" aria-busy={busy} disabled={busy||disabled||submitDisabled||suspended}>{t(busy?'Guardando…':submitLabel)}</ArticoButton>
     </>}
   </div>;
 }

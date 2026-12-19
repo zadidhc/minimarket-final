@@ -1,3 +1,4 @@
+import {connection,useConnection} from '../../network/browserConnection';
 import {useEffect,useReducer,useRef,useState} from 'react';
 import {t,formatNumber} from '../../i18n';
 import {Title,readApi} from './Management';
@@ -20,6 +21,8 @@ const cents=(v:number)=>pen(v/100);
 const itemPrice=(v:string)=>Math.round(Number(v)*100);
 
 export function SalePreparationPage({navigate}:{navigate?:(path:string)=>void}={}){
+ const {revision}=useConnection();
+ const suspended=connection.isSuspended('/api/sales');
  const [query,setQuery]=useState(''),[category,setCategory]=useState(''),[page,setPage]=useState(1);
  const [categories,setCategories]=useState<{id:string;name:string}[]>([]);
  const [catalog,setCatalog]=useState<Catalog>({items:[],total:0});
@@ -39,6 +42,13 @@ export function SalePreparationPage({navigate}:{navigate?:(path:string)=>void}={
  const [dirty,setDirty]=useState(false);
  const [hasMore,setHasMore]=useState(false);
  const newSaleHeading=useRef<HTMLHeadingElement>(null);
+ const verifiedRevision=useRef(revision);
+ useEffect(()=>{
+  if(verifiedRevision.current===revision)return;
+  verifiedRevision.current=revision;
+  if(detail?.status==='PENDIENTE')void showSale(detail.id);
+  setRetry(v=>v+1);
+ },[revision]);
  useEffect(()=>{let live=true;
   setTurnLoading(true);setTurnError('');setHistoryError('');
   readApi<CashTurn>('/api/cash-shifts/current').then(result=>{if(live)setTurn(result.shift?.status==='ABIERTO'?result.shift:null)})
@@ -89,6 +99,7 @@ export function SalePreparationPage({navigate}:{navigate?:(path:string)=>void}={
   setDirty(false);setLastAdded(null);setDraftId(value.id);setCustomer(value.customer?{id:value.customer.id,document_type:value.customer.type as CustomerRecord['document_type'],document_number:value.customer.number,legal_name:value.customer.name,phone:null,email:null,person_type:'POR_VERIFICAR'}:null);
  }
  async function persist(openPayment:boolean){
+  if(suspended)return;
   setOperationError('');setNotice('');if(!validation.check())return;
   setBusy(true);
   try{
@@ -100,7 +111,7 @@ export function SalePreparationPage({navigate}:{navigate?:(path:string)=>void}={
   }catch(e){setOperationError((e as Error).message)}finally{setBusy(false)}
  }
  async function settle(cancel:boolean,input?:unknown){
-  if(!detail)return;
+  if(!detail||suspended)return;
   setBusy(true);setOperationError('');
   try{
    const value=await sendSale<SaleDetail>('/api/sales/'+detail.id+(cancel?'/cancel':'/confirm'),'POST',input);
@@ -133,7 +144,7 @@ export function SalePreparationPage({navigate}:{navigate?:(path:string)=>void}={
  if(detail?.status==='PENDIENTE'&&turnLoading)return <p role="status">{t('Consultando turno de caja…')}</p>;
  if(detail?.status==='PENDIENTE'&&turn)return <section className="sale-page">
   <Title title="Punto de venta" text="Registra ventas del turno abierto."/>
-  <SaleCheckout key={detail.id+':'+detail.items.map(item=>item.id).join(',')} sale={detail} busy={busy} needsReview={needsReview} onReload={()=>{void showSale(detail.id)}} error={operationError} onConfirm={input=>settle(false,input)} onCancel={()=>setCancelOpen(true)} onEdit={()=>{setDetail(null);setOperationError('');requestAnimationFrame(()=>cartHeading.current?.focus())}}/>
+  <SaleCheckout key={detail.id+':'+detail.items.map(item=>item.id).join(',')} sale={detail} busy={busy} needsReview={needsReview||suspended} onReload={()=>{void showSale(detail.id)}} error={operationError} onConfirm={input=>settle(false,input)} onCancel={()=>setCancelOpen(true)} onEdit={()=>{setDetail(null);setOperationError('');requestAnimationFrame(()=>cartHeading.current?.focus())}}/>
   <ConfirmDialog open={cancelOpen} title="Cancelar venta" message={t('El borrador se cancelará. No se registrarán pagos ni movimientos de inventario.')} variant="danger" loading={busy} onCancel={()=>setCancelOpen(false)} onConfirm={()=>{void settle(true)}}/>
  </section>;
  if(detail&&detail.status!=='PENDIENTE')return <section className="sale-page"><Title title="Punto de venta" text="Registra ventas del turno abierto."/><SaleOutcome key={detail.id} sale={detail} onBack={newSale}/></section>;
@@ -214,8 +225,8 @@ export function SalePreparationPage({navigate}:{navigate?:(path:string)=>void}={
     {notice&&<p className="notice" role="status">{t(notice)}</p>}
     {operationError&&<p className="alert" role="alert">{t(operationError)}</p>}
     <div className="sale-checkout-actions">
-     <ArticoButton icon="save" disabled={busy||!turn||!cart.items.length} onClick={()=>{void persist(false)}}>{t('Guardar borrador')}</ArticoButton>
-     <ArticoButton variant="primary" icon="arrow_forward" disabled={busy||!turn||!cart.items.length} onClick={()=>{void persist(true)}}>{t('Continuar al cobro')}</ArticoButton>
+     <ArticoButton icon="save" disabled={busy||suspended||!turn||!cart.items.length} onClick={()=>{void persist(false)}}>{t('Guardar borrador')}</ArticoButton>
+     <ArticoButton variant="primary" icon="arrow_forward" disabled={busy||suspended||!turn||!cart.items.length} onClick={()=>{void persist(true)}}>{t('Continuar al cobro')}</ArticoButton>
      {draftId&&<ArticoButton disabled={busy} onClick={()=>dirty?setRecover('new'):newSale()}>{t('Nueva venta')}</ArticoButton>}
     </div>
    </section>

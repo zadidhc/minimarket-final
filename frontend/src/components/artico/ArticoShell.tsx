@@ -1,3 +1,4 @@
+import {ConnectionNotice} from '../../network/ConnectionNotice';
 import {t} from '../../i18n';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import {LanguagePicker} from './LanguagePicker';
@@ -107,7 +108,7 @@ export function ArticoShell({user,path,navigate,onLogout,children,context,busine
         <div className="artico-mobile-brand">{business?.logo_url&&!logoFailed?<img src={business.logo_url} alt="" onError={()=>setLogoFailed(true)}/>:<Symbol name="storefront"/>}<strong>{business?.trade_name||"Minimarket Ártico"}</strong></div><WorkspaceContext context={context}/>
         <div className="artico-topright"><LanguagePicker/><span className="artico-divider"/><span className="artico-avatar">{initials}</span><div className="artico-top-user"><strong>{user.fullName}</strong><small>{t(roleLabel(user.role))}</small></div><button className="artico-icon-button artico-desktop-exit" type="button" onClick={()=>setLogout(true)} title={t("Cerrar sesión")} aria-label={t("Cerrar sesión")}><Symbol name="logout"/></button><button className="artico-mobile-profile" type="button" onClick={()=>setLogout(true)} aria-label={initials+" — "+user.fullName+" — "+t("Cerrar sesión")}>{initials}</button></div>
       </header>
-      <main className="artico-content" id="artico-content" ref={mainRef} tabIndex={-1}>{['/dashboard','/productos','/almacen','/inventario','/ventas/nueva','/precios','/reportes'].includes(path)||path.startsWith('/precios/detalle/')||path.startsWith('/inventario/detalle/')?<CurrencyReference/>:null}{children}</main>
+      <main className="artico-content" id="artico-content" ref={mainRef} tabIndex={-1}><ConnectionNotice/>{['/dashboard','/productos','/almacen','/inventario','/ventas/nueva','/precios','/reportes'].includes(path)||path.startsWith('/precios/detalle/')||path.startsWith('/inventario/detalle/')?<CurrencyReference/>:null}{children}</main>
     </div>
     <nav className="artico-bottom-nav" aria-label={t("Navegación rápida")} inert={mobileOpen}>
       {quickNav.map(item=><button key={item.path} type="button" aria-current={isActive(item.path)?'page':undefined} onClick={()=>navigate(item.path)}><Symbol name={item.icon}/><span>{t(item.label)}</span></button>)}

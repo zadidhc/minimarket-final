@@ -1,3 +1,4 @@
+import {apiFetch} from '../../network/browserConnection';
 import {useEffect,useState,type FormEvent} from 'react';
 import {authHeader,notifySessionExpired} from '../../auth/session';
 import {formatNumber,t} from '../../i18n';
@@ -39,7 +40,7 @@ function validate(draft:Fields) {
 }
 
 async function saveSupplier(draft:Fields,id?:string):Promise<Supplier>{
-  const response=await fetch(id?API+'/'+encodeURIComponent(id):API,{
+  const response=await apiFetch(id?API+'/'+encodeURIComponent(id):API,{
     method:id?'PUT':'POST',headers:{...authHeader(),'Content-Type':'application/json'},body:JSON.stringify(draft),
   });
   if(response.status===401)notifySessionExpired();
