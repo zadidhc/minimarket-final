@@ -318,6 +318,7 @@ button:focus-visible,input:focus-visible,select:focus-visible,a:focus-visible,te
  .artico-topbar .artico-topright{margin-left:auto;gap:7px}
  .artico-bottom-nav{position:fixed;inset:auto 0 0;z-index:24;display:flex;justify-content:space-around;background:#0f172a;color:#e2e8f0;padding:3px 4px calc(3px + env(safe-area-inset-bottom));border-top:1px solid #334155}
  .artico-bottom-nav button{display:flex;flex:1;min-width:0;flex-direction:column;align-items:center;justify-content:center;gap:3px;border:0;background:none;color:#cbd5e1;min-height:54px;padding:4px;font-size:11px;line-height:1.2}
+ .artico-bottom-nav button>span:last-child{min-inline-size:0;max-inline-size:100%;white-space:normal;overflow-wrap:anywhere;text-align:center}
  .artico-bottom-nav button[aria-current=page]{color:#7dd3fc;font-weight:700;background:#1e293b;border-radius:8px}
  .artico-bottom-nav button:focus-visible{outline:2px solid #fff;outline-offset:-4px}
  .artico-bottom-nav .material-symbols-outlined{font-size:21px}
