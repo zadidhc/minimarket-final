@@ -18,7 +18,7 @@ test('CAJERO: errores accesibles, registro, edición persistente, reflujo y desc
   await page.locator('#login-username').fill('cajero');
   await page.locator('#login-password').fill(password);
   await page.locator('button[type=submit]').click();
-  await page.waitForURL('**/ventas/nueva');
+  await page.waitForURL('**/cajero');
   await page.goto('/clientes');
   await page.getByRole('heading',{name:'Clientes',exact:true}).waitFor();
   await page.getByRole('button',{name:'Nuevo cliente',exact:true}).click();

@@ -9,7 +9,7 @@ const engines={chromium,firefox,webkit};
 const paths={
   admin:['/dashboard','/productos','/productos/nuevo','/usuarios','/usuarios/nuevo','/roles','/sucursales','/sucursales/nuevo','/negocio','/cajas','/reportes','/proveedores','/proveedores/nuevo','/transferencias','/clientes','/clientes/nuevo','/categorias','/categorias/nuevo','/inventario','/inventario/movimiento'],
   almacenero:['/almacen','/inventario','/entradas','/entradas/nueva','/precios','/proveedores','/proveedores/nuevo','/transferencias','/categorias','/categorias/nuevo','/inventario/movimiento'],
-  cajero:['/ventas/nueva','/precios','/turnos-caja','/clientes','/clientes/nuevo'],
+  cajero:['/cajero','/ventas','/comprobantes','/ventas/nueva','/precios','/turnos-caja','/clientes','/clientes/nuevo'],
 };
 const extra=JSON.parse(process.env.MINIMARKET_EXTRA_TEST_ROUTES||'{}');
 const branchQueries={'/dashboard':'/api/admin/overview','/reportes':'/api/admin/reports','/cajas':'/api/admin/cash-registers','/usuarios':'/api/admin/users'};

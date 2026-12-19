@@ -26,3 +26,16 @@
 }
 .cash-shifts-history{margin-top:1rem}
 .cash-shifts-history summary{cursor:pointer}
+
+.cash-shifts-register{font-weight:650}
+.cash-shifts-reconciliation{min-inline-size:0}
+.cash-shifts-reconciliation h3{margin:0 0 .3rem}
+.cash-shifts-reconciliation>p{margin:.2rem 0 .65rem;color:var(--artico-muted,#475569)}
+.cash-shifts-count>div[data-balance="expected"]{border-color:#94a3b8;background:#f0f6fb}
+.cash-shifts-count>div[data-balance="balanced"]{border-color:#86b895;background:#f0fdf4;color:#166534}
+.cash-shifts-count>div[data-balance="different"]{border-color:#dba2a2;background:#fef2f2;color:#991b1b}
+.cash-shifts-reconciliation .cash-shifts-balanced{margin-block:.65rem 0;color:#166534;font-weight:650}
+.cash-shifts-dialog-summary>p{margin:.15rem 0 .6rem;font-weight:650}
+.cash-shifts-dialog-summary dl{display:grid;gap:.4rem;margin:0}
+.cash-shifts-dialog-summary dl>div{display:flex;justify-content:space-between;flex-wrap:wrap;gap:.4rem 1rem}
+.cash-shifts-dialog-summary dd{margin:0;font-variant-numeric:tabular-nums;font-weight:650}

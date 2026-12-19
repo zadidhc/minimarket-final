@@ -2,7 +2,7 @@ import {Feedback} from '../ui/Feedback';
 import {apiFetch, connection, useConnection} from '../../network/browserConnection';
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { authHeader, notifySessionExpired } from '../../auth/session';
-import { formatBusinessTimestamp, localDateLocale, t, useLocale } from '../../i18n';
+import { formatBusinessTimestamp, formatNumber, localDateLocale, t, useLocale } from '../../i18n';
 import { ConfirmDialog } from '../ui/ConfirmDialog';
 import { Title } from './Management';
 import { ArticoButton } from './Controls';
@@ -24,7 +24,9 @@ type Shift = {
 };
 type Register = { id: string; code: string; name: string; occupied: boolean };
 type State = { shift: Shift | null; lastClosedShift: Shift | null; registers: Register[] };
-type Review = { kind: 'open' | 'close'; amount: string; id: string; registerName: string };
+type Review = {amount:string;id:string;registerName:string} & (
+  {kind:'open'} | {kind:'close';expectedCash:string;difference:string}
+);
 
 class CashApiError extends Error {
   constructor(message: string, readonly code?: string) { super(message); }
@@ -49,10 +51,34 @@ function inputAmount(value: string): string | null {
   if (!/^\d{1,8}(\.\d{1,2})?$/.test(normalized)) return null;
   return Number(normalized).toFixed(2);
 }
-const cents = (value: string) => Math.round(Number(value) * 100);
+const cents = (value: string) => BigInt(value.replace('.',''));
+const decimalDifference = (left: string,right: string) => {
+  const difference=cents(left)-cents(right);
+  const absolute=difference<0n?-difference:difference;
+  return (difference<0n?'-':'')+(absolute/100n)+'.'+String(absolute%100n).padStart(2,'0');
+};
 const currency = (value: string | null) => value === null ? '—' : new Intl.NumberFormat(localDateLocale(), {
   style: 'currency', currency: 'PEN', currencyDisplay: 'symbol', minimumFractionDigits: 2, maximumFractionDigits: 2,
 }).format(Number(value));
+
+/** The expected amount already comes from PostgreSQL. Subtract the opening fund to show
+ *  only the applied cash from completed sales; never infer electronic payments or change. */
+const netCash = (shift: Shift) => decimalDifference(shift.expectedCash,shift.openingCash);
+
+function CashCount({shift,counted,difference,history=false}:{
+  shift:Shift;counted:string|null;difference:string|null;history?:boolean;
+}){
+  const values=[
+    {title:'Efectivo inicial',value:shift.openingCash},
+    {title:'Efectivo neto de ventas',value:netCash(shift)},
+    {title:'Efectivo esperado',value:shift.expectedCash,kind:'expected'},
+    {title:'Efectivo contado',value:counted},
+    {title:'Diferencia',value:difference,kind:difference===null?undefined:difference==='0.00'?'balanced':'different'},
+  ];
+  return <dl className={'cash-shifts-totals cash-shifts-count'+(history?' cash-shifts-count-history':'')}>
+    {values.map(({title,value,kind})=><div key={title} data-balance={kind}><dt>{t(title)}</dt><dd>{currency(value)}</dd></div>)}
+  </dl>;
+}
 
 export function CashShiftsPage({ navigate }: { navigate: (path: string) => void }) {
   useLocale();
@@ -75,7 +101,7 @@ export function CashShiftsPage({ navigate }: { navigate: (path: string) => void 
   const free = state?.registers.filter(register => !register.occupied) ?? [];
   const last = state?.lastClosedShift;
   const amount = inputAmount(value);
-  const difference = active && amount ? ((cents(amount) - cents(active.expectedCash)) / 100).toFixed(2) : null;
+  const difference = active && amount ? decimalDifference(amount,active.expectedCash) : null;
   const hasDifference=difference!==null&&difference!=='0.00';
 
   const guardActive=guards.some(guard=>guard.module==='cash-shifts');
@@ -107,7 +133,7 @@ export function CashShiftsPage({ navigate }: { navigate: (path: string) => void 
     event.preventDefault();
     setActionError('');
     setSuccess('');
-    if (loading || saving || suspended) return;
+    if (loading || loadError || saving || suspended) return;
     if (!amount) {
       setFieldError('Ingresa un importe válido en soles, no negativo y con hasta dos decimales.');
       amountRef.current?.focus();
@@ -115,7 +141,7 @@ export function CashShiftsPage({ navigate }: { navigate: (path: string) => void 
     }
     if (active) {
       if (active.pendingSales || difference !== '0.00') return;
-      setReview({ kind: 'close', amount, id: active.id, registerName: active.registerName });
+      setReview({kind:'close',amount,id:active.id,registerName:active.registerName,expectedCash:active.expectedCash,difference});
     } else {
       const register = free.find(candidate => candidate.id === registerId);
       if (register) setReview({ kind: 'open', amount, id: register.id, registerName: register.name });
@@ -158,11 +184,10 @@ export function CashShiftsPage({ navigate }: { navigate: (path: string) => void 
       <section className="artico-panel cash-shifts-panel" aria-labelledby="cash-shift-current">
         <h2 tabIndex={-1} ref={headingRef} id="cash-shift-current">{t(active ? 'Turno abierto' : 'Sin turno abierto')}</h2>
         {active ? <>
-          <p>{active.registerName}</p>
+          <p className="cash-shifts-register">{active.registerName}</p>
           <dl className="cash-shifts-totals">
             <div><dt>{t('Fecha de apertura')}</dt><dd>{formatBusinessTimestamp(active.openedAt)}</dd></div>
-            <div><dt>{t('Efectivo inicial')}</dt><dd>{currency(active.openingCash)}</dd></div>
-            <div><dt>{t('Ventas pendientes')}</dt><dd>{active.pendingSales}</dd></div>
+            <div><dt>{t('Ventas pendientes')}</dt><dd>{formatNumber(active.pendingSales)}</dd></div>
           </dl>
           <div className="cash-shifts-actions">
             <ArticoButton variant="secondary" icon="point_of_sale" onClick={() => navigate('/ventas/nueva')}>{t('Ir al punto de venta')}</ArticoButton>
@@ -172,17 +197,15 @@ export function CashShiftsPage({ navigate }: { navigate: (path: string) => void 
         {last && <details className="cash-shifts-history">
           <summary>{t('Último turno cerrado')}</summary>
           <p>{last.registerName} · {formatBusinessTimestamp(last.closedAt)}</p>
-          <dl className="cash-shifts-totals">
-            <div><dt>{t('Efectivo esperado')}</dt><dd>{currency(last.expectedCash)}</dd></div>
-            <div><dt>{t('Efectivo contado')}</dt><dd>{currency(last.countedCash)}</dd></div>
-            <div><dt>{t('Diferencia')}</dt><dd>{currency(last.difference)}</dd></div>
-          </dl>
+          <CashCount shift={last} counted={last.countedCash} difference={last.difference} history/>
         </details>}
       </section>
       <section className="artico-panel cash-shifts-panel" aria-labelledby="cash-shift-operation">
         <h2 id="cash-shift-operation">{t(active ? 'Cerrar turno de caja' : 'Abrir turno de caja')}</h2>
-        {!active && state.registers.length === 0 ? <p>{t('No tienes una caja activa asignada. Contacta con administración.')}</p> :
-          !active && free.length === 0 ? <p>{t('Todas tus cajas asignadas tienen un turno abierto. Actualiza el estado para volver a consultar.')}</p> :
+        {!active && state.registers.length === 0 ? <Feedback tone="warning" title="Sin caja asignada"
+            detail="No tienes una caja activa asignada. Contacta con administración."/> :
+          !active && free.length === 0 ? <Feedback tone="warning" title="Cajas ocupadas"
+            detail="Todas tus cajas asignadas tienen un turno abierto. Actualiza el estado para volver a consultar."/> :
           <form className="cash-shifts-form" onSubmit={prepare}>
             {!active && <div className="cash-shifts-field">
               <label htmlFor="cash-register-select">{t('Caja asignada')}</label>
@@ -201,11 +224,12 @@ export function CashShiftsPage({ navigate }: { navigate: (path: string) => void 
               <small id="cash-amount-hint">{t('Usa soles y hasta dos decimales.')}</small>
               {fieldError && <p id="cash-amount-error" role="alert">{t(fieldError)}</p>}
             </div>
-            {active && <dl className="cash-shifts-totals cash-shifts-count">
-              <div><dt>{t('Efectivo esperado')}</dt><dd>{currency(active.expectedCash)}</dd></div>
-              <div><dt>{t('Efectivo contado')}</dt><dd>{currency(amount)}</dd></div>
-              <div><dt>{t('Diferencia')}</dt><dd>{currency(difference)}</dd></div>
-            </dl>}
+            {active && <section className="cash-shifts-reconciliation" aria-labelledby="cash-reconciliation-title">
+              <h3 id="cash-reconciliation-title">{t('Resumen del arqueo')}</h3>
+              <p>{t('El efectivo esperado suma el fondo inicial y lo aplicado en efectivo a ventas completadas. No incluye pagos electrónicos ni vuelto.')}</p>
+              <CashCount shift={active} counted={amount} difference={difference}/>
+              {difference==='0.00'&&!active.pendingSales&&!loading&&!loadError&&<p role="status" className="cash-shifts-balanced">{t('El efectivo contado coincide con lo esperado.')}</p>}
+            </section>}
             {Boolean(active?.pendingSales)&&<Feedback tone="warning" title="Ventas pendientes" detail="Completa o cancela las ventas pendientes antes de cerrar el turno."/>}
             {hasDifference&&<Feedback id="cash-count-difference" tone="error" announce="polite" title="No se puede cerrar el turno"
               detail={t('Hay una diferencia de {amount} entre el efectivo esperado y el contado. Revisa el arqueo antes de continuar.').replace('{amount}',currency(difference.replace(/^-/,'')))}/>}
@@ -218,7 +242,13 @@ export function CashShiftsPage({ navigate }: { navigate: (path: string) => void 
     </div>}
     <ConfirmDialog open={review !== null} onCancel={() => setReview(null)} onConfirm={() => void confirm()} loading={saving}
       title={review?.kind === 'close' ? 'Confirmar cierre de turno' : 'Confirmar apertura de turno'}
-      message={review ? <p>{review.registerName} · {t(review.kind === 'close' ? 'Efectivo contado' : 'Efectivo inicial')}: {currency(review.amount)}</p> : ''}
+      message={review ? <div className="cash-shifts-dialog-summary"><p>{review.registerName}</p>
+        <dl>
+          {review.kind==='close'&&<div><dt>{t('Efectivo esperado')}</dt><dd>{currency(review.expectedCash)}</dd></div>}
+          <div><dt>{t(review.kind==='close'?'Efectivo contado':'Efectivo inicial')}</dt><dd>{currency(review.amount)}</dd></div>
+          {review.kind==='close'&&<div><dt>{t('Diferencia')}</dt><dd>{currency(review.difference)}</dd></div>}
+        </dl>
+      </div> : ''}
       confirmLabel={review?.kind === 'close' ? 'Cerrar turno' : 'Abrir turno'}/>
   </section>;
 }

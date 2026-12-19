@@ -1,0 +1,54 @@
+.cashier-receipts{display:grid;gap:1rem;min-width:0;overflow-wrap:anywhere}
+.cashier-receipt-heading{display:flex;align-items:flex-start;justify-content:space-between;gap:1rem}
+.cashier-receipt-heading h1{margin:.25rem 0}
+.cashier-receipt-heading p,.cashier-ticket p{margin:.4rem 0}
+.cashier-receipt-filters,.cashier-receipt-list,.cashier-ticket,.cashier-ticket-payments{min-width:0;padding:1rem}
+.cashier-receipt-filters{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,11rem),1fr));gap:.8rem}
+.cashier-receipt-filters label{display:grid;gap:.35rem;font-weight:700;align-self:start;min-width:0}
+.cashier-receipt-filters input,.cashier-receipt-filters select{min-width:0;width:100%;min-height:44px;border:1px solid #64748b;border-radius:.45rem;padding:.4rem .55rem;background:#fff;color:#0f172a}
+.cashier-receipt-actions{display:flex;align-items:flex-end;flex-wrap:wrap;gap:.5rem;grid-column:1/-1}
+.cashier-receipts button,.cashier-receipt-link{min-height:44px}
+.cashier-receipt-link{display:inline-flex;align-items:center}
+.cashier-receipts :is(button,input,select,a):focus-visible{outline:3px solid #0369a1;outline-offset:2px}
+.cashier-receipt-list h2,.cashier-ticket-payments h2{margin:0 0 .8rem}
+.cashier-receipt-list ul,.cashier-ticket-items,.cashier-ticket-payments ul{list-style:none;margin:0;padding:0}
+.cashier-receipt-list li{display:grid;grid-template-columns:1fr 1.2fr 1.05fr .55fr 1.05fr 1fr auto;gap:.75rem;align-items:center;padding:.7rem 0;border-top:1px solid #cbd5e1}
+.cashier-receipt-code,.cashier-ticket-totals dd{font-variant-numeric:tabular-nums}
+.cashier-receipt-status{display:inline-block;padding:.15rem .45rem;border-radius:.3rem;background:#e2e8f0;color:#334155;font-weight:700}
+.cashier-receipt-status[data-status=PENDIENTE]{background:#fef3c7;color:#78350f}
+.cashier-receipt-status[data-status=ANULADO],.cashier-receipt-status[data-status=RECHAZADO],.cashier-receipt-error{color:#991b1b}
+.cashier-receipt-error{grid-column:1/-1}
+.cashier-receipt-detail{display:grid;grid-template-columns:minmax(0,2fr) minmax(0,1fr);align-items:start;gap:1rem}
+.cashier-ticket-internal{font-weight:700}
+.cashier-ticket header{border-bottom:1px solid #cbd5e1;padding-bottom:.5rem}
+.cashier-ticket header h2{margin:.3rem 0}
+.cashier-ticket-facts{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.75rem}
+.cashier-ticket-payments .cashier-ticket-facts{grid-template-columns:1fr}
+.cashier-ticket-facts dt,.cashier-ticket-totals dt{font-weight:700}
+.cashier-ticket dd,.cashier-ticket-payments dd{margin:0}
+.cashier-ticket-items li{display:grid;grid-template-columns:1.6fr repeat(4,minmax(0,1fr));gap:.55rem;border-bottom:1px solid #cbd5e1;padding:.65rem 0}
+.cashier-ticket-totals div{display:flex;justify-content:space-between;gap:.75rem;margin:.45rem 0}
+.cashier-ticket-payments li{display:grid;gap:.3rem;border-top:1px solid #cbd5e1;padding:.55rem 0}
+@media(max-width:850px){
+ .cashier-receipt-detail{grid-template-columns:1fr}
+ .cashier-receipt-list li{grid-template-columns:repeat(2,minmax(0,1fr))}
+}
+@media(max-width:520px){
+ .cashier-receipt-heading{flex-direction:column}
+ .cashier-ticket-items li{grid-template-columns:repeat(2,minmax(0,1fr))}
+ .cashier-ticket-items li>strong:first-child{grid-column:1/-1}
+}
+@media print{
+ body:has(.cashier-receipt-detail){background:#fff;color:#000}
+ body:has(.cashier-receipt-detail) :is(.artico-sidebar,.artico-topbar,.artico-bottom-nav,.artico-mobile-bottom,.artico-overlay,.skip,.cashier-receipt-screen){display:none!important}
+ body:has(.cashier-receipt-detail) .workspace-shell,
+ body:has(.cashier-receipt-detail) .artico-main,
+ body:has(.cashier-receipt-detail) .artico-content{display:block!important;position:static!important;inset:auto!important;width:auto!important;max-width:none!important;margin:0!important;padding:0!important;height:auto!important;min-height:0!important;overflow:visible!important;background:#fff!important}
+ body:has(.cashier-receipt-detail) .artico-content > :not(.cashier-receipts),
+ body:has(.cashier-receipt-detail) .cashier-receipts > :not(.cashier-receipt-detail){display:none!important}
+ .cashier-receipt-detail{display:block;font-size:10pt}
+ .cashier-ticket,.cashier-ticket-payments{break-inside:auto;box-shadow:none;border:0;margin:0;padding:0;color:#000;background:#fff}
+ .cashier-ticket header,.cashier-ticket-totals,.cashier-ticket-items li,.cashier-ticket-payments li{break-inside:avoid}
+ .cashier-ticket-payments{margin-top:1rem}
+ .cashier-receipt-status{border:1px solid #000;color:#000!important;background:transparent!important}
+}

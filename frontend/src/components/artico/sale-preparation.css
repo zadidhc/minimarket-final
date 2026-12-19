@@ -53,3 +53,20 @@
  .sale-catalog-filters,.sale-product-main{grid-template-columns:minmax(0,1fr)}
  .sale-page .sale-product-bottom{grid-template-columns:minmax(0,1fr) auto}
 }
+
+/* One step indicator for selection, checkout and outcome; a result is never a link back. */
+.sale-stepper li[data-complete=true] span{background:#dcfce7;color:#166534}
+.sale-payment-layout{display:grid;grid-template-columns:minmax(0,1.4fr) minmax(0,1fr);grid-template-areas:"form summary";align-items:start;gap:clamp(12px,2vw,24px)}
+.sale-checkout-panel:has(.sale-payment-layout){max-inline-size:none}
+.sale-payment-summary{grid-area:summary;padding:clamp(12px,2vw,20px);background:#f8fafc;border:1px solid var(--artico-line);border-radius:10px;min-inline-size:0;overflow-wrap:anywhere}
+.sale-payment-form{grid-area:form;min-inline-size:0}
+.sale-payment-summary h3{margin:0}
+.sale-payment-summary .sale-checkout-items{margin-block:10px;padding-block-end:8px;border-bottom:1px solid var(--artico-line)}
+.sale-payment-summary dd{margin:0;white-space:nowrap}
+@media(max-width:960px){
+ .sale-payment-layout{grid-template-columns:minmax(0,1fr);grid-template-areas:"summary" "form"}
+}
+.sale-outcome-lines{margin-block:1rem;padding:5px 12px;border:1px solid var(--artico-line);border-radius:8px}
+.sale-outcome-lines summary{min-block-size:44px;padding-block:11px;font-weight:650;cursor:pointer}
+.sale-outcome-lines summary:focus-visible{outline:2px solid #0369a1;outline-offset:2px}
+.sale-outcome-lines dd{margin:0}

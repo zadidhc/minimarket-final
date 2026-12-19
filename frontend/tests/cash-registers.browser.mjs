@@ -20,7 +20,7 @@ test('cajas: alta, asignación, turno abierto, persistencia y ES/EN móvil/escri
     await page.locator('#login-username').fill(username);
     await page.locator('#login-password').fill(password);
     await page.locator('button[type="submit"]').click();
-    await page.waitForURL(username==='admin'?'**/dashboard':'**/ventas/nueva');
+    await page.waitForURL(username==='admin'?'**/dashboard':'**/cajero');
   }
   async function keyboard(page,role,label){
     const control=page.getByRole(role,{name:label,exact:true});

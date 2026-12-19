@@ -10,8 +10,9 @@ import {ConfirmDialog} from '../ui/ConfirmDialog';
 export type SaleCustomer={id:string;type:string;number:string;name:string};
 export type SaleHead={id:string;number:string;status:'PENDIENTE'|'CANCELADA'|'COMPLETADA';customer:SaleCustomer|null;occurredAt:string;subtotal:string;vat:string;total:string};
 export type SaleDetail=SaleHead&{
+ cashShiftId?:string;
  items:{id:string;productId:string;code:string;name:string;unitOfMeasure:string;imageUrl?:string|null;quantity:string;unitPrice:string;unitDiscount:string;total:string}[];
- receipt:null|{type:'BOLETA'|'FACTURA';series:string;number:string;date:string;status:string};
+ receipt:null|{id?:string;type:'BOLETA'|'FACTURA';series:string;number:string;date:string;status:string};
  payments:{method:string;amount:string;cashReceived:string|null;change:string|null}[];
 };
 export type CashTurn={shift:null|{id:string;registerId:string;branchId:string;status:string}};
@@ -43,8 +44,8 @@ function draftPayment(id:number,amount=''):PaymentDraft{
  return {id,method:'EFECTIVO',amount,cashReceived:amount,verified:false};
 }
 
-export function SaleCheckout({sale,busy,needsReview,onReload,onEdit,onCancel,onConfirm,error}:{sale:SaleDetail;busy:boolean;needsReview:boolean;onReload:()=>void;onEdit:()=>void;onCancel:()=>void;
- onConfirm:(input:unknown)=>Promise<void>;error:string}){
+export function SaleCheckout({sale,busy,needsReview,onReload,onEdit,onCancel,onConfirm,error,onDirty}:{sale:SaleDetail;busy:boolean;needsReview:boolean;onReload:()=>void;onEdit:()=>void;onCancel:()=>void;
+ onConfirm:(input:unknown)=>Promise<void>;error:string;onDirty?:(dirty:boolean)=>void}){
  const [receipt,setReceipt]=useState<'BOLETA'|'FACTURA'>('BOLETA');
  const [payments,setPayments]=useState<PaymentDraft[]>(()=>[draftPayment(1,sale.total)]);
  const [confirm,setConfirm]=useState(false),[message,setMessage]=useState(''),[attempted,setAttempted]=useState(false);
@@ -61,6 +62,7 @@ export function SaleCheckout({sale,busy,needsReview,onReload,onEdit,onCancel,onC
  const cashError=(row:PaymentDraft)=>row.method==='EFECTIVO'&&((moneyCents(row.cashReceived)??-1)<(moneyCents(row.amount)??0)||(moneyCents(row.cashReceived)??0)>9999999999)?'El efectivo recibido debe cubrir el importe aplicado.':undefined;
  function addPayment(){
   // No generar IDs dentro del actualizador: StrictMode puede evaluarlo dos veces.
+  onDirty?.(true);
   const id=++lastId.current;
   const next=draftPayment(id,applied<total?centsText(total-applied):'');
   setMessage('');
@@ -79,9 +81,13 @@ export function SaleCheckout({sale,busy,needsReview,onReload,onEdit,onCancel,onC
  }
  return <section className="artico-panel sale-checkout-panel">
   <div className="artico-panel-heading"><div><h2 ref={heading} tabIndex={-1} className="sale-cart-heading">{t('Cobro y comprobante')}</h2><p>{t('Venta')} #{sale.number} · {t('Borrador guardado')}</p></div></div>
+  <div className="sale-payment-layout">
+  <aside className="sale-payment-summary" aria-labelledby="sale-payment-summary-title"><h3 id="sale-payment-summary-title">{t('Resumen de la venta')}</h3>
   <ul className="sale-checkout-items">{sale.items.map(item=><li key={item.id}><span>{item.name} × {formatNumber(item.quantity,{maximumFractionDigits:3})}</span><strong>{pen(item.total)}</strong></li>)}</ul>
   <dl className="sale-checkout-totals"><div><dt>{t('Subtotal sin IGV')}</dt><dd>{pen(sale.subtotal)}</dd></div><div><dt>{t('IGV')}</dt><dd>{pen(sale.vat)}</dd></div><div><dt>{t('Total')}</dt><dd><strong>{pen(sale.total)}</strong></dd></div></dl>
   <p>{t('Cliente')}: {sale.customer?<>{sale.customer.name} · {sale.customer.type} {sale.customer.number}</>:t('Sin identificar')}</p>
+  </aside>
+  <div className="sale-payment-form" onChange={()=>onDirty?.(true)}>
   <FormField id="sale-receipt-type" label="Tipo de comprobante" required>{props=><select {...props} value={receipt} disabled={busy||needsReview} onChange={e=>{setMessage('');setReceipt(e.target.value as typeof receipt)}}><option value="BOLETA">{t('Boleta')}</option><option value="FACTURA">{t('Factura')}</option></select>}</FormField>
   <p className="sale-checkout-note">{t('Se registrará un comprobante interno pendiente, no una emisión electrónica.')}</p>
   <h3>{t('Pagos')}</h3>
@@ -95,7 +101,7 @@ export function SaleCheckout({sale,busy,needsReview,onReload,onEdit,onCancel,onC
       <label className="sale-verified"><input type="checkbox" checked={p.verified} onChange={e=>patch(p.id,{verified:e.target.checked})}/>{t('Verifiqué el cobro y su importe en el medio de pago.')}</label>}
    </div>
    {p.method==='EFECTIVO'&&<p>{t('Vuelto')}: {pen(Math.max(0,(moneyCents(p.cashReceived)??0)-(moneyCents(p.amount)??0))/100)}</p>}
-   {payments.length>1&&<ArticoButton compact icon="delete" onClick={()=>setPayments(rows=>rows.filter(row=>row.id!==p.id))}>{t('Quitar pago')} {i+1}</ArticoButton>}
+   {payments.length>1&&<ArticoButton compact icon="delete" onClick={()=>{onDirty?.(true);setPayments(rows=>rows.filter(row=>row.id!==p.id))}}>{t('Quitar pago')} {i+1}</ArticoButton>}
   </fieldset>)}
   <div className="sale-checkout-actions">
    <ArticoButton compact icon="add" disabled={busy||needsReview||payments.length>=12} onClick={addPayment}>{t('Agregar pago')}</ArticoButton>
@@ -116,25 +122,36 @@ export function SaleCheckout({sale,busy,needsReview,onReload,onEdit,onCancel,onC
     if(id)requestAnimationFrame(()=>document.getElementById(id)?.focus());
    }}>{t('Confirmar venta')}</ArticoButton>
   </div>
+  </div></div>
   <ConfirmDialog open={confirm} title="Confirmar venta" message={t('Se registrarán los pagos, se descontará el inventario y se guardará el comprobante interno. Esta acción no se puede deshacer.')}
     loading={busy} onCancel={()=>setConfirm(false)} onConfirm={()=>{setConfirm(false);void onConfirm({receiptType:receipt,itemIds:sale.items.map(item=>item.id),payments:payments.map(row=>row.method==='EFECTIVO'?
       {method:row.method,amount:normalize(row.amount),cashReceived:normalize(row.cashReceived)}:{method:row.method,amount:normalize(row.amount),verified:row.verified})})}}/>
  </section>;
 }
 
-export function SaleOutcome({sale,onBack}:{sale:SaleDetail;onBack:()=>void}){
+export function SaleOutcome({sale,onBack,onHistory,onReceipt}:{sale:SaleDetail;onBack:()=>void;onHistory?:()=>void;onReceipt?:()=>void}){
  const heading=useRef<HTMLHeadingElement>(null);
  useEffect(()=>heading.current?.focus(),[]);
  return <section className="artico-panel sale-checkout-panel">
   <h2 ref={heading} tabIndex={-1} className="sale-cart-heading">{t('Venta')} #{sale.number}</h2>
   <StatusBadge value={sale.status}/>
   <p>{formatBusinessTimestamp(sale.occurredAt)} · {t('Total')}: {pen(sale.total)}</p>
+  <details className="sale-outcome-lines">
+   <summary>{t('Resumen de la venta')}</summary>
+   <p>{t('Cliente')}: {sale.customer?.name??t('Sin identificar')}</p>
+   <ul className="sale-checkout-items">{sale.items.map(item=><li key={item.id}><span>{item.name} × {formatNumber(item.quantity,{maximumFractionDigits:3})}</span><strong>{pen(item.total)}</strong></li>)}</ul>
+   <dl className="sale-checkout-totals"><div><dt>{t('Subtotal sin IGV')}</dt><dd>{pen(sale.subtotal)}</dd></div><div><dt>{t('IGV')}</dt><dd>{pen(sale.vat)}</dd></div><div><dt>{t('Total')}</dt><dd><strong>{pen(sale.total)}</strong></dd></div></dl>
+  </details>
   {sale.receipt&&<div>
    <h3>{t('Comprobante interno')}</h3>
    <p>{t(sale.receipt.type==='FACTURA'?'Factura':'Boleta')} {sale.receipt.series}-{sale.receipt.number.padStart(8,'0')} · <StatusBadge value={sale.receipt.status}/></p>
    <p>{t('Documento interno. No acredita emisión electrónica.')}</p>
   </div>}
   {sale.payments.length>0&&<><h3>{t('Pagos')}</h3><ul>{sale.payments.map((p,i)=><li key={i}>{t(methodLabels[p.method]??p.method)}: {pen(p.amount)}{p.change!==null?' · '+t('Vuelto')+': '+pen(p.change):''}</li>)}</ul></>}
-  <ArticoButton icon="add" variant="primary" onClick={onBack}>{t('Nueva venta')}</ArticoButton>
+  <div className="sale-checkout-actions">
+   {onReceipt&&<ArticoButton icon="receipt_long" variant="primary" onClick={onReceipt}>{t('Ver comprobante interno')}</ArticoButton>}
+   <ArticoButton icon="add" variant={onReceipt?'secondary':'primary'} onClick={onBack}>{t('Nueva venta')}</ArticoButton>
+   {onHistory&&<ArticoButton icon="list" onClick={onHistory}>{t('Volver a ventas')}</ArticoButton>}
+  </div>
  </section>;
 }

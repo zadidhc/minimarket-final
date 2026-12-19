@@ -44,7 +44,12 @@ export function navFor(role:string,permissions:readonly string[]=[]):NavItem[]{
     ...categories,...suppliers,...transfers,
   ]);
   if(role==='CAJERO')return limit([
-    ...(granted('sales:manage')?[{path:'/ventas/nueva',label:'Punto de venta',icon:'point_of_sale'}]:[]),
+    ...(granted('sales:manage')?[
+      {path:'/cajero',label:'Inicio',icon:'dashboard'},
+      {path:'/ventas/nueva',label:'Punto de venta',icon:'point_of_sale'},
+      {path:'/ventas',label:'Ventas',icon:'receipt_long'},
+      {path:'/comprobantes',label:'Comprobantes',icon:'description'},
+    ]:[]),
     ...shifts,
     ...(granted('catalog:read')?[{path:'/precios',label:'Consulta de precios',icon:'search'}]:[]),
     ...customers,
@@ -105,9 +110,9 @@ export function ArticoShell({user,path,navigate,onLogout,children,context,busine
   },[mobileOpen,logout]);
   const initials=user.fullName.split(' ').filter(Boolean).slice(0,2).map(v=>v[0]).join('').toUpperCase();
   const nav=navFor(user.role,user.permissions);
-  const quickNav=user.role==='ADMINISTRADOR'?nav.filter(item=>['/dashboard','/productos','/usuarios','/reportes'].includes(item.path)):user.role==='ALMACENERO'?nav.filter(item=>['/almacen','/inventario','/entradas'].includes(item.path)):nav.filter(item=>item.path!=='/clientes');
+  const quickNav=user.role==='ADMINISTRADOR'?nav.filter(item=>['/dashboard','/productos','/usuarios','/reportes'].includes(item.path)):user.role==='ALMACENERO'?nav.filter(item=>['/almacen','/inventario','/entradas'].includes(item.path)):[...nav.filter(item=>['/cajero','/ventas/nueva','/ventas','/turnos-caja'].includes(item.path)),...nav.filter(item=>item.path==='/precios')].slice(0,4);
   useEffect(()=>{if(mobileOpen)document.querySelector<HTMLButtonElement>('#artico-sidebar .artico-mobile-close')?.focus()},[mobileOpen]);
-  const isActive=(route:string)=>route===path||(['/productos','/entradas','/usuarios','/sucursales','/precios','/inventario','/proveedores','/clientes','/categorias'].includes(route)&&path.startsWith(route+'/'));
+  const isActive=(route:string)=>route===path||(['/productos','/entradas','/usuarios','/sucursales','/precios','/inventario','/proveedores','/clientes','/categorias','/ventas/nueva','/comprobantes'].includes(route)&&path.startsWith(route+'/'));
   return <div className={`workspace-shell ${collapsed?'sidebar-collapsed':''} ${mobileOpen?'mobile-nav-open':''}`}>
     <a className="skip" href="#artico-content" tabIndex={mobileOpen?-1:0}>{t("Saltar al contenido")}</a>
     {mobileOpen&&<button className="artico-overlay" tabIndex={-1} onClick={closeMobile} aria-label={t("Cerrar menú")}/>}
@@ -131,10 +136,10 @@ export function ArticoShell({user,path,navigate,onLogout,children,context,busine
         <div className="artico-mobile-brand">{business?.logo_url&&!logoFailed?<img src={business.logo_url} alt="" onError={()=>setLogoFailed(true)}/>:<Symbol name="storefront"/>}<strong>{business?.trade_name||"Minimarket Ártico"}</strong></div><WorkspaceContext context={context}/>
         <div className="artico-topright"><LanguagePicker/><span className="artico-divider"/><span className="artico-avatar">{initials}</span><div className="artico-top-user"><strong>{user.fullName}</strong><small>{t(roleLabel(user.role))}</small></div><button className="artico-icon-button artico-desktop-exit" type="button" onClick={()=>setLogout(true)} title={t("Cerrar sesión")} aria-label={t("Cerrar sesión")}><Symbol name="logout"/></button><button className="artico-mobile-profile" type="button" onClick={()=>setLogout(true)} aria-label={initials+" — "+user.fullName+" — "+t("Cerrar sesión")}>{initials}</button></div>
       </header>
-      <main className="artico-content" id="artico-content" ref={mainRef} onFocus={event=>revealFocusedControl(event.target)} tabIndex={-1}><ConnectionNotice/>{['/dashboard','/productos','/almacen','/inventario','/ventas/nueva','/precios'].includes(path)||path.startsWith('/precios/detalle/')||path.startsWith('/inventario/detalle/')?<CurrencyReference/>:null}{children}</main>
+      <main className="artico-content" id="artico-content" ref={mainRef} onFocus={event=>revealFocusedControl(event.target)} tabIndex={-1}><ConnectionNotice/>{['/dashboard','/productos','/almacen','/inventario','/ventas/nueva','/precios'].includes(path)||path.startsWith('/ventas/nueva/')||path.startsWith('/precios/detalle/')||path.startsWith('/inventario/detalle/')?<CurrencyReference/>:null}{children}</main>
     </div>
     <nav className="artico-bottom-nav" ref={quickNavRef} aria-label={t("Navegación rápida")} inert={mobileOpen}>
-      {quickNav.map(item=><button key={item.path} type="button" aria-current={isActive(item.path)?'page':undefined} onClick={()=>navigate(item.path)}><Symbol name={item.icon}/><span>{t(item.path==='/dashboard'?'Inicio':item.label)}</span></button>)}
+      {quickNav.map(item=><button key={item.path} type="button" aria-current={isActive(item.path)?'page':undefined} aria-label={t(item.label)} onClick={()=>navigate(item.path)}><Symbol name={item.icon}/><span>{t(item.path==='/dashboard'?'Inicio':item.path==='/ventas/nueva'?'POS':item.path==='/turnos-caja'?'Caja':item.label)}</span></button>)}
       <button type="button" ref={mobileToggle} aria-controls="artico-sidebar" aria-expanded={mobileOpen} onClick={()=>setMobileOpen(v=>!v)}><Symbol name="menu"/><span>{t("Más")}</span></button>
     </nav>
     <OperationDialog operation="logout" open={logout} onCancel={()=>setLogout(false)} onConfirm={()=>{setLogout(false);onLogout()}}/>

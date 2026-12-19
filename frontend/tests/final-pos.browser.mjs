@@ -15,7 +15,7 @@ try {
  await page.getByLabel(/Usuario/).fill('cajero');
  await page.locator('input[type=password]').fill(password);
  await page.locator('button[type=submit]').click();
- await page.waitForURL('**/ventas/nueva');
+ await page.waitForURL('**/cajero');
  await page.goto(base+'/precios');
  await button('Filtros').click();
  await page.getByRole('searchbox',{name:'Buscar producto'}).fill('QA Producto');

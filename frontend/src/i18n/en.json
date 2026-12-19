@@ -1203,5 +1203,22 @@
   "Stock en sucursal": "Branch stock",
   "Consulta precios, promociones y stock vendible de tu sucursal.": "Check prices, promotions and sellable stock at your branch.",
   "No se pudieron verificar las existencias de la sucursal.": "Branch stock could not be verified.",
-  "Identificadores de producto no válidos.": "Invalid product IDs."
+  "Identificadores de producto no válidos.": "Invalid product IDs.",
+  "Completado": "Completed",
+  "Consulta la venta registrada.": "View the recorded sale.",
+  "Consultando venta…": "Loading sale…",
+  "No se pudo consultar la venta": "Could not load sale",
+  "Volver a ventas": "Back to sales",
+  "Ver comprobante interno": "View internal receipt",
+  "El borrador no pertenece al turno activo": "Draft is not in the active shift",
+  "Solo puedes editar o cobrar un borrador de tu turno activo.": "Only drafts in your active shift can be edited or charged.",
+  "Resumen de la venta": "Sale summary",
+  "No se pudieron consultar las categorías": "Categories could not be loaded",
+  "La búsqueda de productos sigue disponible.": "Product search is still available.",
+  "Efectivo neto de ventas": "Net cash from sales",
+  "Sin caja asignada": "No register assigned",
+  "Cajas ocupadas": "Registers occupied",
+  "Resumen del arqueo": "Cash reconciliation summary",
+  "El efectivo esperado suma el fondo inicial y lo aplicado en efectivo a ventas completadas. No incluye pagos electrónicos ni vuelto.": "Expected cash is opening cash plus the cash applied to completed sales. Electronic payments and change are excluded.",
+  "El efectivo contado coincide con lo esperado.": "Counted cash matches expected cash."
 }

@@ -15,7 +15,7 @@ if(compare)await fs.mkdir(compare,{recursive:true});
 const roles={
  admin:{'/dashboard':null,'/productos':null,'/usuarios':null,'/roles':'01','/sucursales':null,'/negocio':null,'/cajas':null,'/reportes':'02','/categorias':null,'/inventario':null,'/proveedores':'05','/transferencias':null,'/clientes':null},
  almacenero:{'/almacen':null,'/inventario':null,'/entradas':'03','/precios':'04','/categorias':null,'/proveedores':null,'/transferencias':null},
- cajero:{'/ventas/nueva':'07','/turnos-caja':'08','/precios':'09','/clientes':null}
+ cajero:{'/cajero':null,'/ventas':null,'/comprobantes':null,'/ventas/nueva':'07','/turnos-caja':'08','/precios':'09','/clientes':null}
 };
 const sizes=[[1440,1000],[768,1024],[1024,768],[390,844],[320,844]];
 let cases=0;const findings=[];

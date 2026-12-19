@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import {chromium} from 'playwright';
 const browser=await chromium.launch({ executablePath:process.env.MINIMARKET_CHROMIUM_PATH || process.env.CHROMIUM,args:['--no-sandbox','--disable-dev-shm-usage']});
 const page=await browser.newPage({ viewport:{ width:320,height:760 }});
+page.setDefaultTimeout(12000);
 const heading=(name)=>page.getByRole('heading',{name,exact:true});
 const press=(name)=>page.getByRole('button',{name,exact:true}).press('Enter');
 const base=process.env.MINIMARKET_BROWSER_URL;
@@ -11,7 +12,7 @@ try{
  await page.locator('input[name="username"],input[autocomplete="username"]').fill('cajero');
  await page.locator('input[type="password"]').fill(process.env.DEV_SEED_PASSWORD);
  await page.locator('button[type=submit]').click();
- await page.waitForURL('**/ventas/nueva');
+ await page.waitForURL('**/cajero');
  await page.getByRole('button',{name:/Abrir menú|Menú de navegación/}).count().then(async count=>{
   if (count) await page.getByRole('button',{name:/Abrir menú|Menú de navegación/}).first().click();
  });
@@ -26,7 +27,7 @@ try{
  await page.getByRole('dialog').waitFor();
  await page.keyboard.press('Escape');
  await page.getByRole('dialog').waitFor({state:'hidden'});
- assert.equal(await page.evaluate(()=>document.activeElement.textContent),'Revisar apertura');
+ assert.ok(await page.getByRole('button',{name:'Revisar apertura',exact:true}).evaluate(button=>document.activeElement===button));
  await press('Revisar apertura');
  await press('Abrir turno');
  await heading('Turno abierto').waitFor();
@@ -35,9 +36,15 @@ try{
  await page.reload(); await heading('Turno abierto').waitFor();
  await page.getByLabel('Efectivo contado (PEN)').fill('9.74');
  assert.equal(await page.getByRole('button',{name:'Revisar cierre'}).isDisabled(),true);
- await page.getByText(/Revisa el conteo/).waitFor();
+ await page.getByText(/Revisa el arqueo antes de continuar/).waitFor();
+ const reconciliation=page.getByRole('region',{name:'Resumen del arqueo'});
+ await reconciliation.getByText('Efectivo neto de ventas',{exact:true}).waitFor();
+ assert.match(await reconciliation.getByText('Efectivo neto de ventas',{exact:true}).locator('..').innerText(),/0[.,]00/);
  await page.getByLabel('Efectivo contado (PEN)').fill('9.75');
- await press('Revisar cierre');await press('Cerrar turno');
+ await reconciliation.getByText('El efectivo contado coincide con lo esperado.').waitFor();
+ await press('Revisar cierre');
+ await page.getByRole('dialog').getByText('Efectivo esperado',{exact:true}).waitFor();
+ await press('Cerrar turno');
  await heading('Sin turno abierto').waitFor();
  await page.getByRole('status').filter({hasText:'Turno cerrado correctamente.'}).waitFor();
  await page.reload(); await heading('Sin turno abierto').waitFor();
@@ -49,5 +56,35 @@ try{
   await page.setViewportSize({width,height:800});
   assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth),width);
  }
- console.log('PASS browser: login, invalid amount, cancel and focus, open, reload, mismatch, close, reload, EN, no overflow at 320/390/768/1440.');
+ await page.evaluate(()=>localStorage.setItem('minimarket.locale','es'));
+ await page.goto(base+'/precios');
+ await heading('Consulta de precios').waitFor();
+ const category=page.getByLabel('Categoría',{exact:true});
+ await category.locator('option').nth(1).waitFor({state:'attached'});
+ const option=category.locator('option').nth(1);
+ const id=await option.getAttribute('value'),name=await option.textContent();
+ assert.ok(id&&name);
+ const pending=page.waitForResponse(response=>{
+  const url=new URL(response.url());
+  return url.pathname==='/api/products'&&url.searchParams.get('categoryId')===id&&url.searchParams.get('page')==='1';
+ });
+ await category.selectOption(id);
+ const rows=await (await pending).json();
+ assert.ok(rows.items.length>0);
+ assert.ok(rows.items.every(item=>item.categoryId===id));
+ await page.locator('.product-directory td[data-column=categoryName]').filter({hasText:name}).first().waitFor();
+ const search=page.getByLabel('Buscar producto',{exact:true});
+ const query=rows.items[0].code;
+ const combined=page.waitForResponse(response=>{
+  const url=new URL(response.url());
+  return url.pathname==='/api/products'&&url.searchParams.get('categoryId')===id&&url.searchParams.get('q')===query;
+ });
+ await search.fill(query);
+ const filtered=await (await combined).json();
+ assert.equal(filtered.items.length,1);
+ assert.equal(filtered.items[0].code,query);
+ await page.getByRole('button',{name:'Limpiar filtros',exact:true}).click();
+ assert.equal(await category.inputValue(),'');
+ assert.equal(await search.inputValue(),'');
+ console.log('PASS browser: login, invalid amount, cancel and focus, open, reload, mismatch, close, reload, EN, no overflow at 320/390/768/1440, and live category + search filtering.');
 } finally { await browser.close() }

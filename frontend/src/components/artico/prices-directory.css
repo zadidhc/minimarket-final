@@ -1,0 +1,8 @@
+.product-directory .prices-filters{align-items:end}
+.prices-filters .prices-category{flex:0 1 clamp(11rem,24vw,18rem);min-inline-size:0}
+.prices-category select{inline-size:100%;min-inline-size:0;max-inline-size:100%}
+.prices-filters>.artico-btn{flex:0 0 auto}
+.product-directory>.feedback{margin-block:.75rem}
+@media(max-width:820px){
+ .prices-filters .prices-category{flex:initial;inline-size:100%}
+}

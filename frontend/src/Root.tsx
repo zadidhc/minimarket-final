@@ -15,6 +15,8 @@ import { Users } from './components/artico/Users';
 import { ReceivingPage, isReceiptPath } from './components/artico/Receiving';
 import { WarehouseHome } from './components/artico/WarehouseHome';
 import { SalePreparationPage } from './components/artico/SalePreparationPage';
+import { CashierHome,CashierSalesHistory } from './components/artico/CashierWorkspace';
+import { CashierReceipts } from './components/artico/CashierReceipts';
 import { SuppliersPage, isSupplierPath } from './components/artico/Suppliers';
 import { CustomersPage, isCustomerPath } from './components/artico/Customers';
 import { TransfersPage, TRANSFERS_PATH } from './components/artico/Transfers';
@@ -31,6 +33,7 @@ const isUserPath=(path:string)=>crudRoute('/usuarios',path).kind!=='other';
 const isBranchPath=(path:string)=>crudRoute('/sucursales',path).kind!=='other';
 const inventoryPath=(path:string)=>path==='/inventario'||detailRouteId('/inventario',path)!==null;
 const pricePath=(path:string)=>path==='/precios'||detailRouteId('/precios',path)!==null;
+const routeId=(root:string,path:string)=>path.startsWith(root+'/')&&/^[1-9]\d{0,18}$/.test(path.slice(root.length+1))&&BigInt(path.slice(root.length+1))<=9223372036854775807n?path.slice(root.length+1):null;
 const isAllowed=(user:SessionUser,path:string)=>{
   const available=navFor(user.role,user.permissions);
   const offers=(p:string)=>available.some(item=>item.path===p);
@@ -43,7 +46,9 @@ const isAllowed=(user:SessionUser,path:string)=>{
     || (offers('/sucursales')&&isBranchPath(path))
     || (offers('/entradas')&&isReceiptPath(path))
     || (offers('/inventario')&&(inventoryPath(path)||(path===INVENTORY_MOVE_PATH&&Boolean(user.permissions?.includes('inventory:write')))))
-    || (offers('/precios')&&pricePath(path));
+    || (offers('/precios')&&pricePath(path))
+    || (offers('/ventas/nueva')&&routeId('/ventas/nueva',path)!==null)
+    || (offers('/comprobantes')&&routeId('/comprobantes',path)!==null);
 };
 const home=(user:SessionUser)=>navFor(user.role,user.permissions)[0].path;
 
@@ -166,7 +171,10 @@ export default function Root(){
     else if(admin&&isProductPath(path))content=<App user={session.user} onLogout={logout} pathname={path} navigate={navigate} welcome={welcome}/>;
     else if(admin)content=loading?<div className="loading-state" role="status">{t("Consultando datos del negocio…")}</div>:error||!data?<div className="artico-panel artico-error-panel" role="alert"><Symbol name="info"/><h2>{t("No se pudo consultar el panel")}</h2><p>{t(error||'No hay información disponible.')}</p><button className="artico-primary" onClick={()=>setRetry(v=>v+1)}>{t("Reintentar")}</button></div>:<AdminPage path={path} data={data} branch={branch} navigate={navigate}/>;
     else if(path==='/almacen')content=<WarehouseHome navigate={navigate}/>;
-    else if(path==='/ventas/nueva')content=<SalePreparationPage navigate={navigateFromShell}/>;
+    else if(path==='/cajero')content=<CashierHome navigate={navigateFromShell} user={session.user}/>;
+    else if(path==='/ventas')content=<CashierSalesHistory navigate={navigateFromShell}/>;
+    else if(path==='/comprobantes'||routeId('/comprobantes',path))content=<CashierReceipts path={path} navigate={navigateFromShell}/>;
+    else if(path==='/ventas/nueva'||routeId('/ventas/nueva',path))content=<SalePreparationPage key={path} saleId={routeId('/ventas/nueva',path)} navigate={navigateFromShell}/>;
     else if(isReceiptPath(path))content=<ReceivingPage path={path} navigate={navigate} branchName={session.user.branchName??''}/>;
     else content=<PricesPage path={path} navigate={navigate} warehouse={session.user.role==='ALMACENERO'} stockMode={session.user.role==='ALMACENERO'&&session.user.permissions?.includes('inventory:read')?'physical':session.user.role==='CAJERO'&&session.user.permissions?.includes('sales:manage')?'sellable':undefined}/>;
   }
