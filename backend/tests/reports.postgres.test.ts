@@ -4,7 +4,7 @@ import type {AddressInfo} from 'node:net';
 import {mkdir,writeFile} from 'node:fs/promises';
 import path from 'node:path';
 import {Client} from 'pg';
-import ExcelJS from 'exceljs';
+import {strFromU8,unzipSync} from 'fflate';
 import {createApp} from '../src/app.js';
 import {getPrismaClient,disconnectPrismaClient} from '../src/shared/infrastructure/prisma/prismaClient.js';
 import {REPORT_TYPES,type ReportResult} from '../src/modules/reports/application/Reports.js';
@@ -116,14 +116,20 @@ complete('RF-20 · reportes HTTP y exportación desde PostgreSQL aislado',()=>{
    expect(spreadsheet.status).toBe(200);
    expect(spreadsheet.headers.get('content-type')).toBe('application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
    const xlsx=await spreadsheet.arrayBuffer();
-   const book=new ExcelJS.Workbook();await book.xlsx.load(xlsx);
-   const sheet=book.worksheets[0]!;
-   expect(sheet.rowCount).toBe(preview.rows.length+1);
-   expect(preview.columns.map((_,index)=>sheet.getRow(1).getCell(index+1).value)).toEqual(preview.columns.map(c=>c.label));
+   const parts=unzipSync(new Uint8Array(xlsx));
+   expect(Object.keys(parts).sort()).toEqual(['[Content_Types].xml','_rels/.rels','xl/_rels/workbook.xml.rels','xl/styles.xml','xl/workbook.xml','xl/worksheets/sheet1.xml'].sort());
+   const sheet=strFromU8(parts['xl/worksheets/sheet1.xml']!);
+   expect([...sheet.matchAll(/<row r="\d+">/g)]).toHaveLength(preview.rows.length+1);
+   const head=sheet.match(/<row r="1">(.*?)<\/row>/)?.[1]??'';
+   const labels=[...head.matchAll(/<t xml:space="preserve">([^<]*)<\/t>/g)].map(match=>match[1]);
+   expect(labels).toEqual(preview.columns.map(c=>c.label));
+   expect(sheet).not.toMatch(/<f[ >]/);
+   expect(strFromU8(parts['xl/_rels/workbook.xml.rels']!)).not.toContain('TargetMode="External"');
    if(type==='sales'){
-    const p=sheet.getRow(2).getCell(preview.columns.findIndex(c=>c.key==='product')+1);
-    expect(p.value).toBe('=Artículo literal');expect(p.type).toBe(ExcelJS.ValueType.String);
-    expect(sheet.getRow(2).getCell(preview.columns.findIndex(c=>c.key==='total')+1).value).toBe(20);
+    const product=String.fromCharCode(65+preview.columns.findIndex(c=>c.key==='product'));
+    const total=String.fromCharCode(65+preview.columns.findIndex(c=>c.key==='total'));
+    expect(sheet).toContain(`<c r="${product}2" t="inlineStr"><is><t xml:space="preserve">=Artículo literal</t>`);
+    expect(sheet).toContain(`<c r="${total}2" s="2" t="n"><v>20.00</v>`);
    }
    const pdf=await request('/export?format=pdf&type='+type+'&lang=es'+filtered);
    expect(pdf.status).toBe(200);expect(pdf.headers.get('content-type')).toBe('application/pdf');
