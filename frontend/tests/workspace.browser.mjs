@@ -7,9 +7,9 @@ const password=process.env.DEV_SEED_PASSWORD;
 const engine=process.env.MINIMARKET_BROWSER_ENGINE||'chromium';
 const engines={chromium,firefox,webkit};
 const paths={
-  admin:['/dashboard','/productos','/productos/nuevo','/usuarios','/roles','/sucursales','/negocio','/cajas','/reportes'],
-  almacenero:['/almacen','/inventario','/entradas','/precios'],
-  cajero:['/ventas/nueva','/precios'],
+  admin:['/dashboard','/productos','/productos/nuevo','/usuarios','/roles','/sucursales','/negocio','/cajas','/reportes','/proveedores','/proveedores/nuevo','/transferencias','/clientes','/clientes/nuevo'],
+  almacenero:['/almacen','/inventario','/entradas','/precios','/proveedores','/proveedores/nuevo','/transferencias'],
+  cajero:['/ventas/nueva','/precios','/turnos-caja','/clientes','/clientes/nuevo'],
 };
 const extra=JSON.parse(process.env.MINIMARKET_EXTRA_TEST_ROUTES||'{}');
 const widths=[1440,768,390,320];
@@ -45,7 +45,7 @@ test('workspace routes expose a visible, keyboard-operated layout in ES/EN', {sk
             await page.keyboard.press('Enter');
             await page.getByRole('option',{name:label,exact:false}).click();
             assert.equal(await page.locator('html').getAttribute('lang'),lang);
-            for(const route of routes.concat(extra[role]||[])){
+            for(const route of new Set(routes.concat(extra[role]||[]))){
               await page.setViewportSize({width:1440,height:auditHeight});
               await page.goto(route);
               await page.locator('#artico-content').waitFor();
