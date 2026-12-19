@@ -269,12 +269,12 @@ button:focus-visible,input:focus-visible,select:focus-visible,a:focus-visible,te
 .artico-lang-picker {position:relative;flex:none;z-index:32}
 .artico-lang-trigger {display:inline-flex;align-items:center;justify-content:center;gap:4px;min-height:40px;border:1px solid #cbd5e1;border-radius:8px;background:#fff;padding:4px 8px;color:#0f172a;white-space:nowrap}
 .artico-lang-trigger:hover,.artico-lang-trigger[aria-expanded="true"] {background:#f8fafc}
-.artico-lang-trigger .material-symbols-outlined {font-size:18px;color:#334155;flex:none}
+.artico-lang-trigger .artico-lang-icon {color:#334155}
 .artico-lang-menu {position:absolute;right:0;top:calc(100% + 4px);width:192px;padding:4px;background:#fff;border:1px solid #cbd5e1;border-radius:10px;box-shadow:0 6px 20px #0f172a1c;display:flex;flex-direction:column;gap:4px;z-index:40}
 .artico-lang-menu button {width:100%;min-height:38px;display:flex;align-items:center;justify-content:space-between;padding:4px 8px;border:0;border-radius:6px;background:#fff;color:#0f172a;}
 .artico-lang-menu button:hover,.artico-lang-menu button:focus-visible {background:#f8fafc}
 .artico-lang-icon{flex:none;display:block}
-.artico-lang-menu button .material-symbols-outlined {font-size:18px;color:#0284c7}
+.artico-lang-menu button .artico-lang-icon {color:#0369a1}
 .lang-short {display:none}
 @media(max-width:1000px){.artico-topbar .lang-full{display:none}.artico-topbar .lang-short{display:inline}.artico-topbar .artico-lang-trigger{;padding:4px 7px}}
 @media(max-width:820px){
