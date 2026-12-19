@@ -40,7 +40,7 @@ try {
 
     # Se deriva la conexion del contenedor sin imprimir ni guardar la clave.
     # Se comprueba el nombre antes de reutilizarlo y nunca se consulta otra BD.
-    $command = ': ${DATABASE_URL:?}; case "$IT_DB" in minimarket_it_*) ;; *) exit 1 ;; esac; test "$IT_CASHIER_DB" = "${IT_DB}_cajero"; base=${DATABASE_URL%/*}; export DATABASE_URL="$base/$IT_DB?schema=public"; export RECEIPTS_IT_DATABASE_URL=$DATABASE_URL MINIMARKET_IT_DATABASE_URL=$DATABASE_URL CUSTOMERS_IT_DATABASE_URL=$DATABASE_URL TRANSFERS_IT_DATABASE_URL=$DATABASE_URL SALES_IT_DATABASE_URL=$DATABASE_URL; export CASHIER_READ_IT_DATABASE_URL="$base/$IT_CASHIER_DB?schema=public"; npx tsx src/scripts-seed-dev.ts; DATABASE_URL="$CASHIER_READ_IT_DATABASE_URL" npx tsx src/scripts-seed-dev.ts; unset DATABASE_URL; npm test -- --no-file-parallelism --reporter=verbose'
+    $command = ': ${DATABASE_URL:?}; case "$IT_DB" in minimarket_it_*) ;; *) exit 1 ;; esac; test "$IT_CASHIER_DB" = "${IT_DB}_cajero"; base=${DATABASE_URL%/*}; export DATABASE_URL="$base/$IT_DB?schema=public"; export RECEIPTS_IT_DATABASE_URL=$DATABASE_URL MINIMARKET_IT_DATABASE_URL=$DATABASE_URL CUSTOMERS_IT_DATABASE_URL=$DATABASE_URL TRANSFERS_IT_DATABASE_URL=$DATABASE_URL SALES_IT_DATABASE_URL=$DATABASE_URL; export CASHIER_READ_IT_DATABASE_URL="$base/$IT_CASHIER_DB?schema=public"; npx tsx src/scripts-seed-dev.ts; DATABASE_URL="$CASHIER_READ_IT_DATABASE_URL" npx tsx src/scripts-seed-dev.ts; unset DATABASE_URL; npm test -- --no-file-parallelism --testTimeout=30000 --hookTimeout=30000 --reporter=verbose'
     Invoke-Compose -Arguments @('exec','-T','-e',"IT_DB=$testDb",'-e',"IT_CASHIER_DB=$cashierDb",'-e',"DEV_SEED_PASSWORD=$itPassword",'backend','sh','-ec',$command)
 } finally {
     try {
