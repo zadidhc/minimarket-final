@@ -179,37 +179,55 @@ export class PrismaUserAccountRepository implements UserAccountRepository {
     } catch (error) { return this.translate(error); }
   }
 
+
+  private async lockScopedUser(db: Prisma.TransactionClient, id: string, businessId: string) {
+    const [scoped] = await db.$queryRaw<{ id: bigint; branch_id: bigint; role_id: bigint }[]>`
+      SELECT u.id, u.branch_id, u.role_id FROM public.users u JOIN public.branches b ON b.id = u.branch_id
+      WHERE u.id = ${this.positiveId(id)} AND b.business_id = ${this.positiveId(businessId, 'Negocio')}
+      FOR UPDATE OF u
+    `;
+    if (!scoped) throw new UserAccountError('Usuario no encontrado.', 404);
+    return scoped;
+  }
+
+  private async assertNoOpenShift(db: Prisma.TransactionClient, id: bigint) {
+    const open = await db.cash_shifts.findFirst({ where: { user_id: id, closed_at: null }, select: { id: true } });
+    if (open) throw new UserAccountError('Cierra el turno de caja del usuario antes de desactivarlo o cambiar su sucursal o rol.', 409);
+  }
+
   async update(id: string, record: UpdateUserAccountRecord, businessId: string, tx?: TransactionContext): Promise<UserAccount> {
-    const db = resolvePrismaClient(this.db, tx);
-    try {
-      const scopedBefore = await db.users.findFirst({
-        where: { id: this.positiveId(id), branches: { business_id: this.positiveId(businessId, 'Negocio') } },
-        select: { id: true },
-      });
-      if (!scopedBefore) throw new UserAccountError('Usuario no encontrado.', 404);
+    const work = async (db: Prisma.TransactionClient) => {
+      const scoped = await this.lockScopedUser(db, id, businessId);
+      const branchId = this.positiveId(record.branchId, 'Sucursal');
+      const roleId = this.positiveId(record.roleId, 'Rol');
+      if (scoped.branch_id !== branchId || scoped.role_id !== roleId) await this.assertNoOpenShift(db, scoped.id);
       const row = await db.users.update({
-        where: { id: this.positiveId(id) },
+        where: { id: scoped.id },
         data: {
           name: record.name, last_name: record.lastName, phone: record.phone,
-          branch_id: this.positiveId(record.branchId, 'Sucursal'), role_id: this.positiveId(record.roleId, 'Rol'),
+          branch_id: branchId, role_id: roleId,
           ...(record.passwordHash ? { password_hash: record.passwordHash } : {}),
         },
         include: this.include(),
       });
-      // Revalida el negocio asociado después de actualizar la sucursal.
-      const scoped = await db.users.findFirst({ where: { id: row.id, branches: { business_id: this.positiveId(businessId, 'Negocio') } }, select: { id: true } });
-      if (!scoped) throw new UserAccountError('Usuario no encontrado.', 404);
+      const stillScoped = await db.users.findFirst({ where: { id: row.id, branches: { business_id: this.positiveId(businessId, 'Negocio') } }, select: { id: true } });
+      if (!stillScoped) throw new UserAccountError('Usuario no encontrado.', 404);
       return this.publicRecord(row);
+    };
+    try {
+      return tx ? await work(resolvePrismaClient(this.db, tx)) : await this.db.$transaction(work);
     } catch (error) { return this.translate(error); }
   }
 
   async setStatus(id: string, status: UserAccountStatus, businessId: string, tx?: TransactionContext): Promise<UserAccount> {
-    const db = resolvePrismaClient(this.db, tx);
-    try {
-      const scoped = await db.users.findFirst({ where: { id: this.positiveId(id), branches: { business_id: this.positiveId(businessId, 'Negocio') } }, select: { id: true } });
-      if (!scoped) throw new UserAccountError('Usuario no encontrado.', 404);
+    const work = async (db: Prisma.TransactionClient) => {
+      const scoped = await this.lockScopedUser(db, id, businessId);
+      if (status === 'INACTIVO') await this.assertNoOpenShift(db, scoped.id);
       const row = await db.users.update({ where: { id: scoped.id }, data: { status }, include: this.include() });
       return this.publicRecord(row);
+    };
+    try {
+      return tx ? await work(resolvePrismaClient(this.db, tx)) : await this.db.$transaction(work);
     } catch (error) { return this.translate(error); }
   }
 
