@@ -1,3 +1,4 @@
+import {apiFetch} from '../../network/browserConnection';
 import {useEffect,useId,useRef,useState,type FormEvent,type RefObject} from 'react';
 import {authHeader,notifySessionExpired} from '../../auth/session';
 import {formatCount,t,useLocale} from '../../i18n';
@@ -17,7 +18,7 @@ const people={NATURAL:'Persona natural',JURIDICA:'Persona jurídica',POR_VERIFIC
 const blank:Fields={document_type:'DNI',document_number:'',legal_name:'',phone:'',email:''};
 class CustomerApiError extends Error { constructor(message:string,readonly field?:keyof Fields){super(message);}}
 async function api<T>(path:string, method='GET', data?:Fields, signal?:AbortSignal):Promise<T>{
- const response=await fetch('/api/customers'+path,{method,headers:{...authHeader(),...(data?{'Content-Type':'application/json'}:{})},body:data?JSON.stringify(data):undefined,signal,cache:'no-store'});
+ const response=await apiFetch('/api/customers'+path,{method,headers:{...authHeader(),...(data?{'Content-Type':'application/json'}:{})},body:data?JSON.stringify(data):undefined,signal,cache:'no-store'});
  if(response.status===401)notifySessionExpired();
  const body=await response.json().catch(()=>null);
  if(!response.ok||!body)throw new CustomerApiError(typeof body?.error==='string'?body.error:'No se pudo completar la operación de clientes.',body?.field);

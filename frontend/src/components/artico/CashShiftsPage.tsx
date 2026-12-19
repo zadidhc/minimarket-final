@@ -1,3 +1,4 @@
+import {apiFetch, connection, useConnection} from '../../network/browserConnection';
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { authHeader, notifySessionExpired } from '../../auth/session';
 import { formatBusinessTimestamp, localDateLocale, t, useLocale } from '../../i18n';
@@ -28,7 +29,7 @@ class CashApiError extends Error {
 }
 
 async function cashApi<T>(path: string, body?: object, signal?: AbortSignal): Promise<T> {
-  const response = await fetch('/api/cash-shifts/' + path, {
+  const response = await apiFetch('/api/cash-shifts/' + path, {
     headers: body ? { ...authHeader(), 'Content-Type': 'application/json' } : authHeader(),
     ...(body ? { method: 'POST', body: JSON.stringify(body) } : {}),
     signal,
@@ -53,6 +54,8 @@ const currency = (value: string | null) => value === null ? '—' : new Intl.Num
 
 export function CashShiftsPage({ navigate }: { navigate: (path: string) => void }) {
   useLocale();
+  const {revision}=useConnection();
+  const suspended=connection.isSuspended('/api/cash-shifts');
   const [state, setState] = useState<State | null>(null);
   const [registerId, setRegisterId] = useState('');
   const [value, setValue] = useState('');
@@ -87,13 +90,13 @@ export function CashShiftsPage({ navigate }: { navigate: (path: string) => void 
       if (!controller.signal.aborted) setLoading(false);
     });
     return () => controller.abort();
-  }, [refresh]);
+  }, [refresh,revision]);
 
   const prepare = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     setActionError('');
     setSuccess('');
-    if (loading || saving) return;
+    if (loading || saving || suspended) return;
     if (!amount) {
       setFieldError('Ingresa un importe válido en soles, no negativo y con hasta dos decimales.');
       amountRef.current?.focus();
@@ -109,7 +112,7 @@ export function CashShiftsPage({ navigate }: { navigate: (path: string) => void 
   };
 
   const confirm = async () => {
-    if (!review || saving) return;
+    if (!review || saving || suspended) return;
     setSaving(true);
     setActionError('');
     try {
@@ -195,7 +198,7 @@ export function CashShiftsPage({ navigate }: { navigate: (path: string) => void 
             </dl>}
             {Boolean(active?.pendingSales) && <p>{t('Completa o cancela las ventas pendientes antes de cerrar el turno.')}</p>}
             {difference !== null && difference !== '0.00' && <p>{t('El efectivo contado no coincide con el esperado. Revisa el conteo para cerrar el turno.')}</p>}
-            <button className="artico-primary" type="submit" disabled={loading || saving || Boolean(loadError) || Boolean(active?.pendingSales) || (difference !== null && difference !== '0.00')}>
+            <button className="artico-primary" type="submit" disabled={loading || saving || suspended || Boolean(loadError) || Boolean(active?.pendingSales) || (difference !== null && difference !== '0.00')}>
               {t(active ? 'Revisar cierre' : 'Revisar apertura')}
             </button>
           </form>}

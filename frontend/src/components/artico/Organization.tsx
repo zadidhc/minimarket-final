@@ -1,3 +1,4 @@
+import {apiFetch} from '../../network/browserConnection';
 import {FormPage,FormField,FormActions} from '../ui/FormComponents';
 import {crudRoute,createPath} from '../ui/formPolicy';
 import {useBeforeUnload} from '../ui/useBeforeUnload';
@@ -15,7 +16,7 @@ export type Business={id:string;trade_name:string;legal_name:string;ruc:string;l
 type Branch={id:string;code:string;name:string;address:string;phone:string|null;status:string;ubigeo_code:string|null;establishment_code:string|null;tax_configuration:string;district:string|null;province:string|null;department:string|null};
 type Geo={departments:{code:string;name:string}[];provinces:{code:string;name:string;department_code:string}[];districts:{code:string;name:string;province_code:string}[]};
 async function writeApi<T>(url:string,method:string,body:unknown):Promise<T>{
-  const response=await fetch(url,{method,headers:{...authHeader(),'Content-Type':'application/json'},body:JSON.stringify(body)});
+  const response=await apiFetch(url,{method,headers:{...authHeader(),'Content-Type':'application/json'},body:JSON.stringify(body)});
   if(response.status===401)notifySessionExpired();
   const result=await response.json();
   if(!response.ok)throw new Error(result.error||'No se pudo guardar.');

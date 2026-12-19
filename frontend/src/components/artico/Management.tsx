@@ -1,3 +1,4 @@
+import {apiFetch} from '../../network/browserConnection';
 import { quoteReportCell } from './reportCsv';
 import {t,formatCurrency,formatCount,formatNumber,formatDate,formatCalendarDate,formatBusinessTimestamp,getDisplayCurrency} from '../../i18n';
 import { useEffect, useState, type ReactNode } from 'react';
@@ -20,7 +21,7 @@ export type Overview={
   branches:Row[];metrics:Row;byBranch:Row[];byPayment:Row[];alerts:Row[];users:Row[];roles:Row[];business:Row;registers:Row[];series:Row[];report:Row[];
 };
 export async function readApi<T>(url:string):Promise<T>{
-  const r=await fetch(url,{headers:authHeader()});
+  const r=await apiFetch(url,{headers:authHeader()});
   if(r.status===401)notifySessionExpired();
   const data=await r.json();
   if(!r.ok)throw new Error(data.error||'No se pudo consultar la información.');

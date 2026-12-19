@@ -1,3 +1,4 @@
+import {apiFetch} from '../../network/browserConnection';
 import {useEffect,useRef,useState} from 'react';
 import {getLocale,t,formatBusinessTimestamp,formatNumber} from '../../i18n';
 import {authHeader,notifySessionExpired} from '../../auth/session';
@@ -17,7 +18,7 @@ export class SaleRequestError extends Error{
  constructor(message:string,readonly code?:string){super(message);}
 }
 export async function sendSale<T>(url:string,method:string,body?:unknown):Promise<T>{
- const r=await fetch(url,{method,headers:{...authHeader(),'Content-Type':'application/json'},body:body===undefined?undefined:JSON.stringify(body)});
+ const r=await apiFetch(url,{method,headers:{...authHeader(),'Content-Type':'application/json'},body:body===undefined?undefined:JSON.stringify(body)});
  if(r.status===401)notifySessionExpired();
  const data=await r.json();
  if(!r.ok)throw new SaleRequestError(data.error||'No se pudo completar la operación.',data.code);

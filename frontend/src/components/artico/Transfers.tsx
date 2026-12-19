@@ -1,3 +1,4 @@
+import {apiFetch, connection, useConnection} from '../../network/browserConnection';
 import {useEffect,useRef,useState,type FormEvent} from 'react';
 import {authHeader,notifySessionExpired,type SessionUser} from '../../auth/session';
 import {formatBusinessTimestamp,formatCalendarDate,formatNumber,t,useLocale} from '../../i18n';
@@ -45,7 +46,7 @@ type Notice=keyof typeof labels.es;
 const statusKeys:Record<string,Notice>={PENDIENTE:'pending',EN_TRANSITO:'transit',RECIBIDA:'done',CANCELADA:'void'};
 
 async function request<T>(suffix='',method='GET',body?:unknown):Promise<T>{
-  const res=await fetch(api+suffix,{method,headers:{...authHeader(),...(body===undefined?{}:{'Content-Type':'application/json'})},...(body===undefined?{}:{body:JSON.stringify(body)})});
+  const res=await apiFetch(api+suffix,{method,headers:{...authHeader(),...(body===undefined?{}:{'Content-Type':'application/json'})},...(body===undefined?{}:{body:JSON.stringify(body)})});
   if(res.status===401)notifySessionExpired();
   const json=await res.json().catch(()=>null);
   if(!res.ok)throw new Error(json?.error??'');
@@ -54,6 +55,8 @@ async function request<T>(suffix='',method='GET',body?:unknown):Promise<T>{
 
 export function TransfersPage({user}:{user:SessionUser}){
   const locale:Language=useLocale();
+  const {revision}=useConnection();
+  const suspended=connection.isSuspended(api);
   const l=labels[locale];
   const readable=Boolean(user.permissions?.includes('inventory:read'));
   const writable=Boolean(user.permissions?.includes('inventory:write'));
@@ -77,6 +80,12 @@ export function TransfersPage({user}:{user:SessionUser}){
   const [lines,setLines]=useState<DraftLine[]>([{key:1,...lineDefault}]);
   const sequence=useRef(1), heading=useRef<HTMLHeadingElement>(null), pending=useRef(false);
   const actionTrigger=useRef<HTMLElement|null>(null);
+  const verifiedRevision=useRef(revision);
+  useEffect(()=>{
+    if(verifiedRevision.current===revision)return;
+    verifiedRevision.current=revision;
+    if(screen==='detail'&&detail)void show(detail.id);
+  },[revision]);
   const showFault=(error:unknown)=>setFault(error instanceof Error ? error.message : '');
   const errorText=fault!==null?(errorCopy[fault]?.[locale==='es'?0:1]??l.failure):'';
   const [fieldErrors,setFieldErrors]=useState<Record<string,string>>({});
@@ -122,7 +131,7 @@ export function TransfersPage({user}:{user:SessionUser}){
   };
   const save=async(event:FormEvent)=>{
     event.preventDefault();
-    if(pending.current)return;
+    if(pending.current||suspended)return;
     setFault(null);
     const errors:Record<string,string>={};
     if(origin===destination)errors.destination='TRANSFER_DISTINCT_BRANCHES';
@@ -146,7 +155,7 @@ export function TransfersPage({user}:{user:SessionUser}){
     finally{setBusy(false);pending.current=false;}
   };
   const apply=async()=>{
-    if(!action||!detail||pending.current)return;
+    if(!action||!detail||pending.current||suspended)return;
     const current=action;
     pending.current=true;setBusy(true);setFault(null);
     try{
@@ -242,11 +251,11 @@ export function TransfersPage({user}:{user:SessionUser}){
       {writable&&<div className="transfer-actions">
         {detail.status==='PENDIENTE'&&(admin||assigned===detail.originBranchId)&&<>
           <ArticoButton disabled={busy} onClick={()=>toForm(detail)}>{l.edit}</ArticoButton>
-          <ArticoButton disabled={busy} variant="danger" onClick={()=>confirm('cancel')}>{l.cancel}</ArticoButton>
-          <ArticoButton disabled={busy} variant="primary" onClick={()=>confirm('dispatch')}>{l.dispatch}</ArticoButton>
+          <ArticoButton disabled={busy||suspended} variant="danger" onClick={()=>confirm('cancel')}>{l.cancel}</ArticoButton>
+          <ArticoButton disabled={busy||suspended} variant="primary" onClick={()=>confirm('dispatch')}>{l.dispatch}</ArticoButton>
         </>}
         {detail.status==='EN_TRANSITO'&&(admin||assigned===detail.destinationBranchId)&&
-          <ArticoButton disabled={busy} variant="primary" onClick={()=>confirm('receive')}>{l.receive}</ArticoButton>}
+          <ArticoButton disabled={busy||suspended} variant="primary" onClick={()=>confirm('receive')}>{l.receive}</ArticoButton>}
       </div>}
       <ConfirmDialog open={action!==null} title={l.confirmTitle} message={action?l[actionHint[action]]:''}
         confirmLabel={action?l[action]:undefined} variant={action==='cancel'?'danger':'warning'} loading={busy}
