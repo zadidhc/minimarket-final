@@ -51,7 +51,11 @@
 /* The document field owns the WebKit intrinsic size of its native controls. */
 .entry-doc{display:grid;grid-template-columns:minmax(5.75rem,.8fr) minmax(0,1fr);gap:8px;min-inline-size:0}
 .entry-doc > :is(select,input){min-inline-size:0;inline-size:100%;max-inline-size:100%}
-.entry-head-grid :is(.standard-field,.standard-field-control,select,input){min-width:0;max-width:100%}
+/* WebKit's native painted select may overflow at 320px when its supplier text is long.
+   Only replace the chevron; the underlying select retains its native behavior. */
+.entry-supplier-select{position:relative;min-inline-size:0}
+.entry-supplier-select #entry-supplier{appearance:none;overflow:hidden;text-overflow:ellipsis;padding-inline-end:2.375rem}
+.entry-supplier-select > .material-symbols-outlined{position:absolute;inset-inline-end:.625rem;inset-block-start:50%;transform:translateY(-50%);pointer-events:none}
 .entry-picker{padding:22px 28px 6px}
 .entry-picker-row{display:grid;grid-template-columns:1fr auto;gap:16px;align-items:stretch}
 .entry-chip{display:inline-block;margin-left:10px;padding:2px 10px;border-radius:999px;background:#e0f2fe;color:#075985;font-size:12px;font-weight:600}
