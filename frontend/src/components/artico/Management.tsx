@@ -1,5 +1,5 @@
 import { quoteReportCell } from './reportCsv';
-import {t,formatCurrency,formatCount,formatNumber,formatDate,formatCalendarDate,formatBusinessTimestamp,getDisplayCurrency} from '../../i18n';
+import {t,formatCurrency,formatNumber,formatDate,formatCalendarDate,formatBusinessTimestamp,getDisplayCurrency} from '../../i18n';
 import { useEffect, useState, type ReactNode } from 'react';
 import { authHeader, notifySessionExpired } from '../../auth/session';
 import { Symbol } from './ArticoShell';
@@ -86,8 +86,7 @@ export function AdminPage({path,data,branch,navigate}:{path:string;data:Overview
   const [query,setQuery]=useState('');
   const [status,setStatus]=useState('');
   const [role,setRole]=useState('');
-  const [selectedRole,setSelectedRole]=useState('');
-  useEffect(()=>{setQuery('');setStatus('');setRole('');setSelectedRole('')},[path]);
+  useEffect(()=>{setQuery('');setStatus('');setRole('')},[path]);
   const search=(rows:Row[])=>rows.filter(r=>(!query||Object.values(r).some(v=>s(v).toLowerCase().includes(query.toLowerCase())))&&(!status||r.status===status)&&(!role||r.role===role));
   if(path==='/dashboard')return <Dashboard data={data} navigate={navigate}/>;
   if(path==='/usuarios')return <>
@@ -95,30 +94,6 @@ export function AdminPage({path,data,branch,navigate}:{path:string;data:Overview
     <div className="artico-filters"><label>{t("Buscar")}<input placeholder={t("Usuario o nombre")} value={query} onChange={e=>setQuery(e.target.value)}/></label><label>{t("Rol")}<select value={role} onChange={e=>setRole(e.target.value)}><option value="">{t("Todos")}</option>{data.roles.map(r=><option key={s(r.id)} value={s(r.name)}>{t(s(r.name))}</option>)}</select></label><label>{t("Estado")}<select value={status} onChange={e=>setStatus(e.target.value)}><option value="">{t("Todos")}</option><option value="ACTIVO">{t('ACTIVO')}</option><option value="INACTIVO">{t('INACTIVO')}</option></select></label></div>
     <GridTable rows={search(data.users)} cols={[...cols(['username','Usuario'],['name','Nombre'],['branch','Sucursal'],['role','Rol']),statusCol,...cols(['created_by','Registrado por'])]}/>
   </>;
-  if(path==='/roles'){
-    const item=data.roles.find(r=>r.id===selectedRole)||data.roles[0];
-    const permissions=Array.isArray(item?.permissions)?item.permissions as Row[]:[];
-    return <>
-      <Title title="Roles y permisos" text="Consulta la matriz de acceso de cada rol del minimarket."/>
-      <div className="artico-roles">
-        <div role="group" aria-label={t('Roles disponibles')}>
-          {data.roles.map(role=>{
-            const selected=item?.id===role.id;
-            const users=formatCount(n(role.user_count),'{count} usuario','{count} usuarios');
-            const count=Array.isArray(role.permissions)?role.permissions.length:0;
-            const grants=formatCount(count,'{count} permiso','{count} permisos');
-            return <button key={s(role.id)} type="button" className={'artico-role-card'+(selected?' selected':'')}
-              aria-pressed={selected} aria-controls="role-permissions" onClick={()=>setSelectedRole(s(role.id))}>
-              <div><strong>{t(s(role.name))}</strong><small>{users} · {grants}</small></div><Status value={role.status}/>
-            </button>;
-          })}
-        </div>
-        <Panel id="role-permissions" title={t('Permisos:')+' '+t(s(item?.name))} sub={t('Operaciones asignadas al rol')}>
-          <GridTable rows={permissions} cols={[...cols(['name','Permiso'],['description','Descripción']),{key:'granted',label:'Acceso',render:()=><Status value="ACTIVO"/>}]}/>
-        </Panel>
-      </div>
-    </>;
-  }
   if(path==='/sucursales')return <><Title title={t("Sucursales")} text={t("Locales, establecimientos, ubigeo y configuración tributaria.")}/><div className="artico-filters"><label>{t("Buscar")}<input value={query} placeholder={t("Código o nombre")} onChange={e=>setQuery(e.target.value)}/></label><label>{t("Estado")}<select value={status} onChange={e=>setStatus(e.target.value)}><option value="">{t("Todos")}</option><option value="ACTIVA">{t('ACTIVA')}</option><option value="INACTIVA">{t('INACTIVA')}</option></select></label></div><GridTable rows={search(data.branches.filter(r=>!branch||r.id===branch))} cols={[...cols(['code','Código'],['name','Nombre'],['address','Dirección'],['district','Distrito'],['establishment_code','Estab. SUNAT'],['tax_configuration','Configuración']),statusCol]}/></>;
   if(path==='/negocio')return <><Title title={t("Negocio")} text={t("Información registrada del negocio y sus datos tributarios.")}/><Panel title={t("Información general")}><dl className="artico-detail-grid">{cols(['trade_name','Nombre comercial'],['legal_name','Razón social'],['ruc','RUC'],['tax_address','Domicilio fiscal'],['tax_regime','Régimen tributario'],['phone','Teléfono'],['email','Correo']).map(f=><div key={f.key}><dt>{t(f.label)}</dt><dd>{s(data.business?.[f.key])}</dd></div>)}</dl></Panel></>;
   if(path==='/cajas')return <><Title title={t("Cajas")} text={t("Consulta las cajas registradoras, sus turnos y series de comprobantes.")}/><div className="artico-register-grid">{data.registers.map(r=><article className="artico-panel artico-register-card" key={s(r.id)}><div className="artico-register-head"><div><h2>{s(r.name)}</h2><p><span className="code-text">{s(r.code)}</span> · {s(r.branch)}</p></div><Status value={r.status}/></div><div className="artico-register-shift"><span>{t("Turno")}</span><Status value={r.open?'ABIERTO':'CERRADO'}/></div></article>)}</div>{!data.registers.length&&<div className="artico-panel artico-empty"><Symbol name="inbox"/><p>{t("Sin registros para esta consulta.")}</p></div>}<Panel title={t("Series por sucursal")}><GridTable rows={data.series} cols={[...cols(['branch','Sucursal'],['receipt_type','Tipo'],['series','Serie'],['last_number','Último número']),{key:'is_active',label:'Estado',render:r=><Status value={r.is_active?'ACTIVA':'INACTIVA'}/>} ]}/></Panel></>;

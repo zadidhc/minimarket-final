@@ -1,3 +1,6 @@
+import { RoleAccessService } from './modules/roles/application/RoleAccessService.js';
+import { PrismaRoleAccess } from './modules/roles/infrastructure/PrismaRoleAccess.js';
+import { createRoleAccessRouter, roleAccessErrorHandler } from './modules/roles/infrastructure/roleAccessRoutes.js';
 import { createTransferRouter, transferErrorHandler } from './modules/transfers/infrastructure/transferRoutes.js';
 import { PrismaTransfers } from './modules/transfers/infrastructure/PrismaTransfers.js';
 import { TransferService } from './modules/transfers/application/TransferService.js';
@@ -78,7 +81,12 @@ export function createApp(repo?: CatalogRepository, auth?: AuthService, receipts
     const prisma = getPrismaClient();
     return new SaleService(new PrismaSaleRepository(prisma), new PrismaTransactionManager(prisma));
   }));
+  app.use('/api', createRoleAccessRouter(() => {
+    if (!usesPrisma()) throw new HttpError(503, 'ROLE_ACCESS_REQUIRES_POSTGRES');
+    return new RoleAccessService(new PrismaRoleAccess(getPrismaClient()));
+  }));
   app.use(authErrorHandler);
+  app.use(roleAccessErrorHandler);
   app.use(salesErrorHandler);
   app.use(cashShiftErrorHandler);
   app.use(transferErrorHandler);

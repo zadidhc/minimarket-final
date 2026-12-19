@@ -1,0 +1,12 @@
+.role-access-workspace,.role-access-form,.role-access-permissions{min-width:0}
+.role-access-form h2{margin:0;font-size:1.125rem;overflow-wrap:anywhere}
+.role-access-form p{margin:.2rem 0}
+.role-access-permissions{margin:0;padding:0;border:0}
+.role-access-permissions legend{font-weight:700;margin-bottom:.5rem}
+.role-access-permission{padding:.5rem 0;border-block-start:1px solid var(--artico-border,#cbd5e1)}
+.role-access-grant,.role-access-fixed{display:flex;min-height:44px;align-items:center;gap:.75rem;overflow-wrap:anywhere}
+.role-access-fixed{justify-content:space-between;flex-wrap:wrap}
+.role-access-grant input{margin:.3rem;flex:none;inline-size:1.125rem;block-size:1.125rem;accent-color:#0369a1}
+.role-access-grant input:focus-visible{outline:2px solid #0369a1;outline-offset:3px}
+.role-access-permission small{display:block;color:#475569}
+.role-access-permission strong{font-weight:600}
