@@ -1,3 +1,6 @@
+import { InventoryControlService } from './modules/inventory/application/InventoryControlService.js';
+import { PrismaInventoryControl } from './modules/inventory/infrastructure/PrismaInventoryControl.js';
+import { createInventoryControlRouter, inventoryControlErrorHandler } from './modules/inventory/infrastructure/inventoryRoutes.js';
 import { createTransferRouter, transferErrorHandler } from './modules/transfers/infrastructure/transferRoutes.js';
 import { PrismaTransfers } from './modules/transfers/infrastructure/PrismaTransfers.js';
 import { TransferService } from './modules/transfers/application/TransferService.js';
@@ -78,7 +81,12 @@ export function createApp(repo?: CatalogRepository, auth?: AuthService, receipts
     const prisma = getPrismaClient();
     return new SaleService(new PrismaSaleRepository(prisma), new PrismaTransactionManager(prisma));
   }));
+  app.use('/api', createInventoryControlRouter(() => {
+    if (!usesPrisma()) throw new HttpError(503, 'Los movimientos de inventario requieren PostgreSQL.');
+    return new InventoryControlService(new PrismaInventoryControl(getPrismaClient()));
+  }));
   app.use(authErrorHandler);
+  app.use(inventoryControlErrorHandler);
   app.use(salesErrorHandler);
   app.use(cashShiftErrorHandler);
   app.use(transferErrorHandler);
