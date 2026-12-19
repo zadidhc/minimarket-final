@@ -1,0 +1,110 @@
+import {useEffect,useRef,useState} from 'react';
+import {getLocale,t,formatBusinessTimestamp,formatNumber} from '../../i18n';
+import {authHeader,notifySessionExpired} from '../../auth/session';
+import {ArticoButton,StatusBadge} from './Controls';
+import {FormField} from '../ui/FormComponents';
+import {ConfirmDialog} from '../ui/ConfirmDialog';
+
+export type SaleCustomer={id:string;type:string;number:string;name:string};
+export type SaleHead={id:string;number:string;status:'PENDIENTE'|'CANCELADA'|'COMPLETADA';customer:SaleCustomer|null;occurredAt:string;subtotal:string;vat:string;total:string};
+export type SaleDetail=SaleHead&{
+ items:{id:string;productId:string;code:string;name:string;unitOfMeasure:string;quantity:string;unitPrice:string;unitDiscount:string;total:string}[];
+ receipt:null|{type:'BOLETA'|'FACTURA';series:string;number:string;date:string;status:string};
+ payments:{method:string;amount:string;cashReceived:string|null;change:string|null}[];
+};
+export type CashTurn={shift:null|{id:string;registerId:string;branchId:string;status:string}};
+export async function sendSale<T>(url:string,method:string,body?:unknown):Promise<T>{
+ const r=await fetch(url,{method,headers:{...authHeader(),'Content-Type':'application/json'},body:body===undefined?undefined:JSON.stringify(body)});
+ if(r.status===401)notifySessionExpired();
+ const data=await r.json();
+ if(!r.ok)throw new Error(data.error||'No se pudo completar la operación.');
+ return data as T;
+}
+
+const methods=['EFECTIVO','YAPE','PLIN','TARJETA'] as const;
+type Method=typeof methods[number];
+type PaymentDraft={id:number;method:Method;amount:string;cashReceived:string;verified:boolean};
+const methodLabels:Record<string,string>={EFECTIVO:'Efectivo',YAPE:'Yape',PLIN:'Plin',TARJETA:'Tarjeta'};
+export const pen=(amount:string|number)=>new Intl.NumberFormat(getLocale()==='en'?'en-PE':'es-PE',{style:'currency',currency:'PEN'}).format(Number(amount));
+const normalize=(v:string)=>v.trim().replace(',','.');
+const moneyCents=(v:string)=>{
+ const normalized=normalize(v);
+ if(!/^\d{1,10}(?:\.\d{1,2})?$/.test(normalized))return null;
+ const [unit,dec='']=normalized.split('.');
+ return Number(unit)*100+Number(dec.padEnd(2,'0'));
+};
+const centsText=(n:number)=>`${Math.trunc(n/100)}.${String(n%100).padStart(2,'0')}`;
+function draftPayment(id:number,amount=''):PaymentDraft{
+ return {id,method:'EFECTIVO',amount,cashReceived:amount,verified:false};
+}
+
+export function SaleCheckout({sale,busy,onEdit,onCancel,onConfirm,error}:{sale:SaleDetail;busy:boolean;onEdit:()=>void;onCancel:()=>void;
+ onConfirm:(input:unknown)=>Promise<void>;error:string}){
+ const [receipt,setReceipt]=useState<'BOLETA'|'FACTURA'>('BOLETA');
+ const [payments,setPayments]=useState<PaymentDraft[]>(()=>[draftPayment(1,sale.total)]);
+ const [confirm,setConfirm]=useState(false),[message,setMessage]=useState('');
+ const lastId=useRef(1),heading=useRef<HTMLHeadingElement>(null);
+ useEffect(()=>heading.current?.focus(),[]);
+ const patch=(id:number,fields:Partial<PaymentDraft>)=>setPayments(rows=>rows.map(row=>row.id===id?{...row,...fields}:row));
+ const total=moneyCents(sale.total)??0, applied=payments.reduce((sum,row)=>sum+(moneyCents(row.amount)??0),0);
+ function validate(){
+  if(payments.some(row=>{const n=moneyCents(row.amount);return n===null||n<=0||n>9999999999;}))return 'Cada pago requiere un importe positivo de hasta dos decimales.';
+  if(applied!==total)return 'Los importes aplicados deben cubrir exactamente el total.';
+  if(payments.some(row=>row.method==='EFECTIVO'&&((moneyCents(row.cashReceived)??-1)<(moneyCents(row.amount)??0)||(moneyCents(row.cashReceived)??0)>9999999999)))return 'El efectivo recibido debe cubrir el importe aplicado.';
+  if(payments.some(row=>row.method!=='EFECTIVO'&&!row.verified))return 'Confirma el cobro electrónico en el medio de pago antes de registrarlo.';
+  if(receipt==='FACTURA'&&sale.customer?.type!=='RUC')return 'Una factura exige un cliente con RUC válido.';
+  if(receipt==='BOLETA'&&total>70000&&!sale.customer)return 'Identifica al cliente para una boleta que supera S/ 700.';
+  return '';
+ }
+ return <section className="artico-panel sale-checkout-panel">
+  <div className="artico-panel-heading"><div><h2 ref={heading} tabIndex={-1} className="sale-cart-heading">{t('Cobro y comprobante')}</h2><p>{t('Venta')} #{sale.number} · {t('Borrador guardado')}</p></div></div>
+  <ul className="sale-checkout-items">{sale.items.map(item=><li key={item.id}><span>{item.name} × {formatNumber(item.quantity,{maximumFractionDigits:3})}</span><strong>{pen(item.total)}</strong></li>)}</ul>
+  <dl className="sale-checkout-totals"><div><dt>{t('Subtotal sin IGV')}</dt><dd>{pen(sale.subtotal)}</dd></div><div><dt>{t('IGV')}</dt><dd>{pen(sale.vat)}</dd></div><div><dt>{t('Total')}</dt><dd><strong>{pen(sale.total)}</strong></dd></div></dl>
+  <p>{t('Cliente')}: {sale.customer?<>{sale.customer.name} · {sale.customer.type} {sale.customer.number}</>:t('Sin identificar')}</p>
+  <FormField id="sale-receipt-type" label="Tipo de comprobante" required>{props=><select {...props} value={receipt} disabled={busy} onChange={e=>{setMessage('');setReceipt(e.target.value as typeof receipt)}}><option value="BOLETA">{t('Boleta')}</option><option value="FACTURA">{t('Factura')}</option></select>}</FormField>
+  <p className="sale-checkout-note">{t('Se registrará un comprobante interno pendiente, no una emisión electrónica.')}</p>
+  <h3>{t('Pagos')}</h3>
+  <p>{t('Registra pagos que ya verificaste fuera del sistema. El sistema no procesa cobros electrónicos.')}</p>
+  {payments.map((p,i)=><fieldset key={p.id} className="sale-payment" disabled={busy}>
+   <legend>{t('Pago')} {i+1}</legend>
+   <div className="sale-payment-fields">
+    <FormField id={'sale-method-'+p.id} label="Medio de pago" required>{props=><select {...props} value={p.method} onChange={e=>patch(p.id,{method:e.target.value as Method,verified:false,cashReceived:''})}>{methods.map(v=><option key={v} value={v}>{t(methodLabels[v]!)}</option>)}</select>}</FormField>
+    <FormField id={'sale-applied-'+p.id} label="Importe aplicado (PEN)" required>{props=><input {...props} type="text" inputMode="decimal" value={p.amount} onChange={e=>patch(p.id,{amount:e.target.value,verified:false})}/>}</FormField>
+    {p.method==='EFECTIVO'?<FormField id={'sale-cash-'+p.id} label="Efectivo recibido (PEN)" required>{props=><input {...props} type="text" inputMode="decimal" value={p.cashReceived} onChange={e=>patch(p.id,{cashReceived:e.target.value})}/>}</FormField>:
+      <label className="sale-verified"><input type="checkbox" checked={p.verified} onChange={e=>patch(p.id,{verified:e.target.checked})}/>{t('Verifiqué el cobro y su importe en el medio de pago.')}</label>}
+   </div>
+   {p.method==='EFECTIVO'&&<p>{t('Vuelto')}: {pen(Math.max(0,(moneyCents(p.cashReceived)??0)-(moneyCents(p.amount)??0))/100)}</p>}
+   {payments.length>1&&<ArticoButton compact icon="delete" onClick={()=>setPayments(rows=>rows.filter(row=>row.id!==p.id))}>{t('Quitar pago')} {i+1}</ArticoButton>}
+  </fieldset>)}
+  <div className="sale-checkout-actions">
+   <ArticoButton compact icon="add" disabled={busy||payments.length>=12} onClick={()=>setPayments(rows=>[...rows,draftPayment(++lastId.current,applied<total?centsText(total-applied):'')])}>{t('Agregar pago')}</ArticoButton>
+   <span role="status">{applied>total?t('Exceso aplicado'):t('Pendiente por cubrir')}: {pen(Math.abs(total-applied)/100)}</span>
+  </div>
+  {message&&<p role="alert" className="alert">{t(message)}</p>}{error&&<p role="alert" className="alert">{t(error)}</p>}
+  <div className="sale-checkout-actions">
+   <ArticoButton disabled={busy} icon="edit" onClick={onEdit}>{t('Editar borrador')}</ArticoButton>
+   <ArticoButton disabled={busy} icon="delete" variant="danger" onClick={onCancel}>{t('Cancelar venta')}</ArticoButton>
+   <ArticoButton disabled={busy} icon="check" variant="primary" onClick={()=>{const issue=validate();setMessage(issue);if(!issue)setConfirm(true)}}>{t('Confirmar venta')}</ArticoButton>
+  </div>
+  <ConfirmDialog open={confirm} title="Confirmar venta" message={t('Se registrarán los pagos, se descontará el inventario y se guardará el comprobante interno. Esta acción no se puede deshacer.')}
+    loading={busy} onCancel={()=>setConfirm(false)} onConfirm={()=>{setConfirm(false);void onConfirm({receiptType:receipt,payments:payments.map(row=>row.method==='EFECTIVO'?
+      {method:row.method,amount:normalize(row.amount),cashReceived:normalize(row.cashReceived)}:{method:row.method,amount:normalize(row.amount),verified:row.verified})})}}/>
+ </section>;
+}
+
+export function SaleOutcome({sale,onBack}:{sale:SaleDetail;onBack:()=>void}){
+ const heading=useRef<HTMLHeadingElement>(null);
+ useEffect(()=>heading.current?.focus(),[]);
+ return <section className="artico-panel sale-checkout-panel">
+  <h2 ref={heading} tabIndex={-1} className="sale-cart-heading">{t('Venta')} #{sale.number}</h2>
+  <StatusBadge value={sale.status}/>
+  <p>{formatBusinessTimestamp(sale.occurredAt)} · {t('Total')}: {pen(sale.total)}</p>
+  {sale.receipt&&<div>
+   <h3>{t('Comprobante interno')}</h3>
+   <p>{t(sale.receipt.type==='FACTURA'?'Factura':'Boleta')} {sale.receipt.series}-{sale.receipt.number.padStart(8,'0')} · <StatusBadge value={sale.receipt.status}/></p>
+   <p>{t('Documento interno. No acredita emisión electrónica.')}</p>
+  </div>}
+  {sale.payments.length>0&&<><h3>{t('Pagos')}</h3><ul>{sale.payments.map((p,i)=><li key={i}>{t(methodLabels[p.method]??p.method)}: {pen(p.amount)}{p.change!==null?' · '+t('Vuelto')+': '+pen(p.change):''}</li>)}</ul></>}
+  <ArticoButton icon="add" variant="primary" onClick={onBack}>{t('Nueva venta')}</ArticoButton>
+ </section>;
+}

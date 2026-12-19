@@ -56,11 +56,11 @@ test('catalog Add and cart plus share the same maximum and invalid-quantity rule
  let cart=cartReducer(initialCart,{type:'add',product});
  assert.equal(cartIncreaseBlockReason(0),null);
  assert.equal(cartIncreaseBlockReason(null),'invalid');
- assert.equal(cartIncreaseBlockReason(quantityMilli('99998','LTR')),null);
- assert.equal(cartIncreaseBlockReason(quantityMilli('99998,5','LTR')),'limit');
- cart=cartReducer(cart,{type:'quantity',id:product.id,value:'99998'});
+ assert.equal(cartIncreaseBlockReason(quantityMilli('9998','LTR')),null);
+ assert.equal(cartIncreaseBlockReason(quantityMilli('9999,5','LTR')),'limit');
+ cart=cartReducer(cart,{type:'quantity',id:product.id,value:'9998'});
  cart=cartReducer(cart,{type:'add',product});
- assert.equal(cart.items[0].quantity,'99999');
+ assert.equal(cart.items[0].quantity,'9999');
  assert.equal(cartIncreaseBlockReason(quantityMilli(cart.items[0].quantity,'LTR')),'limit');
  assert.equal(cartReducer(cart,{type:'add',product}),cart);
  assert.deepEqual(cartReducer(cart,{type:'step',id:product.id,delta:1}),cart);

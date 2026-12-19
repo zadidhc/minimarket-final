@@ -11,9 +11,9 @@ export function effectivePriceCents(p:SaleCatalogProduct,now=Date.now()):number|
   if(!Number.isFinite(regular)||regular<=0||regular>9999.99||Math.abs(regular*100-Math.round(regular*100))>1e-6)return null;
   return Math.round((hasActivePromotion(p,now)?Number(p.promotionalPrice):regular)*100);
 }
-const CART_QUANTITY_MAX=99999;
+const CART_QUANTITY_MAX=9999.999;
 const MILLI_PER_UNIT=1000;
-export const CART_QUANTITY_MAX_MILLI=CART_QUANTITY_MAX*MILLI_PER_UNIT;
+export const CART_QUANTITY_MAX_MILLI=9_999_999;
 
 /** A product added from the catalog and a cart increment follow the same quantity rule. */
 export function cartIncreaseBlockReason(milli:number|null):'invalid'|'limit'|null{
@@ -22,7 +22,7 @@ export function cartIncreaseBlockReason(milli:number|null):'invalid'|'limit'|nul
 }
 export function quantityMilli(text:string,unit:string):number|null{
   const clean=text.trim().replace(',','.');
-  if(!/^\d{1,5}(\.\d{1,3})?$/.test(clean))return null;
+  if(!/^\d{1,4}(\.\d{1,3})?$/.test(clean))return null;
   const amount=Number(clean);
   if(!Number.isFinite(amount)||amount<=0||amount>CART_QUANTITY_MAX||(unit==='NIU'&&!Number.isInteger(amount)))return null;
   return Math.round(amount*MILLI_PER_UNIT);
@@ -33,7 +33,7 @@ export function lineCents(priceCents:number,milli:number):number{
 
 export type CartItem={product:SaleCatalogProduct;quantity:string;cents:number;regularCents:number};
 type CartState={items:CartItem[];removed:{item:CartItem;index:number}|null};
-type CartAction={type:'add';product:SaleCatalogProduct}|{type:'quantity';id:string;value:string}|{type:'step';id:string;delta:1|-1}|{type:'remove';id:string}|{type:'undo'|'dismiss'|'clear'};
+type CartAction={type:'add';product:SaleCatalogProduct}|{type:'quantity';id:string;value:string}|{type:'step';id:string;delta:1|-1}|{type:'remove';id:string}|{type:'undo'|'dismiss'|'clear'}|{type:'restore';items:CartItem[]};
 export const initialCart:CartState={items:[],removed:null};
 const quantityText=(milli:number)=>String(milli/1000);
 export function cartReducer(state:CartState,action:CartAction):CartState{
@@ -69,6 +69,7 @@ export function cartReducer(state:CartState,action:CartAction):CartState{
   }
   case 'dismiss':return {...state,removed:null};
   case 'clear':return initialCart;
+  case 'restore':return {items:action.items,removed:null};
  }
 }
 export function cartSummary(items:CartItem[]){
