@@ -1,4 +1,4 @@
-import { quoteReportCell } from './reportCsv';
+import { ReportsPage } from './ReportsPage';
 import {t,formatCurrency,formatCount,formatNumber,formatDate,formatCalendarDate,formatBusinessTimestamp,getDisplayCurrency} from '../../i18n';
 import { useEffect, useState, type ReactNode } from 'react';
 import { authHeader, notifySessionExpired } from '../../auth/session';
@@ -77,11 +77,6 @@ export function Dashboard({data,navigate}:{data:Overview;navigate:(s:string)=>vo
 }
 const statusCol={key:'status',label:'Estado',render:(r:Row)=><Status value={r.status}/>};
 const cols=(...fields:[string,string][])=>fields.map(([key,label])=>({key,label}));
-function downloadCSV(rows:Row[],fields:{key:string;label:string}[],filename='ventas-del-dia.csv'){
-  const csv='\uFEFF'+[fields.map(f=>quoteReportCell(t(f.label))).join(';'),...rows.map(r=>fields.map(f=>quoteReportCell(r[f.key])).join(';'))].join('\r\n');
-  const url=URL.createObjectURL(new Blob([csv],{type:'text/csv;charset=utf-8'}));
-  const a=document.createElement('a');a.href=url;a.download=filename;a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);
-}
 export function AdminPage({path,data,branch,navigate}:{path:string;data:Overview;branch:string;navigate:(s:string)=>void}){
   const [query,setQuery]=useState('');
   const [status,setStatus]=useState('');
@@ -122,32 +117,7 @@ export function AdminPage({path,data,branch,navigate}:{path:string;data:Overview
   if(path==='/sucursales')return <><Title title={t("Sucursales")} text={t("Locales, establecimientos, ubigeo y configuración tributaria.")}/><div className="artico-filters"><label>{t("Buscar")}<input value={query} placeholder={t("Código o nombre")} onChange={e=>setQuery(e.target.value)}/></label><label>{t("Estado")}<select value={status} onChange={e=>setStatus(e.target.value)}><option value="">{t("Todos")}</option><option value="ACTIVA">{t('ACTIVA')}</option><option value="INACTIVA">{t('INACTIVA')}</option></select></label></div><GridTable rows={search(data.branches.filter(r=>!branch||r.id===branch))} cols={[...cols(['code','Código'],['name','Nombre'],['address','Dirección'],['district','Distrito'],['establishment_code','Estab. SUNAT'],['tax_configuration','Configuración']),statusCol]}/></>;
   if(path==='/negocio')return <><Title title={t("Negocio")} text={t("Información registrada del negocio y sus datos tributarios.")}/><Panel title={t("Información general")}><dl className="artico-detail-grid">{cols(['trade_name','Nombre comercial'],['legal_name','Razón social'],['ruc','RUC'],['tax_address','Domicilio fiscal'],['tax_regime','Régimen tributario'],['phone','Teléfono'],['email','Correo']).map(f=><div key={f.key}><dt>{t(f.label)}</dt><dd>{s(data.business?.[f.key])}</dd></div>)}</dl></Panel></>;
   if(path==='/cajas')return <><Title title={t("Cajas")} text={t("Consulta las cajas registradoras, sus turnos y series de comprobantes.")}/><div className="artico-register-grid">{data.registers.map(r=><article className="artico-panel artico-register-card" key={s(r.id)}><div className="artico-register-head"><div><h2>{s(r.name)}</h2><p><span className="code-text">{s(r.code)}</span> · {s(r.branch)}</p></div><Status value={r.status}/></div><div className="artico-register-shift"><span>{t("Turno")}</span><Status value={r.open?'ABIERTO':'CERRADO'}/></div></article>)}</div>{!data.registers.length&&<div className="artico-panel artico-empty"><Symbol name="inbox"/><p>{t("Sin registros para esta consulta.")}</p></div>}<Panel title={t("Series por sucursal")}><GridTable rows={data.series} cols={[...cols(['branch','Sucursal'],['receipt_type','Tipo'],['series','Serie'],['last_number','Último número']),{key:'is_active',label:'Estado',render:r=><Status value={r.is_active?'ACTIVA':'INACTIVA'}/>} ]}/></Panel></>;
-  return <ReportsPage data={data}/>;
-}
-function ReportsPage({data}:{data:Overview}){
-  const [tab,setTab]=useState<'sales'|'inventory'|'cash'|'receipts'>('sales');
-  const [filters,setFilters]=useState(false);const [query,setQuery]=useState('');
-  const tabs=[{id:'sales',label:'Ventas'},{id:'inventory',label:'Inventario'},{id:'cash',label:'Caja'},{id:'receipts',label:'Comprobantes'}] as const;
-  const fields=tab==='sales'?cols(['number','Venta'],['date','Fecha'],['branch','Sucursal'],['total','Total (PEN)'],['status','Estado']):(tab==='inventory'||tab==='receipts')?cols(['branch','Sucursal'],['type','Tipo'],['detail','Detalle'],['state','Estado']):cols(['code','Código'],['name','Caja'],['branch','Sucursal'],['status','Estado'],['shift','Turno']);
-  const source:Row[]=tab==='sales'?data.report:tab==='inventory'?data.alerts.filter(r=>r.type!=='Comprobante'):tab==='receipts'?data.alerts.filter(r=>r.type==='Comprobante'):data.registers.map(r=>({...r,shift:r.open?'ABIERTO':'CERRADO'}));
-  const rows=source.filter(r=>!query.trim()||Object.values(r).some(v=>s(v).toLocaleLowerCase().includes(query.trim().toLocaleLowerCase())));
-  const tableCols=fields.map(f=>f.key==='total'?{...f,label:getDisplayCurrency()==='USD'?'Total (USD referencial)':f.label,render:(r:Row)=>fmt(r.total)}:['status','state','shift'].includes(f.key)?{...f,render:(r:Row)=><Status value={r[f.key]}/>} : f);
-  return <section className="artico-reports" aria-labelledby="report-heading">
-    <div className="report-heading"><h1 id="report-heading">{t("Reportes")}</h1><button type="button" className="artico-btn report-outline" aria-expanded={filters} aria-controls={filters?'report-filters':undefined} onClick={()=>setFilters(v=>!v)}><Symbol name="tune"/>{t("Filtros")}</button></div>
-    <div className="report-tabs" role="group" aria-label={t("Tipo de reporte")}>{tabs.map(item=><button key={item.id} type="button" aria-pressed={tab===item.id} onClick={()=>{setTab(item.id);setQuery('')}}>{t(item.label)}</button>)}</div>
-    {filters&&<div className="artico-filters" id="report-filters"><SearchField label="Buscar en el reporte" value={query} onChange={setQuery} placeholder="Número, sucursal o detalle"/><button type="button" className="artico-btn" onClick={()=>setQuery('')}>{t("Limpiar")}</button></div>}
-    <div className="report-actions"><button type="button" className="artico-btn report-outline" disabled={!rows.length} onClick={()=>window.print()} title={t("Imprimir o guardar como PDF")}><Symbol name="picture_as_pdf"/>{t("Imprimir / PDF")}</button><button type="button" className="artico-primary" disabled={!rows.length} onClick={()=>downloadCSV(rows,fields,tab==='sales'?'ventas-del-dia.csv':tab==='inventory'?'alertas-inventario.csv':tab==='receipts'?'comprobantes-rechazados.csv':'cajas.csv')}><Symbol name="table_view"/>{t("CSV para Excel")}</button></div>
-    <p className="report-description">{t(tab==='sales'?"Ventas completadas hoy · últimos 200 registros":tab==='inventory'?"Alertas de stock y vencimiento":tab==='receipts'?"Comprobantes rechazados":"Estado de cajas y turnos")}</p>
-    <div className="report-desktop"><GridTable rows={rows} cols={tableCols}/></div>
-    <ul className="report-mobile-list" aria-label={t("Resultados del reporte")}>
-      {rows.map((r,i)=><li key={String(r.id??i)} className="report-record">
-      <div className="report-record-top"><strong>{tab==='sales'?t('Venta')+' '+s(r.number):(tab==='inventory'||tab==='receipts')?t(s(r.type)):s(r.code)+' — '+s(r.name)}</strong><Status value={(tab==='inventory'||tab==='receipts')?r.state:tab==='cash'?r.shift:r.status}/></div>
-      <p>{s(r.branch)}{tab==='sales'?' · '+formatBusinessTimestamp(r.date):''}</p>
-      {tab==='sales'?<strong className="report-record-total">{fmt(r.total)}</strong>:(tab==='inventory'||tab==='receipts')?<p>{s(r.detail)}</p>:<Status value={r.status}/>}</li>)}
-      {!rows.length&&<li className="artico-empty">{t("Sin registros para esta consulta.")}</li>}
-    </ul>
-    <p className="report-result-count" role="status">{formatNumber(rows.length)} {t("registros")}</p>
-  </section>;
+  return <ReportsPage branch={branch}/>;
 }
 
 export function InventoryPage({path,navigate}:ReadViewProps){

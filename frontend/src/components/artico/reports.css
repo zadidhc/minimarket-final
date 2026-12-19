@@ -1,0 +1,18 @@
+.operational-reports{min-inline-size:0}
+.operational-reports .report-tabs{flex-wrap:wrap}
+.operational-reports .report-tabs button{white-space:normal;flex:1 1 6.5rem}
+.operational-reports .report-query{padding:clamp(12px,2vw,20px);min-inline-size:0}
+.operational-reports .report-filter-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,10rem),1fr));align-items:start;gap:12px}
+.operational-reports .standard-field,.operational-reports .standard-field :is(input,select){min-inline-size:0;max-inline-size:100%}
+.operational-reports .report-scope-hint{font-size:.875rem;color:#334155;margin-block:0 10px}
+.operational-reports .report-actions{flex-wrap:wrap;align-items:center;gap:8px}
+.operational-reports .report-actions button{white-space:normal;max-inline-size:100%}
+.operational-reports .report-actions [role=status]{overflow-wrap:anywhere}
+.operational-reports .report-desktop .entry-table{max-inline-size:100%;overflow-x:auto}
+.operational-reports .report-desktop table{min-inline-size:100%;width:max-content}
+.operational-reports .report-desktop :is(th,td){min-inline-size:5rem;max-inline-size:18rem;white-space:normal;overflow-wrap:anywhere}
+.operational-reports .report-record dl{display:grid;gap:7px;margin:0}
+.operational-reports .report-record dl div{display:grid;grid-template-columns:minmax(0,.88fr) minmax(0,1.12fr);gap:8px}
+.operational-reports .report-record dt{color:#334155;font-size:.875rem}
+.operational-reports .report-record dd{margin:0;overflow-wrap:anywhere;font-weight:500}
+.operational-reports .report-record dd .artico-status{white-space:normal}

@@ -34,6 +34,10 @@ import { PrismaTransactionManager } from './shared/infrastructure/prisma/PrismaT
 import { createCashShiftRouter, cashShiftErrorHandler } from './modules/cash/infrastructure/cashShiftRoutes.js';
 import { PrismaCashShiftService } from './modules/cash/infrastructure/PrismaCashShiftService.js';
 
+import { createReportRouter, reportErrorHandler } from './modules/reports/infrastructure/reportRoutes.js';
+import { PrismaReports } from './modules/reports/infrastructure/PrismaReports.js';
+import { Reports } from './modules/reports/application/Reports.js';
+
 export function createApp(repo?: CatalogRepository, auth?: AuthService, receipts?: StockReceiptService, users?: UserAccountService): Express {
   const app = express();
   app.disable('x-powered-by');
@@ -53,6 +57,7 @@ export function createApp(repo?: CatalogRepository, auth?: AuthService, receipts
     if (!usesPrisma()) throw new HttpError(503, 'Las consultas operativas requieren PostgreSQL.');
     return new PrismaManagementReadRepository(getPrismaClient());
   }, usesPrisma));
+  app.use('/api', createReportRouter(() => new Reports(new PrismaReports(getPrismaClient())), usesPrisma));
   app.use('/api', createOrganizationRouter(() => {
     if (!usesPrisma()) throw new HttpError(503, 'La configuración requiere PostgreSQL.');
     return new PrismaOrganizationRepository(getPrismaClient());
@@ -78,6 +83,7 @@ export function createApp(repo?: CatalogRepository, auth?: AuthService, receipts
     const prisma = getPrismaClient();
     return new SaleService(new PrismaSaleRepository(prisma), new PrismaTransactionManager(prisma));
   }));
+  app.use(reportErrorHandler);
   app.use(authErrorHandler);
   app.use(salesErrorHandler);
   app.use(cashShiftErrorHandler);
