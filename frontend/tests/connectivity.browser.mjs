@@ -207,3 +207,59 @@ test('lost sale and cash close acknowledgments reconcile without repeating eithe
 
  }finally{await context.close();await browser.close()}
 });
+
+test('inventory preview persists no write and its offline confirmation remains cancelable',{skip:!baseURL||!password,timeout:90_000},async()=>{
+ const browser=await routes[engine].launch(opts);
+ const context=await browser.newContext({baseURL,viewport:{width:390,height:844}});
+ try{
+  const page=await context.newPage();
+  page.setDefaultTimeout(12_000);
+  await page.goto('/login');
+  await page.locator('#login-username').fill('almacenero');await page.locator('#login-password').fill(password);
+  await page.locator('form button[type=submit]').click();await page.locator('.workspace-shell').waitFor();
+  const owner=await page.evaluate(()=>JSON.parse(sessionStorage.getItem('minimarket.session')).token);
+  const headers={Authorization:'Bearer '+owner};
+  const path='/api/workspace/inventory';
+  const products=await (await context.request.get(path+'/movements/catalog',{headers})).json();
+  let product;
+  for(const row of products){
+    const state=await (await context.request.get(path+'/'+row.id+'/control',{headers})).json();
+    if(!state.snapshot.tracked&&state.snapshot.active&&Number(state.snapshot.stock)===0&&Number(state.snapshot.version.move)===0){product=row;break}
+  }
+  assert.ok(product,'demo must include a product without initial stock');
+  await page.goto('/inventario/movimiento');
+  await page.locator('#inventory-product').selectOption(product.id);
+  await page.locator('#inventory-operation').selectOption('initial');
+  await page.locator('#inventory-cost').fill('5');
+  await page.locator('input[id^="inventory-qty-"]').fill('3');
+  const submit=page.locator('.inventory-control form button[type=submit]');
+  const modal=page.getByRole('dialog');
+  const confirm=modal.locator('.confirm-dialog-confirm');
+  let writes=0,previews=0;
+  page.on('request',r=>{
+    if(r.method()!=='POST')return;
+    const p=new URL(r.url()).pathname;
+    if(p===path+'/movements')writes++;
+    if(p===path+'/movements/preview')previews++;
+  });
+  await submit.click();await modal.waitFor();
+  assert.equal(previews,1);assert.equal(writes,0);
+  const guard=await page.evaluate(()=>sessionStorage.getItem('minimarket.write-guard.v1'));
+  assert.deepEqual(JSON.parse(guard??'[]'),[],'a projection is not an outstanding operation');
+  await context.setOffline(true);
+  await modal.getByText(/El envío no está disponible/).waitFor();
+  assert.equal(await confirm.isDisabled(),true);
+  await page.keyboard.press('Escape');await modal.waitFor({state:'hidden'});
+  assert.equal(writes,0);
+  await context.setOffline(false);
+  await submit.click();await modal.waitFor();
+  const write=page.waitForResponse(r=>new URL(r.url()).pathname===path+'/movements'&&r.request().method()==='POST');
+  await confirm.click();
+  const applied=await (await write).json();
+  assert.ok(applied.plan);assert.equal(Number(applied.plan.after),3);
+  assert.equal(writes,1);assert.equal(previews,2);
+  const saved=await (await context.request.get(path+'/'+product.id+'/control',{headers})).json();
+  assert.equal(Number(saved.snapshot.stock),3);
+  assert.equal(saved.history.length,1);
+ }finally{await context.close();await browser.close()}
+});
