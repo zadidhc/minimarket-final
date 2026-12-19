@@ -7,8 +7,8 @@ const password=process.env.DEV_SEED_PASSWORD;
 const engine=process.env.MINIMARKET_BROWSER_ENGINE||'chromium';
 const engines={chromium,firefox,webkit};
 const paths={
-  admin:['/dashboard','/productos','/productos/nuevo','/usuarios','/usuarios/nuevo','/roles','/sucursales','/sucursales/nuevo','/negocio','/cajas','/reportes','/proveedores','/proveedores/nuevo','/transferencias','/clientes','/clientes/nuevo'],
-  almacenero:['/almacen','/inventario','/entradas','/entradas/nueva','/precios','/proveedores','/proveedores/nuevo','/transferencias'],
+  admin:['/dashboard','/productos','/productos/nuevo','/usuarios','/usuarios/nuevo','/roles','/sucursales','/sucursales/nuevo','/negocio','/cajas','/reportes','/proveedores','/proveedores/nuevo','/transferencias','/clientes','/clientes/nuevo','/categorias','/categorias/nuevo','/inventario','/inventario/movimiento'],
+  almacenero:['/almacen','/inventario','/entradas','/entradas/nueva','/precios','/proveedores','/proveedores/nuevo','/transferencias','/categorias','/categorias/nuevo','/inventario/movimiento'],
   cajero:['/ventas/nueva','/precios','/turnos-caja','/clientes','/clientes/nuevo'],
 };
 const extra=JSON.parse(process.env.MINIMARKET_EXTRA_TEST_ROUTES||'{}');
@@ -61,7 +61,9 @@ test('workspace routes expose a visible, keyboard-operated layout in ES/EN', {sk
               const busy=page.locator('#artico-content .loading-state');
               await busy.first().waitFor({state:'hidden'});
               const isGlobalRegistry=['/proveedores','/clientes'].some(scope=>route===scope||route.startsWith(scope+'/'));
-              const expected=isGlobalRegistry?'global':role!=='admin'?'assigned':['/dashboard','/reportes','/cajas','/usuarios'].includes(route)?'filter':'global';
+              const globalCategory=route==='/categorias'||route.startsWith('/categorias/');
+              const assignedInventory=route==='/inventario'||route.startsWith('/inventario/');
+              const expected=isGlobalRegistry||globalCategory?'global':assignedInventory||role!=='admin'?'assigned':['/dashboard','/reportes','/cajas','/usuarios'].includes(route)?'filter':'global';
               // Branch options come from the API. Do not assert against a read-only interim context.
               const headingContext=page.locator('.workspace-context[data-context="'+expected+'"]');
               await headingContext.waitFor({timeout:15000});
