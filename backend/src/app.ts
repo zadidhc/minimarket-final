@@ -1,3 +1,6 @@
+import { createTransferRouter, transferErrorHandler } from './modules/transfers/infrastructure/transferRoutes.js';
+import { PrismaTransfers } from './modules/transfers/infrastructure/PrismaTransfers.js';
+import { TransferService } from './modules/transfers/application/TransferService.js';
 import { createOrganizationRouter, organizationErrorHandler } from './modules/organization/infrastructure/organizationRoutes.js';
 import { PrismaOrganizationRepository } from './modules/organization/infrastructure/PrismaOrganizationRepository.js';
 import { createManagementRouter } from './modules/organization/infrastructure/managementRoutes.js';
@@ -45,6 +48,11 @@ export function createApp(repo?: CatalogRepository, auth?: AuthService, receipts
   // Recepción de mercadería (CU-04): listado, registro, detalle, confirmación y anulación.
   app.use('/api', createStockReceiptRouter(() => receipts ?? stockReceiptService()));
   app.use('/api', createUserAccountRouter(() => users ?? userAccountService()));
+  app.use('/api', createTransferRouter(() => {
+    if (!usesPrisma()) throw new HttpError(503, 'Las transferencias requieren PostgreSQL.');
+    return new TransferService(new PrismaTransfers(getPrismaClient()));
+  }));
+  app.use(transferErrorHandler);
   app.use(authErrorHandler);
   app.use(userAccountErrorHandler);
   app.use(stockReceiptErrorHandler);

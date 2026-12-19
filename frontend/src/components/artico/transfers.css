@@ -1,0 +1,13 @@
+.transfer-page,.transfer-form,.transfer-fields,.transfer-line{min-inline-size:0}
+.transfer-fields{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:1rem}
+.transfer-fields label,.transfer-fields legend,.transfer-summary{overflow-wrap:anywhere}
+.transfer-fields input,.transfer-fields textarea,.transfer-fields select{box-sizing:border-box;inline-size:100%;min-inline-size:0}
+.transfer-line{margin:1rem 0;padding:1rem}
+.transfer-line legend{padding:0 .5rem;font-weight:600}
+.transfer-line button{margin-top:.75rem}
+.transfer-actions{display:flex;flex-wrap:wrap;gap:.75rem;margin-block:1rem}
+.transfer-expiry{display:block}
+.transfer-summary dd{margin:0}
+.transfer-summary dt{font-weight:600}
+.transfer-sr{position:absolute;block-size:1px;inline-size:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+@media(max-width:660px){.transfer-fields{grid-template-columns:minmax(0,1fr)}}
