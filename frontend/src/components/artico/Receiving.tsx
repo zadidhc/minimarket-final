@@ -131,7 +131,7 @@ function EntryList({navigate,flash,clearFlash}:{navigate:(p:string,n?:string)=>v
         </td></tr>})}</tbody>
     </table></div>}
     {!loading&&!error&&data.total>10&&<div className="artico-pagination"><button disabled={page<=1} onClick={()=>setPage(v=>v-1)}>{t("Anterior")}</button><span>{t("Página")} {page} / {pages}</span><button disabled={page>=pages} onClick={()=>setPage(v=>v+1)}>{t("Siguiente")}</button></div>}
-    <p className="report-result-count" role="status">{formatNumber(data.total)} {t("registros")}</p>
+    {!loading&&!error&&data.total>0&&<p className="report-result-count" role="status">{formatNumber(data.total)} {t("registros")}</p>}
   </>;
 }
 
