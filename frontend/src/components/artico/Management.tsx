@@ -1,3 +1,4 @@
+import {apiResult} from '../../network/apiResult';
 import {apiFetch} from '../../network/browserConnection';
 import { InventoryAlerts,InventoryHistory,InventoryMovementLink,type InventorySnapshot } from './InventoryControls';
 import { ReportsPage } from './ReportsPage';
@@ -24,9 +25,7 @@ export type Overview={
 export async function readApi<T>(url:string):Promise<T>{
   const r=await apiFetch(url,{headers:authHeader()});
   if(r.status===401)notifySessionExpired();
-  const data=await r.json();
-  if(!r.ok)throw new Error(data.error||'No se pudo consultar la información.');
-  return data as T;
+  return apiResult<T>(r,'No se pudo consultar la información. Actualiza la vista para intentarlo otra vez.');
 }
 const s=(v:unknown)=>v==null||v===''?'—':String(v);
 const n=(v:unknown)=>Number(v)||0;

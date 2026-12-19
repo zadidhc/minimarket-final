@@ -1,3 +1,4 @@
+import {apiResult} from './network/apiResult';
 import {Feedback} from './components/ui/Feedback';
 import {apiFetch} from './network/browserConnection';
 import {ProductIdentity,ProductIdentifiers,ProductPrice,ProductPhoto} from './components/artico/ProductPresentation';
@@ -49,7 +50,11 @@ function formFromProduct(p:Product):FormData{
 
 const units=[{id:'NIU',name:'Unidad',help:'Productos por pieza, botella, bolsa o paquete.'},{id:'KGM',name:'Kilogramo',help:'Productos vendidos por peso en kg.'},{id:'GRM',name:'Gramo',help:'Productos vendidos por peso en g.'},{id:'LTR',name:'Litro',help:'Productos vendidos por volumen en L.'},{id:'MLT',name:'Mililitro',help:'Productos vendidos por volumen en mL.'}];
 const toLocal=(iso:string|null)=>{if(!iso)return '';const d=new Date(iso);return Number.isNaN(d.valueOf())?'':new Date(d.getTime()-d.getTimezoneOffset()*60000).toISOString().slice(0,16)};
-const api=async<T,>(path:string,init?:RequestInit):Promise<T>=>{const r=await apiFetch(`/api${path}`,{...init,headers:{'Content-Type':'application/json',...authHeader(),...init?.headers}});if(r.status===401){notifySessionExpired();throw new Error('Tu sesión expiró. Vuelve a iniciar sesión.')}const t=await r.text();let d:{error?:string};try{d=JSON.parse(t)}catch{d={error:t}}if(!r.ok)throw new Error(d.error||`No se pudo completar la operación (HTTP ${r.status}).`);return d as T};
+const api=async<T,>(path:string,init?:RequestInit):Promise<T>=>{
+ const response=await apiFetch(`/api${path}`,{...init,headers:{'Content-Type':'application/json',...authHeader(),...init?.headers}});
+ if(response.status===401)notifySessionExpired();
+ return apiResult<T>(response,'No se pudo completar la operación de catálogo. Revisa los datos y el estado del producto.');
+};
 const isPrice=(x:string)=>/^\d+(\.\d{1,2})?$/.test(x.trim())&&Number(x)>0&&Number(x)<=9999.99;
 function validate(f:FormData,promo:boolean):Errors{
  const e:Errors={};

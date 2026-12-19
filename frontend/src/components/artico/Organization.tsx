@@ -1,3 +1,4 @@
+import {apiResult} from '../../network/apiResult';
 import {Feedback} from '../ui/Feedback';
 import {apiFetch} from '../../network/browserConnection';
 import {FormPage,FormField,FormActions} from '../ui/FormComponents';
@@ -19,9 +20,7 @@ type Geo={departments:{code:string;name:string}[];provinces:{code:string;name:st
 async function writeApi<T>(url:string,method:string,body:unknown):Promise<T>{
   const response=await apiFetch(url,{method,headers:{...authHeader(),'Content-Type':'application/json'},body:JSON.stringify(body)});
   if(response.status===401)notifySessionExpired();
-  const result=await response.json();
-  if(!response.ok)throw new Error(result.error||'No se pudo guardar.');
-  return result as T;
+  return apiResult<T>(response,'No se pudo guardar. Revisa los datos del formulario antes de continuar.');
 }
 function message(e:unknown){return e instanceof Error?e.message:'No se pudo completar la operación.'}
 function OrgError({id,error}:{id:string;error?:string}){

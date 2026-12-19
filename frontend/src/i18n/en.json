@@ -1175,5 +1175,13 @@
   "Revisa los datos del negocio": "Check the business details",
   "Revisa los datos de la sucursal": "Check the branch details",
   "Registro de usuarios actualizado": "User records updated",
-  "Revisa los datos del usuario": "Check the user details"
+  "Revisa los datos del usuario": "Check the user details",
+  "La respuesta del servidor no se pudo leer. Consulta el estado antes de repetir la operación.": "The server response could not be read. Check the current state before repeating the operation.",
+  "El servidor no pudo completar la solicitud. Consulta el estado y, si persiste, avisa al administrador.": "The server could not complete the request. Check its status and contact the administrator if the problem continues.",
+  "Tu rol no permite esta operación. Consulta al administrador.": "Your role does not allow this operation. Contact the administrator.",
+  "La información cambió o ya existe un registro equivalente. Actualiza la vista antes de continuar.": "The information changed or an equivalent record already exists. Refresh the page before continuing.",
+  "No se pudo completar la operación de catálogo. Revisa los datos y el estado del producto.": "The catalog action could not be completed. Check the product information and status.",
+  "No se pudo guardar el usuario. Revisa los datos y su estado.": "The user could not be saved. Check their information and status.",
+  "No se pudo consultar la información. Actualiza la vista para intentarlo otra vez.": "The information could not be loaded. Refresh the page to try again.",
+  "No se pudo guardar. Revisa los datos del formulario antes de continuar.": "The changes could not be saved. Check the form before continuing."
 }

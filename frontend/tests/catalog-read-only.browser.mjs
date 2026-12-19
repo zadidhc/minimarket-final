@@ -48,7 +48,7 @@ test('catalog keeps search and status, but hides write controls for a read-only 
   await table.locator('tbody tr').first().waitFor();
   assert.equal(await table.getByRole('columnheader',{name:'Acciones'}).count(),0);
   assert.equal(await table.getByRole('switch').count(),0);
-  await table.getByText('Activo',{exact:true}).first().waitFor();
+  await table.getByText(/^activo$/i).first().waitFor();
   assert.equal(await page.getByRole('button',{name:'Nuevo producto'}).count(),0);
   for(const path of ['/productos/nuevo','/productos/editar/1']){
    await page.goto(path);

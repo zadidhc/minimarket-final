@@ -1,3 +1,4 @@
+import {apiResult} from '../../network/apiResult';
 import {Feedback} from '../ui/Feedback';
 import {apiFetch} from '../../network/browserConnection';
 import {isValidPhone,PHONE_FORMAT_MESSAGE} from './contactValidation';
@@ -57,9 +58,7 @@ async function writeApi<T>(url: string, method: string, body?: unknown): Promise
     ...(body === undefined ? {} : { body: JSON.stringify(body) }),
   });
   if (response.status === 401) notifySessionExpired();
-  const result = await response.json() as { error?: string } & T;
-  if (!response.ok) throw new Error(result.error || 'No se pudo completar la operación.');
-  return result as T;
+  return apiResult<T>(response,'No se pudo guardar el usuario. Revisa los datos y su estado.');
 }
 
 function normalizeUser(row: Record<string, unknown>): UserRow {
