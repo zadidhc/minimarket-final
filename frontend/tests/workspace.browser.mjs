@@ -55,7 +55,8 @@ test('workspace routes expose a visible, keyboard-operated layout in ES/EN', {sk
               await busy.first().waitFor({state:'hidden'});
               const headingContext=page.locator('.workspace-context');
               await headingContext.waitFor();
-              const expected=role!=='admin'?'assigned':['/dashboard','/reportes','/cajas','/usuarios'].includes(route)?'filter':'global';
+              const isGlobalRegistry=['/proveedores','/clientes'].some(scope=>route===scope||route.startsWith(scope+'/'));
+              const expected=isGlobalRegistry?'global':role!=='admin'?'assigned':['/dashboard','/reportes','/cajas','/usuarios'].includes(route)?'filter':'global';
               assert.equal(await headingContext.getAttribute('data-context'),expected,role+' '+route+' context');
               assert.equal(await headingContext.getByRole('combobox').count(),expected==='filter'?1:0);
               if(route==='/productos'){

@@ -1,7 +1,7 @@
 import {t,useLocale,useCurrencyPreference} from './i18n';
 import { useEffect,useRef, useState } from 'react';
 import App from './App';
-import { clearSession, loadSession, saveSession, SESSION_EXPIRED_EVENT, type Session } from './auth/session';
+import { clearSession, loadSession, saveSession, SESSION_EXPIRED_EVENT, type Session, type SessionUser } from './auth/session';
 import { LoginPage } from './components/auth/LoginPage';
 import { ArticoShell, navFor, Symbol } from './components/artico/ArticoShell';
 import type {WorkspaceContextValue} from './components/artico/WorkspaceContext';
@@ -15,6 +15,10 @@ import { Users } from './components/artico/Users';
 import { ReceivingPage, isReceiptPath } from './components/artico/Receiving';
 import { WarehouseHome } from './components/artico/WarehouseHome';
 import { SalePreparationPage } from './components/artico/SalePreparationPage';
+import { SuppliersPage, isSupplierPath } from './components/artico/Suppliers';
+import { CustomersPage, isCustomerPath } from './components/artico/Customers';
+import { TransfersPage, TRANSFERS_PATH } from './components/artico/Transfers';
+import { CashShiftsPage } from './components/artico/CashShiftsPage';
 
 const LOGIN_PATH='/login';
 const isProductPath=(path:string)=>path==='/productos'||path==='/productos/nuevo'||/^\/productos\/editar\/[^/]+$/.test(path);
@@ -22,7 +26,16 @@ const isUserPath=(path:string)=>crudRoute('/usuarios',path).kind!=='other';
 const isBranchPath=(path:string)=>crudRoute('/sucursales',path).kind!=='other';
 const inventoryPath=(path:string)=>path==='/inventario'||detailRouteId('/inventario',path)!==null;
 const pricePath=(path:string)=>path==='/precios'||detailRouteId('/precios',path)!==null;
-const isAllowed=(role:string,path:string)=>navFor(role).some(item=>item.path===path)||(role==='ADMINISTRADOR'&&(isProductPath(path)||isUserPath(path)||isBranchPath(path)))||(role==='ALMACENERO'&&(isReceiptPath(path)||inventoryPath(path)))||((role==='ALMACENERO'||role==='CAJERO')&&pricePath(path));
+const isAllowed=(user:SessionUser,path:string)=>{
+  const role=user.role;
+  const available=navFor(role,user.permissions);
+  return available.some(item=>item.path===path)
+    || (available.some(item=>item.path==='/proveedores')&&isSupplierPath(path))
+    || (available.some(item=>item.path==='/clientes')&&isCustomerPath(path))
+    || (role==='ADMINISTRADOR'&&(isProductPath(path)||isUserPath(path)||isBranchPath(path)))
+    || (role==='ALMACENERO'&&(isReceiptPath(path)||inventoryPath(path)))
+    || ((role==='ALMACENERO'||role==='CAJERO')&&pricePath(path));
+};
 const home=(role:string)=>navFor(role)[0].path;
 
 export default function Root(){
@@ -82,7 +95,7 @@ export default function Root(){
   },[]);
   useEffect(()=>{
     if(!session&&path!==LOGIN_PATH)navigate(LOGIN_PATH,true);
-    else if(session&&!isAllowed(session.user.role,path))navigate(home(session.user.role),true);
+    else if(session&&!isAllowed(session.user,path))navigate(home(session.user.role),true);
   },[path,session]);
   useEffect(()=>{
     const expired=()=>{setPendingRoute(null);setSession(null);setData(null);setBusiness(null);setBranch('');setNotice('Tu sesión expiró. Vuelve a iniciar sesión.');navigate(LOGIN_PATH,true)};
@@ -126,7 +139,11 @@ export default function Root(){
     :mode==='filter'&&branches.length?{kind:'filter',branches,value:branch,onChange:setBranch}
     :{kind:'global',scope:mode==='catalog'?'catalog':mode==='filter'?'branches':'business'};
   return <DirtyFormContext.Provider value={dirtyForm}><ArticoShell user={session.user} business={business} path={path} navigate={navigateFromShell} onLogout={logout} context={context}>
-    {admin&&path==='/negocio'?<BusinessPage onSaved={businessSaved}/>:admin&&isBranchPath(path)?<BranchesPage path={path} navigate={navigate} onChanged={()=>setRetry(v=>v+1)}/>:admin&&isUserPath(path)?<Users path={path} navigate={navigate} currentUser={session.user} branchId={branch} onBranchChange={setBranch}/>:admin&&isProductPath(path)?<App user={session.user} onLogout={logout} pathname={path} navigate={navigate} welcome={welcome}/>:admin?loading?<div className="loading-state" role="status">{t("Consultando datos del negocio…")}</div>:error||!data?<div className="artico-panel artico-error-panel" role="alert"><Symbol name="info"/><h2>{t("No se pudo consultar el panel")}</h2><p>{t(error||'No hay información disponible.')}</p><button className="artico-primary" onClick={()=>setRetry(v=>v+1)}>{t("Reintentar")}</button><button className="artico-text-button" onClick={()=>navigate('/productos')}>{t("Ir al catálogo")}</button></div>:<AdminPage path={path} data={data} branch={branch} navigate={navigate}/>:path==='/almacen'&&session.user.role==='ALMACENERO'?<WarehouseHome navigate={navigate}/>:path==='/ventas/nueva'&&session.user.role==='CAJERO'?<SalePreparationPage/>:inventoryPath(path)&&session.user.role==='ALMACENERO'?<InventoryPage path={path} navigate={navigate}/>:isReceiptPath(path)&&session.user.role==='ALMACENERO'?<ReceivingPage path={path} navigate={navigate} branchName={session.user.branchName??''}/>:<PricesPage path={path} navigate={navigate} warehouse={session.user.role==='ALMACENERO'}/>}
+    {isAllowed(session.user,path)&&isSupplierPath(path)?<SuppliersPage path={path} navigate={navigate}/>:
+      isAllowed(session.user,path)&&isCustomerPath(path)?<CustomersPage path={path} navigate={navigate}/>:
+      isAllowed(session.user,path)&&path===TRANSFERS_PATH?<TransfersPage user={session.user}/>:
+      isAllowed(session.user,path)&&path==='/turnos-caja'?<CashShiftsPage navigate={navigateFromShell}/>:
+      admin&&path==='/negocio'?<BusinessPage onSaved={businessSaved}/>:admin&&isBranchPath(path)?<BranchesPage path={path} navigate={navigate} onChanged={()=>setRetry(v=>v+1)}/>:admin&&isUserPath(path)?<Users path={path} navigate={navigate} currentUser={session.user} branchId={branch} onBranchChange={setBranch}/>:admin&&isProductPath(path)?<App user={session.user} onLogout={logout} pathname={path} navigate={navigate} welcome={welcome}/>:admin?loading?<div className="loading-state" role="status">{t("Consultando datos del negocio…")}</div>:error||!data?<div className="artico-panel artico-error-panel" role="alert"><Symbol name="info"/><h2>{t("No se pudo consultar el panel")}</h2><p>{t(error||'No hay información disponible.')}</p><button className="artico-primary" onClick={()=>setRetry(v=>v+1)}>{t("Reintentar")}</button><button className="artico-text-button" onClick={()=>navigate('/productos')}>{t("Ir al catálogo")}</button></div>:<AdminPage path={path} data={data} branch={branch} navigate={navigate}/>:path==='/almacen'&&session.user.role==='ALMACENERO'?<WarehouseHome navigate={navigate}/>:path==='/ventas/nueva'&&session.user.role==='CAJERO'?<SalePreparationPage navigate={navigateFromShell}/>:inventoryPath(path)&&session.user.role==='ALMACENERO'?<InventoryPage path={path} navigate={navigate}/>:isReceiptPath(path)&&session.user.role==='ALMACENERO'?<ReceivingPage path={path} navigate={navigate} branchName={session.user.branchName??''}/>:<PricesPage path={path} navigate={navigate} warehouse={session.user.role==='ALMACENERO'}/>}
   </ArticoShell>
   <OperationDialog operation="discard" open={pendingRoute!==null} onCancel={()=>setPendingRoute(null)}
     onConfirm={()=>{if(!pendingRoute)return;dirtyForm.current?.discard();dirtyForm.current=null;setPendingRoute(null);if(pendingRoute.index!==undefined)window.history.go(pendingRoute.index-historyIndex.current);else navigate(pendingRoute.target)}}/>

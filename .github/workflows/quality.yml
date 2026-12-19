@@ -53,6 +53,7 @@ jobs:
         run: npx tsx src/scripts-seed-dev.ts
       - name: Pruebas unitarias e integración
         env:
+          DEV_SEED_PASSWORD: ci-test-only-password
           RECEIPTS_IT_DATABASE_URL: postgresql://minimarket_ci:ci-only-password@127.0.0.1:5432/minimarket_ci?schema=public
           CUSTOMERS_IT_DATABASE_URL: postgresql://minimarket_ci:ci-only-password@127.0.0.1:5432/minimarket_ci?schema=public
           TRANSFERS_IT_DATABASE_URL: postgresql://minimarket_ci:ci-only-password@127.0.0.1:5432/minimarket_ci?schema=public
