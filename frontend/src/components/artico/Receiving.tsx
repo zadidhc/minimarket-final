@@ -220,14 +220,14 @@ function EntryForm({id,navigate,branchName}:{id?:string;navigate:(p:string,n?:st
     <StepHeader step={1} title="Paso 1: Registro de mercadería"/>
     {error&&<div className="alert" role="alert"><span>{t(error)}</span></div>}
     <section className="artico-panel entry-head-grid" aria-label={t("Proveedor y documento")}>
-      <Field id="entry-supplier" label="Proveedor activo" required error={show("supplierId")} help="Empresa que entrega la mercadería. Si no aparece, pide al administrador que la registre.">
-        <select id="entry-supplier" required onBlur={()=>validation.mark("supplierId")} value={supplierId} onChange={e=>setSupplierId(e.target.value)} aria-invalid={Boolean(show("supplierId"))} aria-describedby={show("supplierId")?"entry-supplier-error":undefined} autoFocus={!id}>
+      <Field id="entry-supplier" label="Proveedor" required error={show("supplierId")} help="Empresa que entrega la mercadería. Si no aparece, pide al administrador que la registre.">
+        <div className="entry-supplier-select"><select id="entry-supplier" required onBlur={()=>validation.mark("supplierId")} value={supplierId} onChange={e=>setSupplierId(e.target.value)} aria-invalid={Boolean(show("supplierId"))} aria-describedby={show("supplierId")?"entry-supplier-error":undefined} autoFocus={!id}>
           <option value="">{t("Selecciona un proveedor")}</option>
           {options.suppliers.map(s=><option key={s.id} value={s.id}>{s.legalName} ({s.ruc})</option>)}
-        </select>
+        </select><Symbol name="expand_more"/></div>
       </Field>
-      <Field id="entry-branch" label="Sucursal destino" required help="La mercadería ingresa al inventario de tu sucursal asignada.">
-        <select id="entry-branch" value="own" disabled><option value="own">{branch||t('Tu sucursal')}</option></select>
+      <Field id="entry-branch" label="Sucursal destino" help="La mercadería ingresa al inventario de tu sucursal asignada.">
+        <input id="entry-branch" value={branch||t('Tu sucursal')} readOnly/>
       </Field>
       <Field id="entry-doc" label="Documento (Guía / Factura)" required={Boolean(documentType)} error={show("documentNumber")} help="Serie y número tal como figuran en la guía de remisión o factura del proveedor. Ejemplo: GR01-004812.">
         <div className="entry-doc">
