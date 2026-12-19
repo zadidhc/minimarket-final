@@ -1109,5 +1109,8 @@
   "Comprobando conexión…": "Checking connection…",
   "Comprobar conexión y resultado": "Check connection and outcome",
   "Administración": "Administration",
-  "El envío no está disponible. Revisa el estado de conexión y vuelve al formulario.": "Sending is unavailable. Check the connection status and return to the form."
+  "El envío no está disponible. Revisa el estado de conexión y vuelve al formulario.": "Sending is unavailable. Check the connection status and return to the form.",
+  "Páginas de existencias": "Inventory pages",
+  "No se encontraron productos para esta consulta.": "No products matched this search.",
+  "Filtros de existencias no válidos.": "Invalid inventory filters."
 }

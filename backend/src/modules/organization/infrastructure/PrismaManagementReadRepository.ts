@@ -1,5 +1,5 @@
 import { Prisma, type PrismaClient } from '../../../generated/prisma/client.js';
-import type { ManagementReadPort } from '../application/ManagementReadPort.js';
+import type { InventoryFilters, InventoryPage, ManagementReadPort } from '../application/ManagementReadPort.js';
 import { HttpError } from '../../../shared/http/error-handler.js';
 
 type Row = Record<string, unknown>;
@@ -96,6 +96,36 @@ export class PrismaManagementReadRepository implements ManagementReadPort {
     return {branches, metrics:metrics[0], byBranch, byPayment, alerts, users, roles, business:business[0], registers, series, report};
   }
 
+  private inventorySource(actorBranchId: string, q = '') {
+    const like = '%'+q.replace(/[\\%_]/g,value=>'\\'+value)+'%';
+    return Prisma.sql`
+      FROM products p JOIN categories c ON c.id=p.category_id
+      LEFT JOIN inventories i ON i.product_id=p.id AND i.branch_id=${actorBranchId}::bigint
+      WHERE (p.status='ACTIVO' OR i.id IS NOT NULL)
+        ${q ? Prisma.sql`AND (p.code ILIKE ${like} OR p.name ILIKE ${like} OR c.name ILIKE ${like})` : Prisma.empty}`;
+  }
+
+  async inventoryPage(actorBranchId: string, {q,page,pageSize}: InventoryFilters): Promise<InventoryPage> {
+    await this.business(actorBranchId);
+    const source = this.inventorySource(actorBranchId,q);
+    const today = Prisma.sql`(CURRENT_TIMESTAMP AT TIME ZONE 'America/Lima')::date`;
+    const offset = (page-1)*pageSize;
+    return this.db.$transaction(async tx => {
+      const [count] = await tx.$queryRaw<{total:number}[]>`SELECT COUNT(*)::int AS total ${source}`;
+      const total = count?.total ?? 0;
+      const items = offset >= total ? [] : await tx.$queryRaw<Row[]>`
+        SELECT p.id::text,p.code,p.name,c.name AS category,
+          COALESCE(i.quantity_on_hand,0)::text AS quantity, COALESCE(i.minimum_stock,0)::text AS minimum,
+          COALESCE(i.average_unit_cost,0)::text AS average_cost,
+          EXISTS(SELECT 1 FROM batches l WHERE l.inventory_id=i.id AND l.quantity_available>0 AND l.expiration_date<${today}) AS expired,
+          EXISTS(SELECT 1 FROM batches l WHERE l.inventory_id=i.id AND l.quantity_available>0 AND l.expiration_date BETWEEN ${today} AND ${today}+7) AS expiring
+        ${source}
+        ORDER BY p.name,p.id LIMIT ${pageSize} OFFSET ${offset}`;
+      return {items,total};
+    }, {isolationLevel:Prisma.TransactionIsolationLevel.RepeatableRead});
+  }
+
+  // Legacy warehouse-home sample. Dedicated inventory use cases have their own paginated endpoint.
   async inventory(actorBranchId: string): Promise<Row[]> {
     await this.business(actorBranchId);
     const localDate = Prisma.sql`(CURRENT_TIMESTAMP AT TIME ZONE 'America/Lima')::date`;
@@ -106,8 +136,6 @@ export class PrismaManagementReadRepository implements ManagementReadPort {
         EXISTS(SELECT 1 FROM batches l WHERE l.inventory_id=i.id AND l.quantity_available>0 AND l.expiration_date<${localDate}) AS expired,
         EXISTS(SELECT 1 FROM batches l WHERE l.inventory_id=i.id AND l.quantity_available>0 AND l.expiration_date BETWEEN ${localDate} AND ${localDate}+7) AS expiring,
         COALESCE((SELECT jsonb_agg(jsonb_build_object('code',l.batch_code,'expires',l.expiration_date,'quantity',l.quantity_available::text) ORDER BY l.expiration_date,l.id) FROM batches l WHERE l.inventory_id=i.id),'[]'::jsonb) AS lots
-      FROM products p JOIN categories c ON c.id=p.category_id
-      LEFT JOIN inventories i ON i.product_id=p.id AND i.branch_id=${actorBranchId}::bigint
-      WHERE p.status='ACTIVO' OR i.id IS NOT NULL ORDER BY p.name,p.id LIMIT 500`;
+      ${this.inventorySource(actorBranchId)} ORDER BY p.name,p.id LIMIT 500`;
   }
 }

@@ -78,7 +78,7 @@ export function expectedVersion(raw: unknown): Version {
   return {move:inventoryId(expected.move,true),stock:displayQuantity(quantity(expected.stock))};
 }
 export type InventoryLot = {id:string;code:string;expirationDate:string;quantity:string};
-export type Snapshot = {id:string|null;productId:string;code:string;name:string;unitOfMeasure:string;tracked:boolean;active:boolean;
+export type Snapshot = {id:string|null;productId:string;code:string;name:string;category?:string;unitOfMeasure:string;tracked:boolean;active:boolean;
   stock:string;minimum:string;averageCost:string;today:string;lots:InventoryLot[];version:Version};
 export type PlannedLine = {batchId:string|null;newBatch?:{code:string;expirationDate:string};before:string;after:string;movementQuantity:string};
 export type Plan = {productId:string;operation:Operation;type:MovementType;reason:MovementReason;before:string;after:string;

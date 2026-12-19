@@ -1,5 +1,5 @@
 import {apiFetch} from '../../network/browserConnection';
-import { InventoryAlerts,InventoryHistory,InventoryMovementLink } from './InventoryControls';
+import { InventoryAlerts,InventoryHistory,InventoryMovementLink,type InventorySnapshot } from './InventoryControls';
 import { ReportsPage } from './ReportsPage';
 import {t,formatCurrency,formatNumber,formatDate,formatCalendarDate,formatBusinessTimestamp,getDisplayCurrency} from '../../i18n';
 import { useEffect, useState, type ReactNode } from 'react';
@@ -97,20 +97,73 @@ export function AdminPage({path,data,branch,navigate}:{path:string;data:Overview
   return <ReportsPage branch={branch}/>;
 }
 
+function InventorySummary({snapshot}:{snapshot:InventorySnapshot}){
+  return <>
+    <section className="artico-panel standard-form-surface inventory-summary">
+      <h2>{snapshot.name}</h2>
+      <Details fields={[
+        {label:'Código interno',value:<span className="code-text">{snapshot.code}</span>},
+        {label:'Categoría',value:snapshot.category??'—'},
+        {label:'Stock',value:<strong>{formatNumber(snapshot.stock)}</strong>},
+        {label:'Mínimo',value:formatNumber(snapshot.minimum)},
+        {label:'Costo promedio',value:formatCurrency(snapshot.averageCost,4)},
+        {label:'Control de vencimiento',value:t(snapshot.tracked?'Sí':'No')},
+      ]}/>
+    </section>
+    <Panel title={t('Lotes y fechas de vencimiento')}>
+      {snapshot.tracked?<GridTable rows={snapshot.lots} cols={cols(['code','Lote'],['expirationDate','Vencimiento'],['quantity','Disponible']).map(c=>
+        c.key==='expirationDate'?{...c,render:(lot:Row)=>formatCalendarDate(lot.expirationDate)}:c)}/>
+        :<p>{t('Este producto no controla vencimiento.')}</p>}
+    </Panel>
+  </>;
+}
+
+const INVENTORY_PAGE_SIZE=25;
+type InventoryResult={items:Row[];total:number};
 export function InventoryPage({path,navigate}:ReadViewProps){
-  const [rows,setRows]=useState<Row[]>([]),[query,setQuery]=useState(''),[error,setError]=useState(''),[loading,setLoading]=useState(true);
-  useEffect(()=>{let alive=true;readApi<Row[]>('/api/workspace/inventory').then(r=>{if(alive)setRows(r)}).catch(e=>{if(alive)setError(e.message)}).finally(()=>{if(alive)setLoading(false)});return()=>{alive=false}},[]);
   const id=detailRouteId('/inventario',path);
-  const selected=rows.find(r=>String(r.id)===id);
-  const feedback=error?<div className="alert" role="alert">{t(error)}</div>:loading?<div className="loading-state" role="status">{t("Consultando existencias…")}</div>:null;
+  const [query,setQuery]=useState(''),[page,setPage]=useState(1),[retry,setRetry]=useState(0);
+  const [data,setData]=useState<InventoryResult|null>(null),[error,setError]=useState('');
+  useEffect(()=>{
+    if(id)return;
+    let active=true;
+    const timer=setTimeout(()=>{
+      const params=new URLSearchParams({q:query,page:String(page),pageSize:String(INVENTORY_PAGE_SIZE)});
+      readApi<InventoryResult>('/api/workspace/inventory/list?'+params).then(result=>{if(active)setData(result)})
+        .catch(e=>{if(active)setError(e instanceof Error?e.message:'No se pudo consultar la información.')});
+    },query?180:0);
+    return()=>{active=false;clearTimeout(timer)};
+  },[id,query,page,retry]);
   if(id)return <FormPage title="Detalle de inventario" description="Consulta las existencias de tu sucursal asignada." back onBack={()=>navigate('/inventario')}>
-    {feedback??(selected?<><section className="artico-panel standard-form-surface inventory-summary">
-      <h2>{s(selected.name)}</h2>
-      <Details fields={[{label:'Código interno',value:<span className="code-text">{s(selected.code)}</span>},{label:'Categoría',value:s(selected.category)},{label:'Stock',value:<strong>{formatNumber(selected.quantity)}</strong>},{label:'Mínimo',value:formatNumber(selected.minimum)},{label:'Costo promedio',value:formatCurrency(selected.average_cost,4)},{label:'Control de vencimiento',value:t(selected.tracks_expiration?'Sí':'No')}]}/>
-    </section><Panel title={t('Lotes y fechas de vencimiento')}>{selected.tracks_expiration?<GridTable rows={Array.isArray(selected.lots)?selected.lots as Row[]:[]} cols={cols(['code','Lote'],['expires','Vencimiento'],['quantity','Disponible'])}/>:<p>{t("Este producto no controla vencimiento.")}</p>}</Panel><InventoryHistory key={id} productId={id}/></>:<div className="alert" role="alert">{t('No se encontró el producto en tu sucursal.')}</div>)}
+    <InventoryHistory key={id} productId={id} renderSummary={snapshot=><InventorySummary snapshot={snapshot}/>}/>
   </FormPage>;
-  return <><Title title="Existencias por sucursal" text="Consulta stock, mínimos, costos promedio y lotes de tu sucursal." action={<InventoryMovementLink navigate={navigate}/>}/><ResponsiveFilters active={!!query}><SearchField label="Buscar producto" value={query} onChange={setQuery} placeholder="Código interno, nombre o categoría"/></ResponsiveFilters>
-    {feedback??<GridTable rows={rows.filter(r=>[r.code,r.name,r.category].some(v=>s(v).toLowerCase().includes(query.toLowerCase())))} cols={[...cols(['code','Código interno']),{key:'name',label:'Producto',render:r=><strong>{s(r.name)}</strong>},...cols(['category','Categoría'],['quantity','Stock'],['minimum','Mínimo'],['average_cost','Costo promedio']),{key:'alerts',label:'Alertas',render:r=><InventoryAlerts stock={r.quantity} minimum={r.minimum} expired={r.expired} expiring={r.expiring}/>},{key:'detail',label:'Acciones',render:r=><DetailButton onClick={()=>navigate(detailPath('/inventario',String(r.id)))}/>}]} empty="No hay existencias registradas para esta sucursal."/>}</>
+  const goPage=(next:number)=>{setData(null);setError('');setPage(next)};
+  return <>
+    <Title title="Existencias por sucursal" text="Consulta stock, mínimos, costos promedio y lotes de tu sucursal." action={<InventoryMovementLink navigate={navigate}/>}/>
+    <ResponsiveFilters active={Boolean(query.trim())}>
+      <SearchField label="Buscar producto" value={query} onChange={value=>{
+        const next=value.slice(0,160);
+        if(next===query)return;
+        setError('');setData(null);setQuery(next);setPage(1);
+      }} placeholder="Código interno, nombre o categoría"/>
+    </ResponsiveFilters>
+    {error?<div className="alert" role="alert">{t(error)} <ArticoButton compact onClick={()=>{setError('');setData(null);setRetry(n=>n+1)}}>{t('Reintentar')}</ArticoButton></div>
+      :!data?<div className="loading-state" role="status">{t('Consultando existencias…')}</div>
+      :<>
+        <p className="result" role="status">{formatNumber(data.total)} {t(data.total===1?'producto encontrado':'productos encontrados')}</p>
+        <GridTable rows={data.items} cols={[
+          ...cols(['code','Código interno']),{key:'name',label:'Producto',render:r=><strong>{s(r.name)}</strong>},
+          ...cols(['category','Categoría'],['quantity','Stock'],['minimum','Mínimo'],['average_cost','Costo promedio']),
+          {key:'alerts',label:'Alertas',render:r=><InventoryAlerts stock={r.quantity} minimum={r.minimum} expired={r.expired} expiring={r.expiring}/>},
+          {key:'detail',label:'Acciones',render:r=><DetailButton onClick={()=>navigate(detailPath('/inventario',String(r.id)))}/>},
+        ]} empty="No se encontraron productos para esta consulta."/>
+      </>}
+    <nav className="artico-pagination" aria-label={t('Páginas de existencias')}>
+      <ArticoButton compact disabled={!data||page<=1} onClick={()=>goPage(page-1)}>{t('Anterior')}</ArticoButton>
+      <span>{t('Página')} {formatNumber(page)}</span>
+      <ArticoButton compact disabled={!data||page*INVENTORY_PAGE_SIZE>=data.total} onClick={()=>goPage(page+1)}>{t('Siguiente')}</ArticoButton>
+    </nav>
+  </>;
 }
 function ProductDetail({id,navigate}:{id:string;navigate:ReadViewProps['navigate']}){
  const [product,setProduct]=useState<Row|null>(null),[error,setError]=useState(''),[loading,setLoading]=useState(true);
