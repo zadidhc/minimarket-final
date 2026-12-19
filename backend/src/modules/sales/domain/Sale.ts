@@ -21,8 +21,8 @@ export type SaleLine = {
   id: string; productId: string; code: string; name: string; unitOfMeasure: string; imageUrl?: string|null;
   quantity: string; unitPrice: string; unitDiscount: string; total: string;
 };
-export type SaleDetail = SaleHead & { items: SaleLine[]; receipt: null | {
-  type: ReceiptType; series: string; number: string; date: string; status: string;
+export type SaleDetail = SaleHead & { cashShiftId?:string; items: SaleLine[]; receipt: null | {
+  id?:string; type: ReceiptType; series: string; number: string; date: string; status: string;
 }; payments: { method: PaymentMethod; amount: string; cashReceived: string | null; change: string | null }[] };
 export type Actor = { id: string; branchId: string };
 

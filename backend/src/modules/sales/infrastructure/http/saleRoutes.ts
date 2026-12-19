@@ -4,7 +4,9 @@ import { currentAuthUser, requirePermission, requireRole } from '../../../auth/i
 import { SaleError } from '../../domain/Sale.js';
 import type { SaleService } from '../../application/use-cases/SaleService.js';
 
-export function createSaleRouter(getService: () => SaleService) {
+import type { CashierReadService } from '../../application/use-cases/CashierReadService.js';
+
+export function createSaleRouter(getService: () => SaleService, getReadService: () => CashierReadService) {
   const router = Router();
   const guard = [requireRole(ROLES.CAJERO), requirePermission('sales:manage')];
   router.get('/sales', ...guard, async (req, res) => {
@@ -12,6 +14,18 @@ export function createSaleRouter(getService: () => SaleService) {
   });
   router.get('/sales/availability', ...guard, async (req, res) => {
     res.set('Cache-Control', 'no-store').json(await getService().availability(currentAuthUser(res), req.query.ids));
+  });
+  router.get('/sales/dashboard', ...guard, async (_req, res) => {
+    res.set('Cache-Control', 'no-store').json(await getReadService().dashboard(currentAuthUser(res)));
+  });
+  router.get('/sales/history', ...guard, async (req, res) => {
+    res.set('Cache-Control', 'no-store').json(await getReadService().history(currentAuthUser(res), req.query));
+  });
+  router.get('/sales/receipts', ...guard, async (req, res) => {
+    res.set('Cache-Control', 'no-store').json(await getReadService().receipts(currentAuthUser(res), req.query));
+  });
+  router.get('/sales/receipts/:id', ...guard, async (req, res) => {
+    res.set('Cache-Control', 'no-store').json(await getReadService().receipt(currentAuthUser(res), req.params.id));
   });
   router.get('/sales/:id', ...guard, async (req, res) => {
     res.set('Cache-Control', 'no-store').json(await getService().get(currentAuthUser(res), req.params.id));

@@ -33,8 +33,8 @@ export class PrismaSaleRepository implements SaleRepository {
   }
 
   private heads(actor: Actor, id: string | null, before: string | null, db: PrismaDbHandle) {
-    return db.$queryRaw<SaleHead[]>`
-      SELECT s.id::text AS id, s.number::text AS number, s.status, to_json(s.occurred_at)#>>'{}' AS "occurredAt",
+    return db.$queryRaw<(SaleHead & {cashShiftId:string})[]>`
+      SELECT s.id::text AS id, s.number::text AS number, sh.id::text AS "cashShiftId", s.status, to_json(s.occurred_at)#>>'{}' AS "occurredAt",
         CASE WHEN c.id IS NOT NULL AND (SELECT COUNT(*) FROM businesses) = 1 THEN jsonb_build_object('id', c.id::text, 'type', c.document_type,
           'number', c.document_number, 'name', c.legal_name) ELSE NULL END AS customer,
         v.net_subtotal::text AS subtotal, v.vat_amount::text AS vat, v.total::text AS total
@@ -64,7 +64,7 @@ export class PrismaSaleRepository implements SaleRepository {
       FROM v_sale_item_amounts a JOIN products p ON p.id = a.product_id
       WHERE a.sale_id = ${id}::bigint ORDER BY a.sale_item_id`;
     const [receipt] = await db.$queryRaw<NonNullable<SaleDetail['receipt']>[]>`
-      SELECT rs.receipt_type AS type, rs.series, rd.number::text AS number, to_json(rd.issued_at)#>>'{}' AS date, rd.status
+      SELECT rd.id::text AS id, rs.receipt_type AS type, rs.series, rd.number::text AS number, to_json(rd.issued_at)#>>'{}' AS date, rd.status
       FROM receipts rc JOIN receipt_documents rd ON rd.receipt_id = rc.id AND rd.is_current
       JOIN receipt_series rs ON rs.id = rd.receipt_series_id WHERE rc.sale_id = ${id}::bigint`;
     const payments = await db.$queryRaw<SaleDetail['payments']>`

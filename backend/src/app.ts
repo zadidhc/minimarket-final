@@ -34,6 +34,8 @@ import type { UserAccountService } from './modules/users/application/use-cases/U
 import { createUserAccountRouter, userAccountErrorHandler } from './modules/users/infrastructure/http/userAccountRoutes.js';
 import { createSaleRouter, salesErrorHandler } from './modules/sales/infrastructure/http/saleRoutes.js';
 import { SaleService } from './modules/sales/application/use-cases/SaleService.js';
+import { CashierReadService } from './modules/sales/application/use-cases/CashierReadService.js';
+import { PrismaCashierReadRepository } from './modules/sales/infrastructure/persistence/PrismaCashierReadRepository.js';
 import { PrismaSaleRepository } from './modules/sales/infrastructure/persistence/PrismaSaleRepository.js';
 import { PrismaTransactionManager } from './shared/infrastructure/prisma/PrismaTransactionManager.js';
 
@@ -91,6 +93,9 @@ export function createApp(repo?: CatalogRepository, auth?: AuthService, receipts
     if (!usesPrisma()) throw new HttpError(503, 'Las ventas requieren PostgreSQL.');
     const prisma = getPrismaClient();
     return new SaleService(new PrismaSaleRepository(prisma), new PrismaTransactionManager(prisma));
+  }, () => {
+    if (!usesPrisma()) throw new HttpError(503, 'Las ventas requieren PostgreSQL.');
+    return new CashierReadService(new PrismaCashierReadRepository(getPrismaClient()));
   }));
   app.use('/api', createCashRegisterRouter(() => {
     if (!usesPrisma()) throw new HttpError(503, 'La configuración requiere PostgreSQL.');
