@@ -26,6 +26,10 @@ import { createStockReceiptRouter, stockReceiptErrorHandler } from './modules/pr
 import { userAccountService } from './config/usersContainer.js';
 import type { UserAccountService } from './modules/users/application/use-cases/UserAccountService.js';
 import { createUserAccountRouter, userAccountErrorHandler } from './modules/users/infrastructure/http/userAccountRoutes.js';
+import { createSaleRouter, salesErrorHandler } from './modules/sales/infrastructure/http/saleRoutes.js';
+import { SaleService } from './modules/sales/application/use-cases/SaleService.js';
+import { PrismaSaleRepository } from './modules/sales/infrastructure/persistence/PrismaSaleRepository.js';
+import { PrismaTransactionManager } from './shared/infrastructure/prisma/PrismaTransactionManager.js';
 
 import { createCashShiftRouter, cashShiftErrorHandler } from './modules/cash/infrastructure/cashShiftRoutes.js';
 import { PrismaCashShiftService } from './modules/cash/infrastructure/PrismaCashShiftService.js';
@@ -69,7 +73,13 @@ export function createApp(repo?: CatalogRepository, auth?: AuthService, receipts
     if (!usesPrisma()) throw new HttpError(503, 'El registro de clientes requiere PostgreSQL.');
     return new CustomerService(new PrismaCustomerRepository(getPrismaClient()));
   }));
+  app.use('/api', createSaleRouter(() => {
+    if (!usesPrisma()) throw new HttpError(503, 'Las ventas requieren PostgreSQL.');
+    const prisma = getPrismaClient();
+    return new SaleService(new PrismaSaleRepository(prisma), new PrismaTransactionManager(prisma));
+  }));
   app.use(authErrorHandler);
+  app.use(salesErrorHandler);
   app.use(cashShiftErrorHandler);
   app.use(transferErrorHandler);
   app.use(customerErrorHandler);

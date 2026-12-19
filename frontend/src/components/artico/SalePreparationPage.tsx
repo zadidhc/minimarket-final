@@ -1,7 +1,7 @@
 import {useEffect,useReducer,useRef,useState} from 'react';
-import {t,formatCurrency,formatNumber} from '../../i18n';
+import {t,formatNumber} from '../../i18n';
 import {Title,readApi} from './Management';
-import {ArticoButton,SearchField} from './Controls';
+import {ArticoButton,SearchField,StatusBadge} from './Controls';
 import {Symbol} from './ArticoShell';
 import {ProductIdentity,ProductPrice,unitLabel} from './ProductPresentation';
 import {FormField} from '../ui/FormComponents';
@@ -9,20 +9,49 @@ import {useFieldValidation} from './useFieldValidation';
 import {useBeforeUnload} from '../ui/useBeforeUnload';
 import {OperationDialog} from '../ui/OperationDialog';
 import {effectivePriceCents,quantityMilli,lineCents,cartReducer,cartSummary,cartIncreaseBlockReason,initialCart,type SaleCatalogProduct} from './saleSelectionPolicy';
+import {CustomerSelector,type CustomerRecord} from './Customers';
+import {ConfirmDialog} from '../ui/ConfirmDialog';
+import {SaleCheckout,SaleOutcome,sendSale,pen,type SaleDetail,type SaleHead,type CashTurn} from './SaleCheckout';
 import './operational-workspace.css';
 import './sale-preparation.css';
 
 type Catalog={items:SaleCatalogProduct[];total:number};
-const cents=(v:number)=>formatCurrency(v/100);
+const cents=(v:number)=>pen(v/100);
+const itemPrice=(v:string)=>Math.round(Number(v)*100);
 
-/** Selection step only. No checkout endpoint, payment, receipt or inventory movement is simulated. */
-export function SalePreparationPage(){
+export function SalePreparationPage({navigate}:{navigate?:(path:string)=>void}={}){
  const [query,setQuery]=useState(''),[category,setCategory]=useState(''),[page,setPage]=useState(1);
  const [categories,setCategories]=useState<{id:string;name:string}[]>([]);
  const [catalog,setCatalog]=useState<Catalog>({items:[],total:0});
  const [loading,setLoading]=useState(true),[error,setError]=useState(''),[reload,setReload]=useState(0);
  const [cart,dispatch]=useReducer(cartReducer,initialCart),[clear,setClear]=useState(false);
  const [lastAdded,setLastAdded]=useState<string|null>(null);
+ const [draftId,setDraftId]=useState<string|null>(null),[detail,setDetail]=useState<SaleDetail|null>(null);
+ const [sales,setSales]=useState<SaleHead[]>([]),[turn,setTurn]=useState<CashTurn['shift']>(null);
+ const [turnLoading,setTurnLoading]=useState(true),[turnError,setTurnError]=useState('');
+ const [historyError,setHistoryError]=useState(''),[retry,setRetry]=useState(0);
+ const [busy,setBusy]=useState(false),[operationError,setOperationError]=useState(''),[notice,setNotice]=useState('');
+ const [recover,setRecover]=useState<string|null>(null),[cancelOpen,setCancelOpen]=useState(false);
+ const [customer,setCustomer]=useState<CustomerRecord|null>(null);
+ const [availability,setAvailability]=useState<Record<string,string>>({});
+ const [availabilityError,setAvailabilityError]=useState('');
+ const [dirty,setDirty]=useState(false);
+ const [hasMore,setHasMore]=useState(false);
+ const newSaleHeading=useRef<HTMLHeadingElement>(null);
+ useEffect(()=>{let live=true;
+  setTurnLoading(true);setTurnError('');setHistoryError('');
+  readApi<CashTurn>('/api/cash-shifts/current').then(result=>{if(live)setTurn(result.shift)})
+   .catch(e=>{if(live){setTurn(null);setTurnError(e.message)}}).finally(()=>{if(live)setTurnLoading(false)});
+  readApi<SaleHead[]>('/api/sales').then(result=>{if(live){setSales(result);setHasMore(result.length===50)}})
+   .catch(e=>{if(live)setHistoryError(e.message)});
+  return()=>{live=false};
+ },[retry]);
+ useEffect(()=>{let live=true;setAvailability({});setAvailabilityError('');
+  if(catalog.items.length)readApi<{id:string;stock:string}[]>('/api/sales/availability?ids='+encodeURIComponent(catalog.items.map(p=>p.id).join(',')))
+   .then(rows=>{if(live)setAvailability(Object.fromEntries(rows.map(p=>[p.id,p.stock])))})
+   .catch(e=>{if(live)setAvailabilityError(e.message)});
+  return()=>{live=false}
+ },[catalog]);
  const cartHeading=useRef<HTMLHeadingElement>(null);
  function goToCart(){
   const target=cartHeading.current;
@@ -31,13 +60,57 @@ export function SalePreparationPage(){
  }
  function changeItem(action:Extract<Parameters<typeof dispatch>[0],{id:string}>){
   setLastAdded(current=>current===action.id?null:current);
+  setDirty(true);
   dispatch(action);
  }
  function clearCart(){
   setLastAdded(null);
   dispatch({type:'clear'});
+  setDirty(draftId!==null);
  }
- useBeforeUnload(cart.items.length>0,clearCart);
+ function newSale(){
+  setDetail(null);setDraftId(null);setCustomer(null);setDirty(false);setOperationError('');
+  setLastAdded(null);dispatch({type:'clear'});
+  requestAnimationFrame(()=>newSaleHeading.current?.focus());
+ }
+ useBeforeUnload(dirty,()=>{dispatch({type:'clear'});setDirty(false)});
+ async function showSale(id:string){
+  setBusy(true);setOperationError('');setNotice('');
+  try{const value=await readApi<SaleDetail>('/api/sales/'+id);loadItems(value);setDetail(value)}
+  catch(e){setOperationError((e as Error).message)}finally{setBusy(false)}
+ }
+ function loadItems(value:SaleDetail){
+  dispatch({type:'restore',items:value.items.map(i=>({
+   product:{id:i.productId,name:i.name,code:i.code,unitOfMeasure:i.unitOfMeasure,categoryName:'',status:'ACTIVO',salePrice:Number(i.unitPrice)},
+   quantity:String(Number(i.quantity)),cents:itemPrice(i.unitPrice)-itemPrice(i.unitDiscount),regularCents:itemPrice(i.unitPrice),
+  }))});
+  setDirty(false);setLastAdded(null);setDraftId(value.id);setCustomer(value.customer?{id:value.customer.id,document_type:value.customer.type as CustomerRecord['document_type'],document_number:value.customer.number,legal_name:value.customer.name,phone:null,email:null,person_type:'POR_VERIFICAR'}:null);
+ }
+ async function persist(openPayment:boolean){
+  setOperationError('');setNotice('');if(!validation.check())return;
+  setBusy(true);
+  try{
+   const value=await sendSale<SaleDetail>('/api/sales'+(draftId?'/'+draftId:''),draftId?'PUT':'POST',
+    {customerId:customer?.id??null,items:cart.items.map(i=>({productId:i.product.id,quantity:i.quantity}))});
+   loadItems(value);
+   setSales(rows=>[value,...rows.filter(r=>r.id!==value.id)]);
+   if(openPayment)setDetail(value);else setNotice('Borrador guardado. No se movió el inventario.');
+  }catch(e){setOperationError((e as Error).message)}finally{setBusy(false)}
+ }
+ async function settle(cancel:boolean,input?:unknown){
+  if(!detail)return;
+  setBusy(true);setOperationError('');
+  try{
+   const value=await sendSale<SaleDetail>('/api/sales/'+detail.id+(cancel?'/cancel':'/confirm'),'POST',input);
+   setDetail(value);setDirty(false);setSales(rows=>rows.map(row=>row.id===detail.id?value:row));setRetry(v=>v+1);
+  }catch(e){setOperationError((e as Error).message)}finally{setBusy(false);setCancelOpen(false)}
+ }
+ async function moreSales(){
+  if(!sales.length)return;
+  try{const rows=await readApi<SaleHead[]>('/api/sales?before='+sales[sales.length-1]!.id);
+   setSales(prev=>[...prev,...rows.filter(r=>!prev.some(p=>p.id===r.id))]);setHasMore(rows.length===50)
+  }catch(e){setHistoryError((e as Error).message)}
+ }
  useEffect(()=>{let alive=true;readApi<{id:string;name:string}[]>('/api/categories').then(r=>{if(alive)setCategories(r)}).catch(()=>{});return()=>{alive=false}},[]);
  useEffect(()=>{
   let active=true;setLoading(true);setError('');
@@ -50,11 +123,31 @@ export function SalePreparationPage(){
  const parsed=cart.items.map(item=>({...item,milli:quantityMilli(item.quantity,item.product.unitOfMeasure)}));
  const byProduct=new Map(parsed.map(item=>[item.product.id,item]));
  const summary=cartSummary(cart.items);
- const errors=Object.fromEntries(parsed.filter(i=>i.milli===null).map(i=>[i.product.id,i.product.unitOfMeasure==='NIU'?'Ingresa un número entero entre 1 y 99999.':'Ingresa una cantidad positiva de hasta tres decimales.']));
+ const errors=Object.fromEntries(parsed.filter(i=>i.milli===null).map(i=>[i.product.id,i.product.unitOfMeasure==='NIU'?'Ingresa un número entero entre 1 y 9999.':'Ingresa una cantidad positiva de hasta tres decimales.']));
  const validation=useFieldValidation(errors,id=>'sale-qty-'+id);
+ if(detail?.status==='PENDIENTE'&&turnLoading)return <p role="status">{t('Consultando turno de caja…')}</p>;
+ if(detail?.status==='PENDIENTE'&&turn)return <section className="sale-page">
+  <Title title="Punto de venta" text="Registra ventas del turno abierto."/>
+  <SaleCheckout key={detail.id} sale={detail} busy={busy} error={operationError} onConfirm={input=>settle(false,input)} onCancel={()=>setCancelOpen(true)} onEdit={()=>{setDetail(null);setOperationError('');requestAnimationFrame(()=>cartHeading.current?.focus())}}/>
+  <ConfirmDialog open={cancelOpen} title="Cancelar venta" message={t('El borrador se cancelará. No se registrarán pagos ni movimientos de inventario.')} variant="danger" loading={busy} onCancel={()=>setCancelOpen(false)} onConfirm={()=>{void settle(true)}}/>
+ </section>;
+ if(detail&&detail.status!=='PENDIENTE')return <section className="sale-page"><Title title="Punto de venta" text="Registra ventas del turno abierto."/><SaleOutcome key={detail.id} sale={detail} onBack={newSale}/></section>;
  return <section className="sale-page">
-  <Title title="Preparación de venta" text="Selecciona productos y calcula un total estimado. No se registra una venta."
+  <Title title="Punto de venta" text="Registra ventas del turno abierto."
    action={cart.items.length>0?<ArticoButton compact icon="shopping_cart" className="sale-cart-jump" onClick={goToCart}>{t('Ir al carrito')} · {formatNumber(cart.items.length)}</ArticoButton>:undefined}/>
+  <h2 tabIndex={-1} ref={newSaleHeading} className="sr-only">{t('Nueva venta')}</h2>
+  <div className="sale-checkout-note">
+   {turnLoading?<span role="status">{t('Consultando turno de caja…')}</span>:turn?<span>{t('Turno abierto')} #{turn.id}</span>:<>
+    <span>{t(turnError||'Abre un turno de caja activo para operar una venta.')}</span>{navigate&&<ArticoButton compact icon="schedule" onClick={()=>navigate('/turnos-caja')}>{t('Ir a turnos de caja')}</ArticoButton>}
+    <ArticoButton compact onClick={()=>setRetry(v=>v+1)}>{t('Actualizar turno')}</ArticoButton>
+   </>}
+  </div>
+  <details className="artico-panel sale-checkout-history">
+   <summary>{t('Borradores y ventas del cajero')}</summary>
+   {historyError?<p role="alert">{t(historyError)}</p>:sales.length?<ul>{sales.map(row=><li key={row.id}><span>{t('Venta')} #{row.number} · {pen(row.total)}</span><StatusBadge value={row.status}/>
+    <ArticoButton compact disabled={busy||(row.status==='PENDIENTE'&&!turn)} onClick={()=>dirty?setRecover(row.id):void showSale(row.id)}>{t(row.status==='PENDIENTE'?'Recuperar borrador':'Ver detalle')}</ArticoButton></li>)}</ul>:<p>{t('No hay ventas registradas.')}</p>}
+   {hasMore&&<ArticoButton compact onClick={()=>{void moreSales()}}>{t('Ver más ventas')}</ArticoButton>}
+  </details>
   <ol className="sale-stepper" aria-label={t('Pasos de la venta')}>
    <li aria-current="step"><span>1</span>{t('Selección de productos')}</li>
    <li><span>2</span>{t('Cobro y comprobante')}</li>
@@ -63,24 +156,26 @@ export function SalePreparationPage(){
   <div className="sale-layout">
    <section className="artico-panel sale-catalog">
     <div className="artico-panel-heading"><h2>{t('Buscar productos')}</h2></div>
-    <SearchField label="Buscar producto" value={query} onChange={v=>{setQuery(v);setPage(1)}} placeholder="Código, nombre o código de barras"/>
+    <SearchField label="Buscar producto" value={query} onChange={v=>{setQuery(v);setPage(1)}} placeholder="Código interno, nombre o código de barras"/>
     <FormField id="sale-category" label="Categoría"><select value={category} onChange={e=>{setCategory(e.target.value);setPage(1)}}><option value="">{t('Todas')}</option>{categories.map(c=><option key={c.id} value={c.id}>{c.name}</option>)}</select></FormField>
     {loading?<div className="loading-state" role="status">{t('Consultando catálogo…')}</div>:error?<div className="alert" role="alert">{t(error)} <ArticoButton compact onClick={()=>setReload(v=>v+1)}>{t('Reintentar')}</ArticoButton></div>:catalog.items.length?<div className="sale-products">
      {catalog.items.map(p=>{
       const existing=byProduct.get(p.id);
       const blocked=cartIncreaseBlockReason(existing?existing.milli:0);
-      const message=blocked==='limit'?'Cantidad máxima alcanzada.':blocked==='invalid'?'Corrige la cantidad en el carrito para agregar más.':null;
+      const stock=availability[p.id];
+      const insufficient=stock!==undefined&&Math.round(Number(stock)*1000)<(existing?.milli??0)+1000;
+      const message=insufficient?'No hay existencias vendibles suficientes en esta sucursal.':blocked==='limit'?'Cantidad máxima alcanzada.':blocked==='invalid'?'Corrige la cantidad en el carrito para agregar más.':null;
       const feedback=lastAdded===p.id&&existing&&existing.milli!==null;
       const cartCount=existing&&existing.milli!==null?formatNumber(existing.milli/1000,{maximumFractionDigits:3}):'';
       const cartLabel=t('Carrito')+(cartCount?' · '+cartCount:'');
       return <article className="sale-product" key={p.id}>
        <div className="sale-product-main">
         <ProductIdentity product={p} showCode/>
-        <div className="sale-product-bottom"><div><ProductPrice product={p}/><small className="muted">/ {unitLabel(p.unitOfMeasure)}</small></div>
+        <div className="sale-product-bottom"><div><ProductPrice product={p}/><small className="muted">/ {unitLabel(p.unitOfMeasure)}</small><br/><small>{t('Stock vendible')}: {stock===undefined?'—':formatNumber(stock,{maximumFractionDigits:3})}</small></div>
          <div className="sale-product-actions">
-          <ArticoButton compact variant="primary" icon="add" disabled={effectivePriceCents(p)===null||blocked!==null}
+          <ArticoButton compact variant="primary" icon="add" disabled={busy||effectivePriceCents(p)===null||blocked!==null||insufficient}
            aria-describedby={message?'sale-add-limit-'+p.id:undefined}
-           onClick={()=>{dispatch({type:'add',product:p});setLastAdded(p.id)}} aria-label={t('Agregar')+': '+p.name}>{t('Agregar')}</ArticoButton>
+           onClick={()=>{dispatch({type:'add',product:p});setLastAdded(p.id);setDirty(true)}} aria-label={t('Agregar')+': '+p.name}>{t('Agregar')}</ArticoButton>
           <ArticoButton compact icon="shopping_cart" className={'sale-cart-jump sale-row-cart'+(existing?'':' sale-row-cart-empty')}
            disabled={!existing} aria-label={cartLabel+' · '+t('Ir al carrito')+': '+p.name} onClick={goToCart}>{cartLabel}</ArticoButton>
          </div>
@@ -91,6 +186,7 @@ export function SalePreparationPage(){
       </article>
      })}
     </div>:<div className="artico-empty">{t('No se encontraron productos.')}</div>}
+    {availabilityError&&<p role="status">{t(availabilityError)}</p>}
     <div className="artico-pagination"><ArticoButton compact disabled={loading||page<=1} onClick={()=>setPage(v=>v-1)}>{t('Anterior')}</ArticoButton><span>{t('Página')} {formatNumber(page)}</span><ArticoButton compact disabled={loading||page*12>=catalog.total} onClick={()=>setPage(v=>v+1)}>{t('Siguiente')}</ArticoButton></div>
    </section>
    <section className="artico-panel sale-cart">
@@ -109,10 +205,17 @@ export function SalePreparationPage(){
      <div><span>{t('Descuentos por producto')}</span><strong>{summary.valid?'− '+cents(summary.discount):'—'}</strong></div>
      <div className="sale-total"><span>{t('Total estimado')}</span><strong aria-live="polite">{summary.valid?cents(summary.total):'—'}</strong></div>
     </div>
-    <div className="sale-checkout-note" role="note"><Symbol name="info"/><span>{t('La selección funciona. El cobro, la disponibilidad de stock y el comprobante aún no están integrados.')}</span></div>
-    <ArticoButton variant="primary" icon="arrow_forward" disabled>{t('Continuar al cobro')}</ArticoButton>
+    {turn&&<CustomerSelector value={customer} onChange={value=>{setCustomer(value);setDirty(true)}} disabled={busy}/>}
+    {notice&&<p className="notice" role="status">{t(notice)}</p>}
+    {operationError&&<p className="alert" role="alert">{t(operationError)}</p>}
+    <div className="sale-checkout-actions">
+     <ArticoButton icon="save" disabled={busy||!turn||!cart.items.length} onClick={()=>{void persist(false)}}>{t('Guardar borrador')}</ArticoButton>
+     <ArticoButton variant="primary" icon="arrow_forward" disabled={busy||!turn||!cart.items.length} onClick={()=>{void persist(true)}}>{t('Continuar al cobro')}</ArticoButton>
+     {draftId&&<ArticoButton disabled={busy} onClick={()=>dirty?setRecover('new'):newSale()}>{t('Nueva venta')}</ArticoButton>}
+    </div>
    </section>
   </div>
-  <OperationDialog operation="discard" open={clear} onCancel={()=>setClear(false)} onConfirm={()=>{clearCart();validation.reset();setClear(false)}}/>
+  <ConfirmDialog open={recover!==null} title="Descartar cambios no guardados" message={t('El borrador guardado no se modifica. Se perderán los cambios locales de la selección.')} onCancel={()=>setRecover(null)} onConfirm={()=>{if(recover==='new')newSale();else if(recover)void showSale(recover);setRecover(null)}}/>
+  <OperationDialog operation="discard"  open={clear} onCancel={()=>setClear(false)} onConfirm={()=>{clearCart();validation.reset();setClear(false)}}/>
  </section>;
 }
