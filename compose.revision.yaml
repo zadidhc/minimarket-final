@@ -1,0 +1,45 @@
+# Laboratorio local: sin contenedores, nombres de volumen ni base del despliegue principal.
+name: minimarket_revision
+services:
+  db:
+    image: postgres:18
+    environment:
+      POSTGRES_DB: minimarket_revision
+      POSTGRES_USER: revision_local
+      POSTGRES_PASSWORD: revision-solo-docker-local
+      TZ: America/Lima
+    volumes:
+      - ./db/init:/docker-entrypoint-initdb.d:ro
+      - revision_pg:/var/lib/postgresql
+    healthcheck:
+      test: ["CMD", "pg_isready", "-U", "revision_local", "-d", "minimarket_revision"]
+      interval: 5s
+      timeout: 5s
+      retries: 12
+  backend:
+    build: ./backend
+    environment:
+      NODE_ENV: development
+      PORT: 3000
+      PERSISTENCE: prisma
+      DATABASE_URL: postgresql://revision_local:revision-solo-docker-local@db:5432/minimarket_revision?schema=public
+      AUTH_SECRET: ${MM_REVISION_AUTH_SECRET:-}
+    ports:
+      - "127.0.0.1:13000:3000"
+    depends_on:
+      db:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3000/health').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
+      interval: 5s
+      timeout: 5s
+      retries: 18
+  frontend:
+    build: ./frontend
+    ports:
+      - "127.0.0.1:15173:5173"
+    depends_on:
+      backend:
+        condition: service_healthy
+volumes:
+  revision_pg:
