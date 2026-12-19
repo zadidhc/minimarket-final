@@ -97,3 +97,80 @@
 **F-07 · Alta de alcance; depende de servicio externo · RF-22/23, ECU-05 CA-10/11.** Cliente no existente no dispara integración, y una venta confirmada queda con su comprobante lógico PENDIENTE. Validar primero con adaptador de pruebas y respuesta controlada; no presentar pago aprobado como emisión fiscal. La salida requiere servicio autorizado y escenario de error/aceptación/rechazo con identificador, auditoría y reintento que no cambie la venta ni duplique documento.
 
 **Orden sugerido:** 1) permisos y umbral inclusive (defectos observables); 2) CU-03 movimientos faltantes; 3) categorías y cajas; 4) reportes/formatos; 5) alcance tributario e integraciones externas con condiciones acordadas. Si la entrega inmediata solo requiere un proceso demostrable, Recepción es candidata por la evidencia ya disponible, sin afirmar que todo el alcance integral esté terminado.
+
+## Actualización del cierre sobre `f95cb4a`
+
+Las tablas anteriores son históricas. Esta actualización registra el comportamiento de la rama local `feat/cierre-brechas`. **Verificado** se limita al criterio y ambiente descritos; **parcial** indica diferencias aún expresas. Los archivos de prueba y el registro de ejecución fijan datos, método y SHA. No se efectuaron cobros externos ni emisión tributaria.
+
+| RF | CU | Estado y evidencia después del cierre |
+|---|---|---|
+| **01** | 01 | Verificado: inicio de sesión real con tres roles; el servidor registra y controla cada sesión, con renovación por solicitud autenticada, vencimiento por inactividad y cierre individual. |
+| **02** | 01, 09 | Verifica permisos, rol y sucursal. Retirar una concesión invalida sesiones de ese perfil en la misma transacción. Se revisaron rechazo por ámbito, estados no activos y denegación antes de efectos. No implica certificación de seguridad. |
+| **03** | 10 | Verificado en escenario existente: alta/edición, ubicación, estado, régimen/configuración y persistencia en la empresa autorizada. El historial de cajas y turnos no se reasigna silenciosamente. |
+| **04** | 02 | Parcial respecto de la diferencia del informe: CRUD de productos de Administrador mantiene códigos/categorías históricas; Almacenero administra categorías y consulta productos, no muta el catálogo de productos. No se amplió ese permiso por analogía. |
+| **05** | 02 | Verificado: nombre/descripción, alta, consulta y edición concurrente con unicidad. El prefijo queda fijo al registrar la categoría; no cambia el código histórico de los productos ni se eliminan categorías con historia. |
+| **06** | 03 | Consulta de existencias, mínimo, lotes e historial en la sucursal asignada (Almacenero o Administrador autorizado); reportes permiten filtrar una sucursal de la empresa. Visor de existencias conserva límite 500; catálogo de movimientos busca productos del ámbito y el historial se pagina. No se afirma paginación completa del visor. |
+| **07** | 03, 04 | Verificado: lotes en recepción/inventario inicial para productos sujetos a control; se elige lote existente en conteos/mermas. No se inventó un flujo de alta de lotes descubiertos fuera de recepción/inicial. |
+| **08** | 03, 04, 05, 07 | Verificado: ENTRADA, SALIDA y AJUSTE con origen, autor, fecha, lote y motivo; apertura, conteo y mermas real, control de revisión desactualizada y persistencia al recargar. |
+| **09** | 04 | Verificado en una sola empresa: proveedores, duplicado y campos, RUC histórico protegido; acceso no se comparte entre negocios. |
+| **10** | 04 | Verificado: borrador, editar/anular neutros, confirmar con/sin lote, costo y duplicados. Fallo antes del commit revierte lote, saldo y diario. Se reconciliaron transiciones comprobables tras perder respuesta, sin reenviarlas. |
+| **11** | 11 | Verificado en una sola empresa: directorio local con tipo y número de documento, contactos y edición; validación y pruebas aisladas de servicio. Identificación externa se evalúa en RF-22. |
+| **12** | 05 | Verificado para venta interna: turno, borrador vigente, FEFO, pago mixto ya verificado en el medio de pago, vuelto, cálculo y stock. Sin cobro real externo; se probó contención con dos cajas y recuperación de confirmación incierta. |
+| **13** | 05 | Cliente local asociado y validado según comprobante; cuando el diseño permite anónimo, se conserva sin identificación. Nada valida en un padrón tributario externo. |
+| **14** | 05 | Comprobante **lógico interno**: serie/correlativo, fecha/estado y uno por venta, con reglas de identificación local. No es emisión electrónica ni necesariamente un documento fiscal válido. |
+| **15** | 10 | Verificado: registro, edición, sucursal, estado, consulta y asignación efectiva de cajeros. Turnos existentes restringen relocalización; un turno abierto bloquea cambios de estado/sucursal/asignación incompatibles. |
+| **16** | 06 | Verificado: caja activa asignada, turno por usuario/caja y fondo inicial. Aperturas concurrentes o asignación inválida no crean turnos adicionales. |
+| **17** | 06 | Verificado: efectivo aplicado, exclusión de pagos electrónicos y vuelto, importe exacto, impedimento por ventas pendientes, cierre único y consulta después de recargar. |
+| **18** | 07 | Verificado: borrador entre sucursales distintas del mismo negocio, autoridad, motivo, líneas, lote/cantidad. |
+| **19** | 07 | Verificado: despacho/recepción/cancelación autorizados, un movimiento por extremo, costo preservado y reversión de errores. |
+| **20** | 08 | Verificado por escenarios: ventas, inventario, caja, abastecimiento y transferencias, con filtros aplicables a cada fuente. Segmento ambiguo no se presume; archivos XLSX OpenXML y PDF reales, con encabezados, filas y celdas numéricas comprobados. Inventario es foto actual; las fechas de los demás informes significan alta/apertura/venta según cada fuente y el exportador tiene tope explícito. |
+| **21** | 10 | Parcial si se exige alta inicial operativa del negocio: su edición y consulta funcionan; creación inicial permanece en aprovisionamiento. |
+| **22** | 05, 11 | No implementada la consulta externa opcional de DNI/RUC; primero se encuentra al cliente local. No se añadió un proveedor ficticio. |
+| **23** | 05 | No implementada la emisión electrónica SUNAT. El comprobante interno no genera CDR, intentos de envío ni estado fiscal ficticio. |
+| **24** | 09 | Verificado con roles operativos existentes: gestión de cuentas, edición de descripciones y concesiones efectivas de perfiles; revocación real, rechazo de revisiones obsoletas y protección contra quitar permisos esenciales con impacto en turnos. No hay alta de roles arbitrarios; el DDL es global y la escritura se deshabilita si hay varias empresas. |
+| **25** | 03 | Verificado en escenarios probados: saldo igual o inferior al mínimo, lotes vencidos/próximos y alertas de la sede asignada. El horizonte de vencimiento sigue en siete días; no se agregó editor de parámetros ni se afirma haber verificado una política distinta. |
+
+| CU | Estado actualizado |
+|---|---|
+| **01 Iniciar sesión** | Autenticación, alcance vigente y caducidad individual en el servidor probados. |
+| **02 Administrar catálogo** | Categorías completadas según campos del RF; diferencia de rol de escritura de productos sigue explícita. |
+| **03 Controlar inventario** | Inventario inicial, conteo, mermas, alertas y diario operativos. Restricciones de alcance/listado anteriores se indican en RF-06 y RF-07. |
+| **04 Abastecimiento** | Recepción con/sin lote y proveedor local operativo. Protección de borrador, duplicados y respuesta no confirmada con evidencia real. |
+| **05 Ventas** | Turno, control de borrador, cantidades, FEFO, pagos y comprobante interno verificados. No cumple las etapas que dependen de un emisor autorizado o consulta externa. |
+| **06 Caja** | Asignación operativa, fondo, apertura/cierre exacto y protección transaccional. |
+| **07 Transferencias** | Registro, tránsito, recepción, cancelación válida y trazabilidad probados sin reaplicar stock. |
+| **08 Reportar/exportar** | Cinco fuentes, filtros por tipo y archivos XLSX/PDF auténticos; muestras comparadas. |
+| **09 Usuarios y accesos** | Cuentas y edición de concesiones de perfiles operativos; no hay roles arbitrarios ni escritura de perfiles globales para una instalación multiempresa. |
+| **10 Negocio y sucursales** | Gestión operativa de sucursales/cajas y su asignación, con edición de negocio preaprovisionado. No crea un negocio nuevo desde la interfaz. |
+| **11 Clientes** | Consulta/alta/edición local; la consulta externa opcional sigue pendiente. |
+
+| Regla | Validación o límite después del cierre |
+|---|---|
+| **RN-01** | Un usuario tiene una sucursal y un rol; múltiples permisos por rol, edición de concesiones no cambia esas cardinalidades. |
+| **RN-02** | Turnos abiertos únicos por caja/usuario y concurrencia con asignación/desasignación. |
+| **RN-03** | Solo turno abierto habilita operación de venta. |
+| **RN-04** | Líneas con cantidad positiva y precio válido; el catálogo preserva su validación más restrictiva. |
+| **RN-05** | Existencias vendibles suficientes y revisión segura del borrador antes de registrar efectos. |
+| **RN-06** | Pagos aplicados suman exactamente el total de la venta. |
+| **RN-07** | Pago mixto y vuelto solo efectivo, verificación electrónica manual, sin pasarela. |
+| **RN-08** | Pendientes recuperables/editables sin pagos ni descuento de existencias. |
+| **RN-09** | Cancelar el borrador no escribe stock/pagos ni reabre el estado. |
+| **RN-10** | Existencias únicas por producto y sucursal con apertura/inventario inicial auditables. |
+| **RN-11** | Se controla y exige lote donde corresponde; inventario inicial y recepción pueden registrarlo. |
+| **RN-12** | FEFO de lotes vigentes en ventas y movimientos trazables. |
+| **RN-13** | Lote vencido no vendible; merma por vencimiento habilitada con motivo y evidencia. |
+| **RN-14** | Conciliación de lotes y existencias; rechazo ante deriva no explicada. |
+| **RN-15** | Mermas por vencimiento y rotura generan SALIDA y motivo, sin saldo negativo. |
+| **RN-16** | Conteo físico registra diferencia en AJUSTE y evita repetir una previsualización obsoleta. |
+| **RN-17** | Entrada pendiente sin cambio de existencias; confirmación aplica sus líneas. |
+| **RN-18** | Lotes de entrada consistentes con producto/sucursal; promedio ponderado y diario real. |
+| **RN-19** | Origen y destino distintos; autoridad por sucursal y negocio. |
+| **RN-20** | Líneas positivas y lote de origen válido cuando aplica. |
+| **RN-21** | PENDIENTE → EN_TRÁNSITO → RECIBIDA, cancelación solo cuando corresponde. |
+| **RN-22** | Un efecto por etapa; costo calculado y persistido sin doble aplicación. |
+| **RN-23** | Asociación de cliente cuando corresponda; clasificación local sin inferir RUC ambiguo. |
+| **RN-24** | Comprobante lógico único por venta y consulta de su serie/número. |
+| **RN-25** | Umbral de identificación codificado y RUC local para factura; no hay cotejo fiscal externo. |
+| **RN-26** | IGV según afectación implementada; Amazonía no activa una exoneración automática. No se inventaron supuestos tributarios regionales. |
+| **RN-27** | Solo cierra con efectivo exacto, sin ventas pendientes; no cuenta tarjeta ni vuelto. |
+| **RN-28** | Acceso por rol y permiso, ámbito de negocio/sucursal, revocación efectiva y reglas de concesión. No se promete seguridad absoluta. |

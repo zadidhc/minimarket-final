@@ -57,3 +57,18 @@ Descargar NVDA desde [NV Access](https://www.nvaccess.org/download/). Abrir **He
 | Menú móvil y roles | Opción actual, estado seleccionado y foco visible; el estado se entiende sin color, aún al cambiar idioma. |
 
 No sustituir NVDA por axe ni por el árbol de accesibilidad. Para evaluar web, contrastar criterios con [WCAG 2.1 (W3C)](https://www.w3.org/TR/WCAG21/); 44×44 px es un **objetivo adicional** de diseño en esta revisión, no un requisito AA de WCAG 2.1.
+
+## Si ya tenías una base de prueba de la versión anterior
+
+Una instalación nueva toma los cambios desde `db/init`. Sobre una base existente, el arranque no ejecuta de nuevo aquellos archivos: respalda primero y aplica en orden los parches **03 de actividad de sesión** y **04 de prefijos de categorías** con el usuario autorizado. No reemplaces la base por los datos ficticios. Después del parche 03, vuelve a ingresar: las sesiones de la versión anterior no tenían un identificador registrado.
+
+El proyecto aislado de arriba permite repetir sin tocar la base normal. Si conservas su volumen, puedes copiar los dos archivos al contenedor exclusivo de QA y aplicarlos así:
+
+```powershell
+docker compose -f compose.revision.yaml cp ./db/patches/03-auth-session-activity.sql db:/tmp/03-auth-session-activity.sql
+docker compose -f compose.revision.yaml cp ./db/patches/04-category-prefixes.sql db:/tmp/04-category-prefixes.sql
+docker compose -f compose.revision.yaml exec -T db psql -U revision_local -d minimarket_revision -v ON_ERROR_STOP=1 --single-transaction -f /tmp/03-auth-session-activity.sql
+docker compose -f compose.revision.yaml exec -T db psql -U revision_local -d minimarket_revision -v ON_ERROR_STOP=1 --single-transaction -f /tmp/04-category-prefixes.sql
+```
+
+Además del recorrido original, en el módulo correspondiente probar: crear/renombrar categoría sin cambiar prefijo; revisar, cancelar y aplicar conteo/merma; asignar caja y confirmar que no se puede desasignar con turno abierto; editar un perfil operativo con teclado; filtrar reportes y abrir sus archivos PDF/XLSX. En modo sin conexión, verificar enfoque del aviso, botones bloqueados, Escape y que **no** aparezca confirmación antes de que el servidor lo acredite. No se debe repetir una operación cuyo resultado permanezca incierto.
