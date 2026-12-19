@@ -43,10 +43,12 @@ test('cajas: alta, asignación, turno abierto, persistencia y ES/EN móvil/escri
     await widthCheck(admin,320);
     await keyboard(admin,'button','Registrar caja');
     await admin.getByRole('alert').filter({hasText:/30 letras/}).waitFor();
-    const branch=admin.getByLabel('Sucursal',{exact:true});
-    await branch.selectOption({index:1});
-    await admin.getByLabel('Código de caja',{exact:true}).fill(registerCode);
-    await admin.getByLabel('Nombre de caja',{exact:true}).fill(registerName);
+    const branch=admin.locator('#register-branchId');
+    const primary=await branch.locator('option').evaluateAll(rows=>rows.find(row=>row.textContent.startsWith('PRINCIPAL ·'))?.value);
+    assert.ok(primary);
+    await branch.selectOption(primary);
+    await admin.locator('#register-code').fill(registerCode);
+    await admin.locator('#register-name').fill(registerName);
     await keyboard(admin,'button','Registrar caja');
     await admin.getByRole('status').filter({hasText:'Caja registrada correctamente.'}).waitFor();
     const card=admin.getByRole('article',{name:registerName});
@@ -58,6 +60,7 @@ test('cajas: alta, asignación, turno abierto, persistencia y ES/EN móvil/escri
     await assignee.press('Enter');
     await admin.getByRole('dialog').waitFor();
     await admin.keyboard.press('Escape');
+    await admin.getByRole('dialog').waitFor({state:'hidden'});
     assert.equal(await assignee.evaluate(node=>node===document.activeElement),true);
     await assignee.press('Enter');
     await keyboard(admin,'button','Asignar caja');
@@ -77,8 +80,8 @@ test('cajas: alta, asignación, turno abierto, persistencia y ES/EN móvil/escri
     await cashier.getByRole('heading',{name:'Turno abierto',exact:true}).waitFor();
     await admin.reload();await card.waitFor();
     await keyboard(admin,'button','Editar caja: '+registerName);
-    assert.equal(await admin.getByLabel('Estado de la caja',{exact:true}).isDisabled(),true);
-    assert.equal(await admin.getByLabel('Sucursal',{exact:true}).isDisabled(),true);
+    assert.equal(await admin.locator('#register-status').isDisabled(),true);
+    assert.equal(await admin.locator('#register-branchId').isDisabled(),true);
     await keyboard(admin,'button','Cancelar');
     await keyboard(admin,'button','Asignar cajeros: '+registerName);
     await admin.getByText('Cierra el turno abierto antes de modificar las asignaciones de esta caja.').waitFor();
@@ -96,7 +99,7 @@ test('cajas: alta, asignación, turno abierto, persistencia y ES/EN móvil/escri
     await admin.getByRole('status').filter({hasText:'Asignación retirada correctamente.'}).waitFor();
     await keyboard(admin,'button','Volver al listado');
     await keyboard(admin,'button','Editar caja: '+registerName);
-    await admin.getByLabel('Estado de la caja',{exact:true}).selectOption('INACTIVA');
+    await admin.locator('#register-status').selectOption('INACTIVA');
     await keyboard(admin,'button','Guardar cambios');
     await keyboard(admin,'button','Desactivar');
     await admin.getByRole('status').filter({hasText:'Caja actualizada correctamente.'}).waitFor();

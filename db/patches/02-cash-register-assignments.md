@@ -8,7 +8,8 @@ reales automáticamente. El script de usuarios de prueba asigna solo la caja
 
 La pantalla del cajero está en **Turno de caja**. Una asignación requiere una
 caja activa en la sucursal activa del cajero, con rol y permiso `cash:manage`.
-Si falta, no es posible abrir un turno. Usa **Administración → Cajas → Asignar cajeros** para asignaciones normales.
+Si falta, no es posible abrir un turno. Usa **Administración → Cajas →
+Asignar cajeros** para asignaciones normales.
 La asignación exige una caja activa de la misma sucursal y un cajero con
 permiso vigente; no se modifica mientras exista un turno abierto. La
 administración de códigos, nombres, sucursales y estados está en la misma vista.
@@ -41,6 +42,6 @@ RETURNING user_id, cash_register_id;
 ```
 
 La aplicación bloquea el cambio de sucursal o rol y la desactivación de un
-usuario con turno abierto. Debe conciliar el turno primero. La asignación se comprueba para abrir un turno nuevo. Si la caja
-pierde posteriormente su asignación o se desactiva, la misma cuenta autorizada
-puede cerrar su turno existente dentro de su sucursal para no dejarlo bloqueado.
+usuario con turno abierto. Debe conciliar el turno primero. Si una intervención
+fuera de la aplicación altera la asignación o estado de una caja, la misma
+cuenta autorizada aún puede conciliar su turno existente en la sucursal original.
