@@ -4,6 +4,8 @@ import App from './App';
 import { clearSession, loadSession, saveSession, SESSION_EXPIRED_EVENT, type Session } from './auth/session';
 import { LoginPage } from './components/auth/LoginPage';
 import { ArticoShell, navFor, Symbol } from './components/artico/ArticoShell';
+import type {WorkspaceContextValue} from './components/artico/WorkspaceContext';
+import {hasScopedOverview,workspaceContextMode} from './components/artico/workspaceContextPolicy';
 import {BusinessPage,BranchesPage,type Business} from './components/artico/Organization';
 import { AdminPage, InventoryPage, PricesPage, readApi, type Overview } from './components/artico/Management';
 import {DirtyFormContext,type DirtyForm} from './components/ui/useBeforeUnload';
@@ -31,6 +33,7 @@ export default function Root(){
   const [welcome,setWelcome]=useState('');
   const [path,setPath]=useState(()=>window.location.pathname);
   const [branch,setBranch]=useState('');
+  const overviewBranch=hasScopedOverview(path)?branch:'';
   const [business,setBusiness]=useState<Business|null>(null);
   const [data,setData]=useState<Overview|null>(null);
   const [loading,setLoading]=useState(false);
@@ -90,9 +93,9 @@ export default function Root(){
     if(!session||session.user.role!=='ADMINISTRADOR')return;
     let active=true;
     setLoading(true);setError('');
-    readApi<Overview>('/api/admin/overview'+(branch?'?branchId='+encodeURIComponent(branch):'')).then(d=>{if(active)setData(d)}).catch(e=>{if(active){setData(null);setError(e instanceof Error?e.message:'No se pudo consultar el panel.')}}).finally(()=>{if(active)setLoading(false)});
+    readApi<Overview>('/api/admin/overview'+(overviewBranch?'?branchId='+encodeURIComponent(overviewBranch):'')).then(d=>{if(active)setData(d)}).catch(e=>{if(active){setData(null);setError(e instanceof Error?e.message:'No se pudo consultar el panel.')}}).finally(()=>{if(active)setLoading(false)});
     return()=>{active=false};
-  },[session,branch,path,retry]);
+  },[session,overviewBranch,path,retry]);
   useEffect(()=>{
     if(!session)return;
     let active=true;let request=0;
@@ -117,7 +120,12 @@ export default function Root(){
   };
   if(!session)return <LoginPage notice={notice} onLogin={login}/>;
   const admin=session.user.role==='ADMINISTRADOR';
-  return <DirtyFormContext.Provider value={dirtyForm}><ArticoShell user={session.user} business={business} path={path} navigate={navigateFromShell} onLogout={logout} branchControl={admin&&isProductPath(path)?<strong>{t("Catálogo global")}</strong>:admin&&data?<select aria-label={t("Filtrar sucursal")} value={branch} onChange={event=>setBranch(event.target.value)}><option value="">{t('Todas')} ({data.branches.length})</option>{data.branches.map(b=><option key={String(b.id)} value={String(b.id)}>{String(b.code)} — {String(b.name)}</option>)}</select>:undefined}>
+  const mode=workspaceContextMode(session.user.role,path);
+  const branches=data?.branches.map(b=>({id:String(b.id),code:String(b.code),name:String(b.name)}))??[];
+  const context:WorkspaceContextValue=mode==='assigned'?{kind:'assigned',name:session.user.branchName}
+    :mode==='filter'&&branches.length?{kind:'filter',branches,value:branch,onChange:setBranch}
+    :{kind:'global',scope:mode==='catalog'?'catalog':mode==='filter'?'branches':'business'};
+  return <DirtyFormContext.Provider value={dirtyForm}><ArticoShell user={session.user} business={business} path={path} navigate={navigateFromShell} onLogout={logout} context={context}>
     {admin&&path==='/negocio'?<BusinessPage onSaved={businessSaved}/>:admin&&isBranchPath(path)?<BranchesPage path={path} navigate={navigate} onChanged={()=>setRetry(v=>v+1)}/>:admin&&isUserPath(path)?<Users path={path} navigate={navigate} currentUser={session.user} branchId={branch} onBranchChange={setBranch}/>:admin&&isProductPath(path)?<App user={session.user} onLogout={logout} pathname={path} navigate={navigate} welcome={welcome}/>:admin?loading?<div className="loading-state" role="status">{t("Consultando datos del negocio…")}</div>:error||!data?<div className="artico-panel artico-error-panel" role="alert"><Symbol name="info"/><h2>{t("No se pudo consultar el panel")}</h2><p>{t(error||'No hay información disponible.')}</p><button className="artico-primary" onClick={()=>setRetry(v=>v+1)}>{t("Reintentar")}</button><button className="artico-text-button" onClick={()=>navigate('/productos')}>{t("Ir al catálogo")}</button></div>:<AdminPage path={path} data={data} branch={branch} navigate={navigate}/>:path==='/almacen'&&session.user.role==='ALMACENERO'?<WarehouseHome navigate={navigate}/>:path==='/ventas/nueva'&&session.user.role==='CAJERO'?<SalePreparationPage/>:inventoryPath(path)&&session.user.role==='ALMACENERO'?<InventoryPage path={path} navigate={navigate}/>:isReceiptPath(path)&&session.user.role==='ALMACENERO'?<ReceivingPage path={path} navigate={navigate} branchName={session.user.branchName??''}/>:<PricesPage path={path} navigate={navigate} warehouse={session.user.role==='ALMACENERO'}/>}
   </ArticoShell>
   <OperationDialog operation="discard" open={pendingRoute!==null} onCancel={()=>setPendingRoute(null)}

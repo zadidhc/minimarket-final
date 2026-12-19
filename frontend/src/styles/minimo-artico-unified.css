@@ -1,14 +1,14 @@
 /* Mínimo Ártico: shared visual contract. Imported last so legacy catalog,
    organization, receiving and users use the same palette and spacing. */
 :root {
-  --artico-page: #f1f5f9;
-  --artico-surface: #fff;
-  --artico-line: #cbd5e1;
+  --artico-page: var(--color-light-background);
+  --artico-surface: var(--color-light-surface);
+  --artico-line: var(--color-light-outline);
   --artico-control: #64748b;
-  --artico-navy: #0f172a;
-  --artico-accent: #38bdf8;
-  --artico-accent-hover: #0ea5e9;
-  --artico-secondary: #334155;
+  --artico-navy: var(--color-navy);
+  --artico-accent: var(--color-primary);
+  --artico-accent-hover: var(--color-primary-hover);
+  --artico-secondary: var(--color-light-on-surface-variant);
   --artico-muted: #475569;
   --artico-radius: 8px;
   --artico-card-radius: 12px;

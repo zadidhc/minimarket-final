@@ -3,7 +3,6 @@
 .entry-mono{font-family:var(--font-mono,"Red Hat Mono",monospace);font-variant-numeric:tabular-nums}
 .entry-num{text-align:right}
 .entry-muted{color:var(--muted,#64748b)}
-.entry-code{display:block;margin-top:2px;font-size:12px;color:var(--muted,#64748b)}
 .entry-big{font-size:clamp(24px,3vw,34px);line-height:1.1;font-weight:700;color:var(--ink,#0f172a);font-family:"Wix Madefor Display",system-ui,sans-serif}
 
 /* Ruta de navegación */
@@ -49,7 +48,10 @@
 
 /* Paso 1 */
 .entry-head-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:20px;padding:24px 28px;margin-bottom:var(--panel-gap,24px)}
-.entry-doc{display:grid;grid-template-columns:minmax(92px,auto) 1fr;gap:8px}
+/* The document field owns the WebKit intrinsic size of its native controls. */
+.entry-doc{display:grid;grid-template-columns:minmax(5.75rem,.8fr) minmax(0,1fr);gap:8px;min-inline-size:0}
+.entry-doc > :is(select,input){min-inline-size:0;inline-size:100%;max-inline-size:100%}
+.entry-head-grid :is(.standard-field,.standard-field-control,select,input){min-width:0;max-width:100%}
 .entry-picker{padding:22px 28px 6px}
 .entry-picker-row{display:grid;grid-template-columns:1fr auto;gap:16px;align-items:stretch}
 .entry-chip{display:inline-block;margin-left:10px;padding:2px 10px;border-radius:999px;background:#e0f2fe;color:#075985;font-size:12px;font-weight:600}
@@ -87,11 +89,11 @@
 .artico-table.receipt-lines .receipt-col-product{width:34%}
 
 @media(max-width:1100px){
-  .entry-head-grid{grid-template-columns:1fr 1fr}
+  .entry-head-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
   .entry-summary{grid-template-columns:1fr 1fr}
 }
 @media(max-width:820px){
-  .entry-head-grid,.entry-summary{grid-template-columns:1fr;padding:18px}
+  .entry-head-grid,.entry-summary{grid-template-columns:minmax(0,1fr);padding:18px}
   .entry-filters{flex-direction:column;align-items:stretch}
   .entry-picker{padding:18px 18px 4px}
   .entry-picker-row{grid-template-columns:1fr}
@@ -127,6 +129,7 @@
   .artico-table.receipt-lines td:last-child{grid-column:2;justify-self:end;align-self:end}
 }
 @media(max-width:480px){
+  .entry-doc{grid-template-columns:minmax(0,1fr)}
   .entry-stepper{flex-direction:column;align-items:stretch;gap:8px}
   .entry-stepper .entry-step-line{display:none}
 }

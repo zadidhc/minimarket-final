@@ -16,9 +16,17 @@ export function ProductPhoto({url,name,preview=false}:{url:string|null|undefined
  </div>;
 }
 
+/** The UI labels identifiers, while leaving the actual catalog values untouched. */
+export function ProductIdentifiers({code,barcode}:{code?:string|null;barcode?:string|null}){
+  return <>
+    {code&&<div className="muted barcode-label">{t('Código interno')}: <span className="code-text">{code}</span></div>}
+    {barcode&&<div className="muted barcode-label">{t('Código de barras')}: <span className="code-text">{barcode}</span></div>}
+  </>;
+}
+
 /** Same product presentation in admin, warehouse and checkout. */
 export function ProductIdentity({product:p,showCode=false}:{product:CatalogPresentation;showCode?:boolean}){
- return <div className="product-identity">{p.imageUrl&&<ProductPhoto key={p.imageUrl} url={p.imageUrl} name={p.name}/>}<div className="product-identity-text"><strong className="product-name">{p.name}</strong>{showCode&&<div className="muted barcode-label">{p.code}</div>}{p.barcode&&<div className="muted barcode-label">{t("Barras:")} {p.barcode}</div>}</div></div>;
+ return <div className="product-identity">{p.imageUrl&&<ProductPhoto key={p.imageUrl} url={p.imageUrl} name={p.name}/>}<div className="product-identity-text"><strong className="product-name">{p.name}</strong><ProductIdentifiers code={showCode?p.code:null} barcode={p.barcode}/></div></div>;
 }
 export function ProductPrice({product:p}:{product:CatalogPresentation}){
  const promo=hasActivePromotion(p);
