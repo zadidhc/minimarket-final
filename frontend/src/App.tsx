@@ -1,3 +1,4 @@
+import {Feedback} from './components/ui/Feedback';
 import {apiFetch} from './network/browserConnection';
 import {ProductIdentity,ProductIdentifiers,ProductPrice,ProductPhoto} from './components/artico/ProductPresentation';
 import {FormPage,FormField as Field,FormActions} from './components/ui/FormComponents';
@@ -206,8 +207,8 @@ export default function App({user,pathname,navigate,welcome=''}:{user:SessionUse
  const productStatus=(p:Product)=>canWrite?<StatusSwitch value={p.status} label={`Estado de ${p.name}`} onToggle={()=>changeStatus(p)} disabled={disabling||loading}/>:<StatusBadge value={p.status}/>;
  return <>
   <div id="contenido" className={'container main-content'+(screen==='list'?' catalog-page':'')} tabIndex={-1}>
-   {message&&<div className="notice" role="status"><span><Icon name="check"/> {t(message)}</span><button type="button" className="btn-close" onClick={()=>setMessage('')} aria-label={t("Cerrar mensaje")}><Icon name="x"/></button></div>}
-   {error&&<div className="alert" role="alert"><span><Icon name="info"/> {t(error)}</span><button type="button" className="btn-close" onClick={()=>setError('')} aria-label={t("Cerrar error")}><Icon name="x"/></button></div>}
+   {message&&<Feedback tone="success" title="Catálogo actualizado" detail={message} actions={<button type="button" className="btn-close" onClick={()=>setMessage('')} aria-label={t("Cerrar mensaje")}><Icon name="x"/></button>}/>}
+   {error&&<Feedback tone="error" title="Revisa el catálogo" detail={error} actions={<button type="button" className="btn-close" onClick={()=>setError('')} aria-label={t("Cerrar error")}><Icon name="x"/></button>}/>}
    {screen==='list'?<>
     <div className="top"><div><p className="eyebrow">{t("Gestión de catálogo")}</p><h1 ref={heading} tabIndex={-1}>{t("Productos")}</h1><p className="subtitle">{t(canWrite?"Consulta y administra los productos del minimarket.":"Consulta los productos del minimarket.")}</p></div>{canWrite&&<ArticoButton variant="primary" className="btn-add" icon="add" onClick={()=>edit(null)}>{t("Nuevo producto")}</ArticoButton>}</div>
     <ResponsiveFilters className="filters" active={!!(query||cat||status!=='ACTIVO')}><SearchField id="search" label="Buscar producto" value={query} onChange={v=>{setQuery(v);setPage(1)}} placeholder="Nombre, código interno o código de barras"/><div className="filter-group"><label htmlFor="category-filter">{t("Categoría")}</label><select id="category-filter" value={cat} onChange={e=>{setCat(e.target.value);setPage(1)}}><option value="">{t("Todas las categorías")}</option>{cats.map(c=><option value={c.id} key={c.id}>{c.name}</option>)}</select></div><StatusFilter value={status} onChange={v=>{setStatus(v);setPage(1)}} options={[[ 'TODOS','Todos'],['ACTIVO','Activos'],['INACTIVO','Inactivos']]}/></ResponsiveFilters>
@@ -222,7 +223,7 @@ export default function App({user,pathname,navigate,welcome=''}:{user:SessionUse
     <FormPage title={editing?'Editar producto':'Nuevo producto'} description="Los campos marcados con * son obligatorios. El código interno se genera automáticamente al registrar." back onBack={cancel} busy={saving}>
     <form className="product-form standard-form-surface" onSubmit={save} noValidate>
      {/* Los errores del servidor se muestran junto al formulario, no en el buscador. */}
-     {formError&&<div className="alert form-api-error" role="alert" tabIndex={-1} ref={formErrorRef}><span><Icon name="info"/> {t(formError)}</span><button type="button" className="btn-close" onClick={()=>setFormError('')} aria-label={t("Cerrar error")}><Icon name="x"/></button></div>}
+     {formError&&<Feedback className="form-api-error" tone="error" title="Revisa el guardado del producto" detail={formError} tabIndex={-1} ref={formErrorRef} actions={<button type="button" className="btn-close" onClick={()=>setFormError('')} aria-label={t("Cerrar error")}><Icon name="x"/></button>}/>}
      <fieldset disabled={saving}><legend>{t("1. Identificación")}</legend><p className="group-intro">{t("Datos para reconocer el producto y encontrarlo rápidamente en el catálogo.")}</p><div className="standard-form-grid">
       {editing&&<Field id="internalCode" label="Código interno" help="Se asignó al registrar y no cambia al editar."><input value={editing.code} readOnly/></Field>}
       <Field id="name" label={t("Nombre del producto")} required error={visibleErrors.name}><input {...props('name')} maxLength={160} value={form.name} placeholder={t("Ej. Agua mineral sin gas 625 ml")} onChange={e=>change('name',e.target.value)}/></Field>

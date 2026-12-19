@@ -1,3 +1,4 @@
+import {Feedback} from '../ui/Feedback';
 import {connection,useConnection} from '../../network/browserConnection';
 import {useEffect,useReducer,useRef,useState} from 'react';
 import {t,formatNumber} from '../../i18n';
@@ -175,13 +176,18 @@ export function SalePreparationPage({navigate}:{navigate?:(path:string)=>void}={
     <div className="artico-panel-heading"><h2>{t('Buscar productos')}</h2></div>
     <SearchField label="Buscar producto" value={query} onChange={v=>{setQuery(v);setPage(1)}} placeholder="Código interno, nombre o código de barras"/>
     <FormField id="sale-category" label="Categoría"><select value={category} onChange={e=>{setCategory(e.target.value);setPage(1)}}><option value="">{t('Todas')}</option>{categories.map(c=><option key={c.id} value={c.id}>{c.name}</option>)}</select></FormField>
-    {loading?<div className="loading-state" role="status">{t('Consultando catálogo…')}</div>:error?<div className="alert" role="alert">{t(error)} <ArticoButton compact onClick={()=>setReload(v=>v+1)}>{t('Reintentar')}</ArticoButton></div>:catalog.items.length?<div className="sale-products">
+    {loading?<div className="loading-state" role="status">{t('Consultando catálogo…')}</div>:error?<Feedback tone="error" title="Consulta del catálogo interrumpida" detail={error} actions={<ArticoButton compact onClick={()=>setReload(v=>v+1)}>{t('Reintentar')}</ArticoButton>}/>:catalog.items.length?<div className="sale-products">
      {catalog.items.map(p=>{
       const existing=byProduct.get(p.id);
       const blocked=cartIncreaseBlockReason(existing?existing.milli:0);
       const stock=availability[p.id];
       const insufficient=stock!==undefined&&Math.round(Number(stock)*1000)<(existing?.milli??0)+1000;
-      const message=insufficient?'No hay existencias vendibles suficientes en esta sucursal.':blocked==='limit'?'Cantidad máxima alcanzada.':blocked==='invalid'?'Corrige la cantidad en el carrito para agregar más.':null;
+      const stockIssue=insufficient&&blocked!=='invalid';
+      const limitTitle=stockIssue?'Existencias insuficientes':blocked==='limit'?'Cantidad máxima alcanzada.':blocked==='invalid'?'Revisa la cantidad':null;
+      const limitDetail=stockIssue?t('Cantidad solicitada: {requested}. Disponible: {available}. Reduce la cantidad o elige otro producto.')
+        .replace('{requested}',formatNumber(((existing?.milli??0)+1000)/1000,{maximumFractionDigits:3})+' '+unitLabel(p.unitOfMeasure))
+        .replace('{available}',formatNumber(stock,{maximumFractionDigits:3})+' '+unitLabel(p.unitOfMeasure))
+        :blocked==='limit'?'Reduce la cantidad en el carrito para agregar más.':'Corrige la cantidad en el carrito para agregar más.';
       const feedback=lastAdded===p.id&&existing&&existing.milli!==null;
       const cartCount=existing&&existing.milli!==null?formatNumber(existing.milli/1000,{maximumFractionDigits:3}):'';
       const cartLabel=t('Carrito')+(cartCount?' · '+cartCount:'');
@@ -191,19 +197,19 @@ export function SalePreparationPage({navigate}:{navigate?:(path:string)=>void}={
         <div className="sale-product-bottom"><div><ProductPrice product={p}/><small className="muted">/ {unitLabel(p.unitOfMeasure)}</small><br/><small>{t('Stock vendible')}: {stock===undefined?'—':formatNumber(stock,{maximumFractionDigits:3})}</small></div>
          <div className="sale-product-actions">
           <ArticoButton compact variant="primary" icon="add" disabled={busy||effectivePriceCents(p)===null||blocked!==null||insufficient}
-           aria-describedby={message?'sale-add-limit-'+p.id:undefined}
+           aria-describedby={limitTitle?'sale-add-limit-'+p.id:undefined}
            onClick={()=>{dispatch({type:'add',product:p});setLastAdded(p.id);setDirty(true)}} aria-label={t('Agregar')+': '+p.name}>{t('Agregar')}</ArticoButton>
           <ArticoButton compact icon="shopping_cart" className={'sale-cart-jump sale-row-cart'+(existing?'':' sale-row-cart-empty')}
            disabled={!existing} aria-label={cartLabel+' · '+t('Ir al carrito')+': '+p.name} onClick={goToCart}>{cartLabel}</ArticoButton>
          </div>
         </div>
        </div>
-       {message&&<p id={'sale-add-limit-'+p.id} className="sale-add-warning">{t(message)}</p>}
+       {limitTitle&&<Feedback id={'sale-add-limit-'+p.id} className="sale-stock-feedback" tone="warning" announce={false} title={limitTitle} detail={limitDetail}/>}
        <div className="sale-add-status" role="status">{feedback&&<><span className="sr-only">{p.name}. </span>{t('Agregado. Cantidad en el carrito:')} {cartCount} {unitLabel(p.unitOfMeasure)}</>}</div>
       </article>
      })}
     </div>:<div className="artico-empty">{t('No se encontraron productos.')}</div>}
-    {availabilityError&&<p role="status">{t(availabilityError)}</p>}
+    {availabilityError&&<Feedback tone="warning" title="Existencias sin verificar" detail={availabilityError}/>}
     <div className="artico-pagination"><ArticoButton compact disabled={loading||page<=1} onClick={()=>setPage(v=>v-1)}>{t('Anterior')}</ArticoButton><span>{t('Página')} {formatNumber(page)}</span><ArticoButton compact disabled={loading||page*12>=catalog.total} onClick={()=>setPage(v=>v+1)}>{t('Siguiente')}</ArticoButton></div>
    </section>
    <section className="artico-panel sale-cart">
@@ -223,8 +229,8 @@ export function SalePreparationPage({navigate}:{navigate?:(path:string)=>void}={
      <div className="sale-total"><span>{t('Total estimado')}</span><strong aria-live="polite">{summary.valid?cents(summary.total):'—'}</strong></div>
     </div>
     {turn&&<CustomerSelector value={customer} onChange={value=>{setCustomer(value);setDirty(true)}} disabled={busy}/>}
-    {notice&&<p className="notice" role="status">{t(notice)}</p>}
-    {operationError&&<p className="alert" role="alert">{t(operationError)}</p>}
+    {notice&&<Feedback tone="success" title="Borrador guardado" detail={notice}/>}
+    {operationError&&<Feedback tone="error" title="Revisa el resultado de la venta" detail={operationError}/>}
     <div className="sale-checkout-actions">
      <ArticoButton icon="save" disabled={busy||suspended||!turn||!cart.items.length} onClick={()=>{void persist(false)}}>{t('Guardar borrador')}</ArticoButton>
      <ArticoButton variant="primary" icon="arrow_forward" disabled={busy||suspended||!turn||!cart.items.length} onClick={()=>{void persist(true)}}>{t('Continuar al cobro')}</ArticoButton>

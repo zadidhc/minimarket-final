@@ -6,7 +6,7 @@
 .sale-row-cart-empty{visibility:hidden}
 .sale-add-status{color:var(--artico-navy,#0f172a);font-size:.875rem;overflow-wrap:anywhere}
 .sale-add-status:not(:empty){margin-block-start:8px}
-.sale-add-warning{margin:8px 0 0;color:var(--artico-muted,#475569);font-size:.875rem}
+.sale-stock-feedback{margin-block-start:.5rem;font-size:.875rem}
 .sale-page .sale-cart-jump{min-block-size:44px}
 .sale-cart-heading{scroll-margin-block-start:96px}
 .sale-cart-heading:focus-visible{outline:2px solid #0369a1;outline-offset:4px}

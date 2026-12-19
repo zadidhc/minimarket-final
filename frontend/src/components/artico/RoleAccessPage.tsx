@@ -1,3 +1,4 @@
+import {Feedback} from '../ui/Feedback';
 import {apiFetch, useWriteSuspended} from '../../network/browserConnection';
 import {useEffect,useRef,useState,type FormEvent} from 'react';
 import {authHeader,notifySessionExpired} from '../../auth/session';
@@ -66,7 +67,7 @@ const permissionLabels: Record<string,[string,string]> = {
   'catalog:categories:write':['Gestionar categorías','Manage categories'],
  'organization:manage':['Administrar negocio y sucursales','Manage business and branches'], 'users:manage':['Administrar usuarios y accesos','Manage users and access'],
  'dashboard:view':['Consultar panel y reportes','View dashboard and reports'], 'inventory:read':['Consultar inventario y transferencias','View inventory and transfers'],
- 'inventory:write':['Operar transferencias','Operate stock transfers'], 'procurement:manage':['Gestionar proveedores y recepciones','Manage suppliers and receipts'],
+ 'inventory:write':['Gestionar movimientos de inventario y transferencias','Manage inventory movements and transfers'], 'procurement:manage':['Gestionar proveedores y recepciones','Manage suppliers and receipts'],
  'sales:manage':['Gestionar clientes y ventas según el rol','Manage customers and sales within the role'],
  'cash:manage':['Abrir y cerrar turnos de caja','Open and close cash shifts'],
 };
@@ -91,7 +92,7 @@ export function RoleAccessPage(){
  const [view,setView]=useState<View|null>(null),[selected,setSelected]=useState(''),[draft,setDraft]=useState<Draft|null>(null);
  const [loading,setLoading]=useState(true),[saving,setSaving]=useState(false),[error,setError]=useState<string|null>(null),[notice,setNotice]=useState(false);
  const [reload,setReload]=useState(0),[nextProfile,setNextProfile]=useState<string|null>(null),[confirm,setConfirm]=useState(false);
- const banner=useRef<HTMLParagraphElement>(null), heading=useRef<HTMLHeadingElement>(null), submitting=useRef(false);
+ const banner=useRef<HTMLDivElement>(null), heading=useRef<HTMLHeadingElement>(null), submitting=useRef(false);
  const chosen=useRef('');
  const profile=view?.roles.find(p=>p.id===selected);
  const dirty=!!profile&&!!draft&&changed(draft,profile);
@@ -132,10 +133,10 @@ export function RoleAccessPage(){
   <Title title={l.title} text={l.intro}/>
   <p>{l.scope}</p>
   {loading?<p role="status">{l.load}</p>:null}
-  {error!==null&&<p className="alert" role="alert" tabIndex={-1} ref={banner}>{displayFailure}</p>}
+  {error!==null&&<Feedback tone="error" title="Revisa los permisos" detail={displayFailure} tabIndex={-1} ref={banner}/>}
   {!loading&&!view?<ArticoButton onClick={()=>setReload(i=>i+1)}>{l.reload}</ArticoButton>:null}
-  {view&&!view.writable&&<p className="notice" role="status">{l.readonly}</p>}
-  {notice&&<p className="notice" role="status">{l.saved}</p>}
+  {view&&!view.writable&&<Feedback tone="info" announce={false} title="Consulta de solo lectura" detail={l.readonly}/>}
+  {notice&&<Feedback tone="success" title="Permisos actualizados" detail={l.saved}/>}
   {view&&!view.roles.length&&<p role="status">{l.none}</p>}
   {view&&profile&&draft&&<div className="artico-roles role-access-workspace">
    <div role="group" aria-label={l.roleGroup}>

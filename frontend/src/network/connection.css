@@ -1,11 +1,2 @@
-.connection-notice{display:flex;align-items:center;justify-content:space-between;gap:.75rem;margin:1rem 0;padding:.8rem 1rem;border:1px solid #0369a1;border-radius:var(--artico-radius,8px);background:#eff6ff;color:#172554;scroll-margin-top:8rem;overflow-wrap:anywhere}
-.connection-notice p{margin:0}
-.connection-notice p:first-child{font-weight:700}
-.connection-notice p+p{margin-block-start:.35rem}
-.connection-impaired{border-color:#92400e;background:#fffbeb;color:#78350f}
+.connection-notice{margin:1rem 0;scroll-margin-top:8rem}
 .connection-notice:focus{outline:2px solid #0369a1;outline-offset:2px}
-.connection-notice button{flex:none;white-space:normal;min-height:44px}
-@media(max-width:650px){
- .connection-notice{align-items:stretch;flex-direction:column}
- .connection-notice button{align-self:flex-start;max-inline-size:100%}
-}

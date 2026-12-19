@@ -1,3 +1,4 @@
+import {Feedback} from '../ui/Feedback';
 import {apiFetch, connection, useConnection} from '../../network/browserConnection';
 import {useEffect,useRef,useState,type FormEvent} from 'react';
 import {authHeader,notifySessionExpired,type SessionUser} from '../../auth/session';
@@ -166,10 +167,10 @@ export function TransfersPage({user}:{user:SessionUser}){
   };
   const confirm=(operation:Action)=>{actionTrigger.current=document.activeElement as HTMLElement;setFault(null);setAction(operation);};
   const badge=(status:string)=><span className={'artico-status '+(status==='RECIBIDA'?'good':status==='CANCELADA'?'neutral':'warn')}>{l[statusKeys[status]??'pending']}</span>;
-  if(!readable)return <p role="alert">{errorCopy.TRANSFER_FORBIDDEN_BRANCH?.[locale==='es'?0:1]}</p>;
+  if(!readable)return <Feedback tone="error" title="Transferencias no disponibles" detail={errorCopy.TRANSFER_FORBIDDEN_BRANCH?.[locale==='es'?0:1]}/>;
   return <section className="transfer-page" aria-busy={busy}>
-    {notice&&<p className="notice" role="status">{l[notice]}</p>}
-    {fault!==null&&<p className="alert" role="alert">{errorText}</p>}
+    {notice&&<Feedback tone="success" title="Transferencia actualizada" detail={l[notice]}/>}
+    {fault!==null&&<Feedback tone="error" title="Revisa la transferencia" detail={errorText}/>}
     {screen==='list'&&<>
       <Title title={l.title} text={l.intro} action={writable&&<ArticoButton variant="primary" icon="add" onClick={()=>toForm()} disabled={busy}>{l.new}</ArticoButton>}/>
       {list===null?<p role="status">{l.loading}</p>:list.length===0?<p>{l.none}</p>:
@@ -188,7 +189,7 @@ export function TransfersPage({user}:{user:SessionUser}){
     {screen==='form'&&<FormPage title={editing?l.edit:l.new} back backLabel={l.back} onBack={leaveForm} busy={busy}>
       <form className="transfer-form" onChange={()=>setDirty(true)} onSubmit={event=>void save(event)}>
         {options===null&&fault===null&&<p role="status">{l.loading}</p>}
-        {options!==null&&options.branches.length<2&&<p role="status">{l.needBranches}</p>}
+        {options!==null&&options.branches.length<2&&<Feedback tone="warning" title="Sucursales insuficientes" detail={l.needBranches}/>}
         {options===null&&fault!==null&&<ArticoButton onClick={()=>{setFault(null);setReload(r=>r+1);}}>{t('Reintentar')}</ArticoButton>}
         <div className="transfer-fields">
           {admin?<FormField id="transfer-origin" label={l.origin} required><select value={origin} disabled={busy||!options}

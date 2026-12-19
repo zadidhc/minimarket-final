@@ -1,3 +1,4 @@
+import {Feedback} from '../ui/Feedback';
 import {apiFetch, useWriteSuspended} from '../../network/browserConnection';
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { authHeader, notifySessionExpired } from '../../auth/session';
@@ -96,10 +97,9 @@ export function CashRegistersPage({ branchId = '', hasShellBranchFilter = false 
       <div><h1 tabIndex={-1} ref={heading}>{t('Cajas')}</h1><p>{t('Administra cajas, asigna cajeros y consulta las series de comprobantes.')}</p></div>
       <ArticoButton variant="primary" icon="add" disabled={!data || busy || Boolean(problem)} onClick={() => { setNotice(''); setMode({kind:'form', register:null}); }}>{t('Nueva caja')}</ArticoButton>
     </div>
-    <p className="cash-register-notice" role="status">{t(notice)}</p>
-    {problem && <div className="artico-panel cash-register-panel" role="alert">
-      <p>{t(problem)}</p><ArticoButton onClick={() => setReload(value => value + 1)}>{t('Reintentar')}</ArticoButton>
-    </div>}
+    {notice&&<Feedback tone="success" title="Configuración de caja guardada" detail={notice}/>}
+    {problem && <Feedback tone="error" title="Consulta de cajas interrumpida" detail={problem}
+      actions={<ArticoButton onClick={() => setReload(value => value + 1)}>{t('Reintentar')}</ArticoButton>}/>}
     {!hasShellBranchFilter && data && <div className="artico-filters cash-register-filter">
       <FormField id="cash-register-list-branch" label="Filtrar por sucursal"><select value={localBranch} onChange={event => setLocalBranch(event.target.value)}>
         <option value="">{t('Todas las sucursales')}</option>
@@ -198,7 +198,7 @@ function RegisterForm({ initial, branches, defaultBranch, onCancel, onSaved }: {
 
   return <FormPage title={initial ? 'Editar caja' : 'Nueva caja'} description="Registra el código, nombre, sucursal y estado de la caja registradora." back onBack={cancel} busy={busy} className="cash-register-page">
     <form className="artico-panel standard-form-surface" noValidate onSubmit={submit} aria-busy={busy}>
-      {problem && <p className="cash-register-alert" role="alert">{t(problem)}</p>}
+      {problem && <Feedback tone="error" title="Revisa los datos de la caja" detail={problem}/>}
       {initial?.openShift && <p className="cash-register-alert">{t('Cierra el turno abierto antes de cambiar el estado o la sucursal de la caja.')}</p>}
       <div className="standard-form-grid">
         <FormField id="register-branchId" label="Sucursal" required hint={branchHint} error={errors.branchId}>
@@ -267,8 +267,8 @@ function RegisterAssignments({ item, onBack, onChanged }: {item:Register;onBack:
     <section className="artico-panel cash-register-panel" aria-labelledby="register-assignments-heading">
       <h2 id="register-assignments-heading">{item.name}</h2>
       <p><span className="code-text">{item.code}</span> · {item.branch}</p>
-      <p className="cash-register-notice" role="status">{t(notice)}</p>
-      {error && <p className="cash-register-alert" role="alert">{t(error)}</p>}
+      {notice&&<Feedback tone="success" title="Configuración de caja guardada" detail={notice}/>}
+      {error && <Feedback tone="error" title="Revisa la asignación de caja" detail={error}/>}
       {!data && !error && <p role="status">{t('Consultando cajeros…')}</p>}
       {!data && error && <ArticoButton onClick={()=>{setError('');setLoad(value=>value+1)}}>{t('Reintentar')}</ArticoButton>}
       {data?.register.openShift && <p className="cash-register-alert">{t('Cierra el turno abierto antes de modificar las asignaciones de esta caja.')}</p>}

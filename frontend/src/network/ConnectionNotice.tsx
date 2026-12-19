@@ -1,3 +1,4 @@
+import {Feedback} from '../components/ui/Feedback';
 import {useEffect,useRef,useState} from 'react';
 import {t,useLocale} from '../i18n';
 import {connection,useConnection} from './browserConnection';
@@ -45,16 +46,17 @@ export function ConnectionNotice(){
     return()=>window.clearInterval(wait);
   },[state.online,state.guards.length,impaired]);
   return bannerVisible?<section className={'connection-notice'+(impaired?' connection-impaired':'')} ref={box} tabIndex={-1} aria-label={t('Estado de conexión y operaciones')}>
-    <div>
-      <p role={impaired?'alert':'status'}>{t(actionMessage)}</p>
-      {state.guards.length>0&&<>
-        <p>{state.guards.map(g=>t(labels[g.module]??labels.other!)).join(' · ')}</p>
-        <p>{t('Si la consulta no permite confirmar el resultado, conserva el bloqueo y consulta a administración. No repitas el envío.')}</p>
-      </>}
-    </div>
-    {impaired&&<button type="button" className="artico-btn artico-btn--secondary" disabled={checking} onClick={()=>{
-      setChecking(true);setChecked(true);
-      void connection.verify().finally(()=>{setChecking(false);requestAnimationFrame(()=>box.current?.focus())});
-    }}>{t(checking?'Comprobando conexión…':'Comprobar conexión y resultado')}</button>}
+    <Feedback tone={!state.online?'connection':state.guards.length?'warning':'success'}
+      title={!state.online?'Conexión interrumpida':state.guards.length?'Resultado por confirmar':state.revision>0?'Resultado verificado':'Conexión recuperada'}
+      announce={impaired?'assertive':'polite'} detail={<>
+        <p>{t(actionMessage)}</p>
+        {state.guards.length>0&&<>
+          <p>{state.guards.map(g=>t(labels[g.module]??labels.other!)).join(' · ')}</p>
+          <p>{t('Si la consulta no permite confirmar el resultado, conserva el bloqueo y consulta a administración. No repitas el envío.')}</p>
+        </>}
+      </>} actions={impaired&&<button type="button" className="artico-btn artico-btn--secondary" disabled={checking} onClick={()=>{
+        setChecking(true);setChecked(true);
+        void connection.verify().finally(()=>{setChecking(false);requestAnimationFrame(()=>box.current?.focus())});
+      }}>{t(checking?'Comprobando conexión…':'Comprobar conexión y resultado')}</button>}/>
   </section>:null;
 }

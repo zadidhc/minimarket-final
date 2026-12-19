@@ -1,3 +1,4 @@
+import {Feedback} from '../ui/Feedback';
 import {apiFetch} from '../../network/browserConnection';
 import {isValidPhone,PHONE_FORMAT_MESSAGE} from './contactValidation';
 import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
@@ -301,7 +302,7 @@ export function Users({ currentUser, branchId, onBranchChange,path,navigate }: {
     {!formScreen&&<>
     <Title title="Usuarios" text="Administra las cuentas, sucursales y roles del personal."
       action={<ArticoButton variant="primary" icon="person_add" disabled={loading || !options.branches.length || !options.roles.length} onClick={() => open()}>{t('Nuevo usuario')}</ArticoButton>} />
-    {notice && <div className="notice" role="status"><Symbol name="check_circle"/>{t(notice)}</div>}
+    {notice && <Feedback tone="success" title="Registro de usuarios actualizado" detail={notice}/>}
     {(problem || optionsError) && <div className="alert" role="alert">{t(problem || optionsError)}{problem && !rows.length && <ArticoButton compact onClick={() => void load()}>{t('Reintentar')}</ArticoButton>}</div>}
     <ResponsiveFilters className="artico-filters users-filters" active={Boolean(filters.q || filters.branchId || filters.role || filters.status)}>
       <SearchField label="Buscar" value={filters.q} onChange={q=>setFilters({...filters,q})} placeholder="Usuario o nombre"/>
@@ -323,7 +324,7 @@ export function Users({ currentUser, branchId, onBranchChange,path,navigate }: {
     </>}
     {formScreen&&(readyPath===path&&draft?<FormPage title={editing?'Editar usuario':'Nuevo usuario'} description="Asigna una sucursal y un rol activo del negocio." back onBack={requestClose} busy={saving}>
       <form className="artico-panel standard-form-surface" onSubmit={save} noValidate>
-        {(problem||optionsError)&&<div className="alert" role="alert">{t(problem||optionsError)}</div>}
+        {(problem||optionsError)&&<Feedback tone="error" title="Revisa los datos del usuario" detail={problem||optionsError}/>}
         <div className="standard-form-grid">
           <FormField id={fieldIds.username} label="Usuario" required={!editing} error={fieldError("username")} full hint="Se normaliza a minúsculas y no puede modificarse después de crear la cuenta." help="3 a 30 caracteres: letras, números, punto, guion o guion bajo. Se guardará en minúsculas.">
             <input {...validation.bind("username")} value={draft.username} onChange={event=>update("username",event.target.value)} autoComplete="username" maxLength={30} disabled={editing||saving}/>

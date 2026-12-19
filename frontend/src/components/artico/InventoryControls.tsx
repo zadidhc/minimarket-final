@@ -1,3 +1,4 @@
+import {Feedback} from '../ui/Feedback';
 import {apiFetch, useWriteSuspended, useConnection} from '../../network/browserConnection';
 import {useEffect,useRef,useState,type FormEvent,type ReactNode} from 'react';
 import {authHeader,loadSession,notifySessionExpired} from '../../auth/session';
@@ -187,8 +188,8 @@ export function InventoryMovementPage({navigate}:{navigate:(path:string)=>void})
   const blocked=Boolean(snapshot?.tracked&&operation&&operation!=='initial'&&!eligible.length);
   const shownOptions=product&&!catalog?.some(x=>x.id===product.id)?[product,...(catalog??[])]:catalog??[];
   return <FormPage className="inventory-control" title={l.title} description={l.desc} back onBack={back} busy={busy}>
-    {saved&&<p className="notice" role="status">{l.saved} {l.before}: {qtyFormat(saved.before)}. {l.after}: {qtyFormat(saved.after)}.</p>}
-    {error!==null&&<p className="alert" role="alert">{errorMessage(error,locale)}</p>}
+    {saved&&<Feedback tone="success" title="Movimiento registrado" detail={<>{l.saved} {l.before}: {qtyFormat(saved.before)}. {l.after}: {qtyFormat(saved.after)}.</>}/>}
+    {error!==null&&<Feedback tone="error" title="Revisa el movimiento de inventario" detail={errorMessage(error,locale)}/>}
     <form onSubmit={event=>void openPreview(event)} aria-busy={busy}>
       <div className="inventory-form-grid">
         <SearchField label={l.search} placeholder={l.placeholder} value={query} onChange={v=>{setQuery(v);setCatalog(null);}}/>
@@ -212,7 +213,7 @@ export function InventoryMovementPage({navigate}:{navigate:(path:string)=>void})
         {operation==='initial'&&<FormField id="inventory-cost" label={l.unitCost} required error={fieldErrors['inventory-cost']?l.invalidCost:undefined}>
           <input inputMode="decimal" value={cost} maxLength={15} disabled={busy} onChange={e=>{setCost(e.target.value);setDirty(true);setFieldErrors({});}}/>
         </FormField>}
-        {blocked&&<p role="status">{l.noLots}</p>}
+        {blocked&&<Feedback tone="warning" title="No hay lotes disponibles" detail={l.noLots}/>}
         {!blocked&&lines.map((line,index)=>{
           const qtyId='inventory-qty-'+line.key, lot=eligible.find(b=>b.id===line.batchId);
           return <fieldset key={line.key} className="artico-panel inventory-movement-line" disabled={busy}>

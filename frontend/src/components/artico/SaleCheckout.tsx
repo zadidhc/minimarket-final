@@ -1,3 +1,4 @@
+import {Feedback} from '../ui/Feedback';
 import {apiFetch} from '../../network/browserConnection';
 import {useEffect,useRef,useState} from 'react';
 import {getLocale,t,formatBusinessTimestamp,formatNumber} from '../../i18n';
@@ -100,7 +101,8 @@ export function SaleCheckout({sale,busy,needsReview,onReload,onEdit,onCancel,onC
    <ArticoButton compact icon="add" disabled={busy||needsReview||payments.length>=12} onClick={addPayment}>{t('Agregar pago')}</ArticoButton>
    <span role="status">{applied>total?t('Exceso aplicado'):t('Pendiente por cubrir')}: {pen(Math.abs(total-applied)/100)}</span>
   </div>
-  {message&&<p role="alert" className="alert">{t(message)}</p>}{error&&<p role="alert" className="alert">{t(error)}</p>}
+  {message&&<Feedback tone="error" title="Revisa los datos del cobro" detail={message}/>}
+  {error&&<Feedback tone="error" title="Revisa el resultado de la venta" detail={error}/>}
   <div className="sale-checkout-actions">
    {needsReview&&<ArticoButton id="sale-reload-draft" disabled={busy} icon="refresh" onClick={onReload}>{t('Volver a cargar el borrador')}</ArticoButton>}
    <ArticoButton disabled={busy||needsReview} icon="edit" onClick={onEdit}>{t('Editar borrador')}</ArticoButton>

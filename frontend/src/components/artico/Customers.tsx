@@ -1,3 +1,4 @@
+import {Feedback} from '../ui/Feedback';
 import {apiFetch} from '../../network/browserConnection';
 import {useEffect,useId,useRef,useState,type FormEvent,type RefObject} from 'react';
 import {authHeader,notifySessionExpired} from '../../auth/session';
@@ -65,7 +66,7 @@ function CustomerEditor({initial,onSaved,onCancel,inline=false,disabled=false,ca
   return ()=>{if(cancelRef.current===cancel)cancelRef.current=null;};
  });
  const discardDialog=<OperationDialog operation="discard" open={discard} onCancel={()=>setDiscard(false)} onConfirm={()=>{setDiscard(false);onCancel();}}/>;
- const errorBanner=useRef<HTMLParagraphElement>(null);
+ const errorBanner=useRef<HTMLDivElement>(null);
  const first=useRef<HTMLSelectElement>(null);
  const gate=useRef(false);
  const main=useRef<HTMLDivElement>(null);
@@ -86,7 +87,7 @@ function CustomerEditor({initial,onSaved,onCancel,inline=false,disabled=false,ca
  }
  const check=disabled||busy;
  const inputs=<div className="standard-form-grid customer-fields" ref={main}>
-  {error&&!fieldError&&<p role="alert" className="alert standard-field-full" ref={errorBanner} tabIndex={-1}>{t(error)}</p>}
+  {error&&!fieldError&&<Feedback tone="error" title="Revisa los datos del cliente" detail={error} className="standard-field-full" ref={errorBanner} tabIndex={-1}/>}
   <FormField id={prefix+'-type'} label="Tipo de documento" required error={fieldError==='document_type'?error:undefined}>
    {attrs=><select {...attrs} ref={first} name="document_type" value={fields.document_type} onChange={e=>set('document_type',e.target.value)} disabled={check}>
     {documents.map(type=><option key={type} value={type}>{t(labels[type])}</option>)}
@@ -169,7 +170,7 @@ export function CustomersPage({path,navigate}:{path:string;navigate:(path:string
  },[editId,retry]);
  const goList=()=>navigate('/clientes');
  if(editor)return <FormPage title={editId?'Editar cliente':'Nuevo cliente'} description="Gestiona los datos de identificación y contacto del cliente." back onBack={()=>{if(cancelRef.current)cancelRef.current();else goList();}}>
-   {error?<p role="alert">{t(error)} <ArticoButton onClick={()=>setRetry(i=>i+1)}>{t('Reintentar')}</ArticoButton></p>
+   {error?<Feedback tone="error" title="Consulta de clientes interrumpida" detail={error} actions={<ArticoButton onClick={()=>setRetry(i=>i+1)}>{t('Reintentar')}</ArticoButton>}/>
     :editId&&current?.id!==editId?<p role="status">{t('Cargando cliente…')}</p>
     :<CustomerEditor key={path} cancelRef={cancelRef} initial={editId?current:undefined} onCancel={goList} onSaved={()=>{setSaved('Cliente guardado.');setOffset(0);listResults.retry();goList();}}/>}
  </FormPage>;
@@ -178,7 +179,7 @@ export function CustomersPage({path,navigate}:{path:string;navigate:(path:string
   <header className="standard-form-heading"><h1 ref={focus} tabIndex={-1}>{t('Clientes')}</h1><p>{t('Consulta, registra y actualiza clientes para ventas y comprobantes internos.')}</p></header>
   <ArticoButton variant="primary" icon="add" onClick={()=>{setSaved('');navigate('/clientes/nuevo');}}>{t('Nuevo cliente')}</ArticoButton>
   <SearchField label="Nombre o número de documento" placeholder="Buscar cliente" value={query} onChange={value=>{setQuery(value);setOffset(0);}}/>
-  {saved&&<p className="notice" role="status">{t(saved)}</p>}
+  {saved&&<Feedback tone="success" title="Cliente guardado" detail={saved}/>}
   {loading?<p role="status">{t('Buscando clientes…')}</p>:listError?<p role="alert">{t(listError)} <ArticoButton onClick={listResults.retry}>{t('Reintentar')}</ArticoButton></p>:data?.items.length?
    <>
     <p role="status">{formatCount(data.total,'cliente','clientes')}</p>

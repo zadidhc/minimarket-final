@@ -1,3 +1,4 @@
+import {Feedback} from '../ui/Feedback';
 import {apiFetch} from '../../network/browserConnection';
 import {useEffect,useMemo,useState,type FormEvent} from 'react';
 import {authHeader,notifySessionExpired} from '../../auth/session';
@@ -125,11 +126,10 @@ export function ReportsPage({branch}:{branch:string}){
    <ArticoButton icon="table_view" variant="primary" disabled={exporting!==false||!rows.length||dirty} onClick={()=>void download('xlsx')}>{t('Descargar Excel (.xlsx)')}</ArticoButton>
   </div>
   {exporting&&<p role="status">{t('Generando archivo…')}</p>}
-  {exportFeedback.error&&<p role="alert" className="alert">{t(exportFeedback.error)}</p>}
-  {exportFeedback.notice&&<p role="status">{t(exportFeedback.notice)}</p>}
-  {!current?<p className="loading-state" role="status">{t('Consultando reporte…')}</p>:current.error?<div className="artico-panel report-query">
-   <p className="alert" role="alert">{t(current.error)}</p><ArticoButton onClick={()=>setRetry(n=>n+1)}>{t('Reintentar')}</ArticoButton>
-  </div>:rows.length?<>
+  {exportFeedback.error&&<Feedback tone="error" title="No se pudo generar el archivo" detail={exportFeedback.error}/>}
+  {exportFeedback.notice&&<Feedback tone="success" title="Reporte disponible" detail={exportFeedback.notice}/>}
+  {!current?<p className="loading-state" role="status">{t('Consultando reporte…')}</p>:current.error?<Feedback tone="error" title="Consulta del reporte interrumpida" detail={current.error}
+    actions={<ArticoButton onClick={()=>setRetry(n=>n+1)}>{t('Reintentar')}</ArticoButton>}/>:rows.length?<>
    <h2 id="operational-report-results">{t('Resultados del reporte')}</h2>
    <div className="report-desktop"><EntryScrollTable labelledBy="operational-report-results"><table aria-labelledby="operational-report-results">
     <thead><tr>{columns.map(c=><th key={c.key} scope="col">{c.label}</th>)}</tr></thead>

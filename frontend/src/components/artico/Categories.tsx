@@ -1,3 +1,4 @@
+import {Feedback} from '../ui/Feedback';
 import {apiFetch, useWriteSuspended} from '../../network/browserConnection';
 import {useEffect,useRef,useState,type FormEvent} from 'react';
 import {authHeader,notifySessionExpired} from '../../auth/session';
@@ -49,7 +50,7 @@ export function CategoriesPage({path,navigate}:{path:string;navigate:Navigate}){
 }
 
 function ErrorRetry({message,onRetry}:{message:string;onRetry:()=>void}){
-  return <div className="alert" role="alert">{t(message)} <ArticoButton compact onClick={onRetry}>{t('Reintentar')}</ArticoButton></div>;
+  return <Feedback tone="error" title="Consulta de categorías interrumpida" detail={message} actions={<ArticoButton compact onClick={onRetry}>{t('Reintentar')}</ArticoButton>}/>;
 }
 
 function useCategories<T>(url:string){
@@ -116,7 +117,7 @@ function CategoryRecord({id,edit=false,notice,navigate,onSaved}:{
   </FormPage>;
   if(edit)return <CategoryForm item={value} navigate={navigate} onSaved={onSaved}/>;
   return <FormPage title={title} back onBack={back} className="category-page">
-    {notice&&<div role="status" className="notice">{t(notice)}</div>}
+    {notice&&<Feedback tone="success" title="Categoría guardada" detail={notice}/>}
     <section className="artico-panel standard-form-surface" aria-labelledby="category-title">
       <h2 id="category-title">{value.name}</h2>
       <dl className="artico-detail-grid">
@@ -153,7 +154,7 @@ function CategoryForm({item,navigate,onSaved}:{item?:Category;navigate:Navigate;
   }
   return <FormPage title={item?'Editar categoría':'Nueva categoría'} description="Define un nombre y, si lo necesitas, una descripción para clasificar productos."
     back onBack={requestLeave} busy={saving} className="category-page">
-    {error&&<div className="alert" role="alert">{t(error)}</div>}
+    {error&&<Feedback tone="error" title="Revisa los datos de la categoría" detail={error}/>}
     <form className="artico-panel standard-form-surface" noValidate onSubmit={submit} aria-busy={saving}>
       <div className="standard-form-grid">
         <FormField id={fieldId('name')} label="Nombre" required full error={validation.visible('name')}>
