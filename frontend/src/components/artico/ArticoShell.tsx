@@ -89,7 +89,7 @@ export function ArticoShell({user,path,navigate,onLogout,children,context,busine
         <div className="artico-nav-text"><strong title={business?.trade_name}>{business?.trade_name||"Minimarket Ártico"}</strong><small>{t(user.role==='ADMINISTRADOR'?'Admin Multi-Sucursal':roleLabel(user.role))}</small></div>
       </div>
       <nav className="artico-nav" aria-label={t("Menú principal")}>
-        {nav.map(item=><button type="button" key={item.path} title={t(item.label)} aria-label={t(item.label)} className={isActive(item.path)?'selected':''} aria-current={isActive(item.path)?'page':undefined} onClick={()=>{if(mobileOpen)closeMobile();navigate(item.path)}}><Symbol name={item.icon}/><span className="artico-nav-text">{t(item.label)}</span></button>)}
+        {nav.map(item=><button type="button" key={item.path} title={t(item.label)} aria-label={t(item.label)} className={isActive(item.path)?'selected':''} aria-current={isActive(item.path)?'page':undefined} onClick={()=>{if(mobileOpen){if(item.path===path)closeMobile();else setMobileOpen(false)}navigate(item.path)}}><Symbol name={item.icon}/><span className="artico-nav-text">{t(item.label)}</span></button>)}
       </nav>
       <div className="artico-account"><div className="artico-avatar">{initials}</div><div className="artico-nav-text"><strong>{user.fullName}</strong><small>{t("Sesión activa")}</small></div><button type="button" className="artico-exit" onClick={()=>setLogout(true)} aria-label={t("Cerrar sesión")}><Symbol name="logout"/><span className="artico-sheet-exit-text">{t("Salir")}</span></button></div>
     </aside>

@@ -259,7 +259,10 @@ button:focus-visible,input:focus-visible,select:focus-visible,a:focus-visible,te
 .artico-info-close:hover {background:#e2e8f0}
 .org-logo-title .artico-info-popover,.org-geo-title .artico-info-popover {left:0;right:auto;width:min(270px,calc(100vw - 80px))}
 @media(max-width:820px) {
- .artico-info-trigger {width:28px;height:28px;min-height:28px;flex-basis:28px}
+ .artico-info-trigger {width:44px;height:44px;min-height:44px;flex-basis:44px;border-radius:8px}
+ .artico-info-trigger:not(:hover):not([aria-expanded="true"]) {background:transparent}
+ .artico-info-trigger .material-symbols-outlined {display:grid;place-items:center;width:28px;height:28px;border-radius:50%;background:#e0f2fe}
+ .artico-info-trigger:is(:hover,[aria-expanded="true"]) .material-symbols-outlined {background:transparent}
  .org-logo-title .artico-info-popover,.org-geo-title .artico-info-popover {right:0;left:auto;width:min(220px,calc(100vw - 100px))}
 }
 /* Stitch language selector: globe, current language, arrow and selection check. */
@@ -311,7 +314,7 @@ button:focus-visible,input:focus-visible,select:focus-visible,a:focus-visible,te
 @media(max-width:820px){
  .artico-topbar{flex-wrap:nowrap;gap:7px;min-height:54px;padding:7px 10px}
  .artico-mobile-brand,.artico-desktop-exit{display:none}
- .artico-mobile-home,.artico-mobile-profile{display:grid;place-items:center;background:#0f172a;color:#fff;border:0;border-radius:8px;min-width:40px;min-height:40px;padding:0;flex:none}
+ .artico-mobile-home,.artico-mobile-profile{display:grid;place-items:center;background:#0f172a;color:#fff;border:0;border-radius:8px;min-width:44px;min-height:44px;padding:0;flex:none}
  .artico-mobile-home .material-symbols-outlined{font-size:23px;color:#7dd3fc}
  .artico-mobile-home img{width:28px;height:28px;object-fit:contain}
  .artico-mobile-profile{border-radius:50%;font-size:12px;font-weight:700}
