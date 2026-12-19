@@ -125,6 +125,15 @@ export class PrismaManagementReadRepository implements ManagementReadPort {
     }, {isolationLevel:Prisma.TransactionIsolationLevel.RepeatableRead});
   }
 
+  async inventoryAvailability(actorBranchId:string, productIds:string[]) {
+    await this.business(actorBranchId);
+    return this.db.$queryRaw<{id:string;stock:string;low:boolean}[]>`
+      SELECT p.id::text, COALESCE(i.quantity_on_hand,0)::text AS stock,
+        COALESCE(i.quantity_on_hand > 0 AND i.quantity_on_hand <= i.minimum_stock,false) AS low
+      ${this.inventorySource(actorBranchId)}
+      AND p.status='ACTIVO' AND p.id=ANY(${productIds}::text[]::bigint[])`;
+  }
+
   // Legacy warehouse-home sample. Dedicated inventory use cases have their own paginated endpoint.
   async inventory(actorBranchId: string): Promise<Row[]> {
     await this.business(actorBranchId);

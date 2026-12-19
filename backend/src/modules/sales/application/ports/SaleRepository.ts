@@ -2,7 +2,7 @@ import type { TransactionContext } from '../../../../shared/application/ports/Tr
 import type { Actor, ConfirmInput, Draft, SaleDetail, SaleHead, SaleStatus } from '../../domain/Sale.js';
 
 export interface SaleRepository {
-  availability(actor: Actor, ids: string[]): Promise<{id: string; stock: string}[]>;
+  availability(actor: Actor, ids: string[]): Promise<{id: string; stock: string; low: boolean}[]>;
   lockShift(actor: Actor, tx: TransactionContext): Promise<string>;
   lockSale(shiftId: string, id: string, tx: TransactionContext): Promise<SaleStatus>;
   list(actor: Actor, before?: string): Promise<SaleHead[]>;

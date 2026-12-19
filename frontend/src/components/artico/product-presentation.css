@@ -1,0 +1,19 @@
+.product-identity .product-photo-empty,.card-identity .product-photo-empty{
+ background:var(--artico-subtle,#f1f5f9);border-color:var(--artico-line,#cbd5e1)
+}
+.product-photo-fallback .material-symbols-outlined{color:var(--artico-secondary,#475569);font-size:1.5rem}
+.product-stock{display:inline-flex;flex-wrap:wrap;align-items:center;gap:.2rem .45rem;max-inline-size:100%;font-size:.8rem}
+.product-stock>span{display:inline-flex;align-items:center;gap:.3rem;padding:.22rem .5rem;border-radius:999px;background:#e2e8f0;color:#334155;font-weight:650}
+.product-stock--low>span{background:#fef3c7;color:#92400e}
+.product-stock--available>span{background:#dcfce7;color:#166534}
+.product-stock .material-symbols-outlined{font-size:1rem}
+.product-stock small{color:var(--artico-secondary,#475569);font-variant-numeric:tabular-nums}
+.product-directory .artico-responsive-table td[data-column=salePrice],
+.product-directory .artico-responsive-table th[data-column=salePrice]{text-align:end}
+.product-directory .artico-responsive-table .artico-btn{min-block-size:44px;white-space:normal}
+@media(max-width:600px){
+ .product-directory .artico-responsive-table td[data-column=name]{grid-template-columns:minmax(0,1fr)}
+ .product-directory .artico-responsive-table td[data-column=name]::before{display:none}
+ .product-directory .artico-responsive-table td[data-column=salePrice]{text-align:start}
+ .product-directory .shared-product-price{justify-items:start}
+}

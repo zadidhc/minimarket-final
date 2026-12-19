@@ -75,8 +75,10 @@ suite('POS (HTTP real + PostgreSQL: ejecutar solo contra una base aislada y con 
     const register=(await db.query('SELECT cash_register_id::text AS id FROM cash_register_assignments WHERE user_id=$1 ORDER BY cash_register_id LIMIT 1',[cashier])).rows[0].id;
     const opened=await post<{shift:{id:string}}>('/cash-shifts/open',{registerId:register,openingCash:'20.00'});
     expect(opened.status).toBe(201);shift=opened.body.shift.id;
-    const stock=await req<{id:string;stock:string}[]>('/sales/availability?ids='+[tracked,untracked].join(','));
-    expect(stock.status).toBe(200);expect(stock.body.find(p=>p.id===tracked)?.stock).toBe('7.000');
+    await db.query('UPDATE inventories SET minimum_stock=7 WHERE id=$1',[invTracked]);
+    expect((await req('/sales/availability?ids='+tracked,{as:adminToken})).status).toBe(403);
+    const stock=await req<{id:string;stock:string;low:boolean}[]>('/sales/availability?ids='+[tracked,untracked].join(','));
+    expect(stock.status).toBe(200);expect(stock.body.find(p=>p.id===tracked)).toEqual({id:tracked,stock:'7.000',low:true});
     expect((await draft([{productId:tracked,quantity:'8'}])).status).toBe(409);
   });
 

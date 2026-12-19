@@ -24,6 +24,14 @@ export function createManagementRouter(getRepo: () => ManagementReadPort, isAvai
   router.get('/workspace/inventory', ...canReadInventory, async (_req, res) => {
     res.json(await getRepo().inventory(currentAuthUser(res).branchId));
   });
+  router.get('/workspace/inventory/availability', ...canReadInventory, async (req,res) => {
+    const raw = req.query.ids;
+    const ids = typeof raw === 'string' && raw.length <= 1024 ? raw.split(',') : [];
+    if (!ids.length || ids.length > 50 || ids.some(id=>!/^[1-9]\d{0,18}$/.test(id) || BigInt(id)>9223372036854775807n)) {
+      throw new HttpError(400, 'Identificadores de producto no válidos.');
+    }
+    res.set('Cache-Control','no-store').json(await getRepo().inventoryAvailability(currentAuthUser(res).branchId, [...new Set(ids)]));
+  });
   router.get('/workspace/inventory/list', ...canReadInventory, async (req, res) => {
     const {q = '', page = '1', pageSize = '10'} = req.query;
     if (typeof q !== 'string' || q.length > 160 || q.includes('\u0000') ||

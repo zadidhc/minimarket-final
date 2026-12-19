@@ -32,19 +32,21 @@ describe.skipIf(!url)('RF-06 consulta de existencias paginada',()=>{
       const [product]=await db.$queryRaw<{id:string}[]>`SELECT id::text FROM products WHERE code=${fixture+'-511'}`;
       const productId=product!.id;
       await db.$executeRaw`INSERT INTO inventories(branch_id,product_id,quantity_on_hand,minimum_stock,average_unit_cost)
-        VALUES(${actor!.branchId}::bigint,${productId}::bigint,7,3,2.5),(${otherId}::bigint,${productId}::bigint,11,4,3.5)`;
+        VALUES(${actor!.branchId}::bigint,${productId}::bigint,7,7,2.5),(${otherId}::bigint,${productId}::bigint,11,4,3.5)`;
+      expect(await repo.inventoryAvailability(actor!.branchId,[productId])).toEqual([{id:productId,stock:'7.000',low:true}]);
+      expect(await repo.inventoryAvailability(otherId,[productId])).toEqual([{id:productId,stock:'11.000',low:false}]);
       expect((await repo.inventory(actor!.branchId)).some(item=>item.id===productId)).toBe(false);
       const late=await repo.inventoryPage(actor!.branchId,{q:fixture,page:21,pageSize:25});
       expect(late).toMatchObject({total:511});
       expect(late.items).toHaveLength(11);
-      expect(late.items.at(-1)).toMatchObject({id:productId,name:subject,quantity:'7.000',minimum:'3.000'});
+      expect(late.items.at(-1)).toMatchObject({id:productId,name:subject,quantity:'7.000',minimum:'7.000'});
       expect(await repo.inventoryPage(actor!.branchId,{q:fixture,page:22,pageSize:25})).toEqual({items:[],total:511});
       expect(await repo.inventoryPage(actor!.branchId,{q:'literal %_',page:1,pageSize:25}))
         .toMatchObject({items:[{id:productId}],total:1});
       expect(await repo.inventoryPage(otherId,{q:fixture+'-511',page:1,pageSize:25}))
         .toMatchObject({items:[{id:productId,quantity:'11.000',minimum:'4.000'}],total:1});
       expect(await detail.detail(actor!,productId,null)).toMatchObject({
-        snapshot:{productId,name:subject,category:expect.any(String),stock:'7.000',minimum:'3.000'},history:[],next:null,
+        snapshot:{productId,name:subject,category:expect.any(String),stock:'7.000',minimum:'7.000'},history:[],next:null,
       });
     }finally{
       if(products.length){

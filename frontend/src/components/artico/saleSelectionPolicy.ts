@@ -31,9 +31,17 @@ export function lineCents(priceCents:number,milli:number):number{
   return Math.floor((priceCents*milli+500)/1000);
 }
 
+/** The first line for a measured product may be fractional if less than one full unit is vendible. */
+export function catalogAddMilli(product:SaleCatalogProduct,stock:string|undefined,current:number):number{
+ const available=stock===undefined?NaN:Math.round(Number(stock)*MILLI_PER_UNIT);
+ if(product.unitOfMeasure==='NIU'||current>0||!Number.isFinite(available)||available<=0||available>=MILLI_PER_UNIT)return MILLI_PER_UNIT;
+ const price=effectivePriceCents(product);
+ return price!==null&&lineCents(price,available)>0?available:MILLI_PER_UNIT;
+}
+
 export type CartItem={product:SaleCatalogProduct;quantity:string;cents:number;regularCents:number};
 type CartState={items:CartItem[];removed:{item:CartItem;index:number}|null};
-type CartAction={type:'add';product:SaleCatalogProduct}|{type:'quantity';id:string;value:string}|{type:'step';id:string;delta:1|-1}|{type:'remove';id:string}|{type:'undo'|'dismiss'|'clear'}|{type:'restore';items:CartItem[]};
+type CartAction={type:'add';product:SaleCatalogProduct;milli?:number}|{type:'quantity';id:string;value:string}|{type:'step';id:string;delta:1|-1}|{type:'remove';id:string}|{type:'undo'|'dismiss'|'clear'}|{type:'restore';items:CartItem[]};
 export const initialCart:CartState={items:[],removed:null};
 const quantityText=(milli:number)=>String(milli/1000);
 export function cartReducer(state:CartState,action:CartAction):CartState{
@@ -44,7 +52,9 @@ export function cartReducer(state:CartState,action:CartAction):CartState{
    const current=state.items.find(i=>i.product.id===p.id);
    const currentMilli=current?quantityMilli(current.quantity,p.unitOfMeasure):0;
    if(currentMilli===null||cartIncreaseBlockReason(currentMilli))return state;
-   const item:CartItem={product:p,quantity:quantityText(currentMilli+MILLI_PER_UNIT),cents,regularCents:Math.round(Number(p.salePrice)*100)};
+   const added=action.milli??MILLI_PER_UNIT;
+   if(!Number.isSafeInteger(added)||added<1||added>MILLI_PER_UNIT||(added!==MILLI_PER_UNIT&&(p.unitOfMeasure==='NIU'||currentMilli>0||lineCents(cents,added)<1)))return state;
+   const item:CartItem={product:p,quantity:quantityText(currentMilli+added),cents,regularCents:Math.round(Number(p.salePrice)*100)};
    return {...state,removed:state.removed?.item.product.id===p.id?null:state.removed,items:current?state.items.map(i=>i.product.id===p.id?item:i):[...state.items,item]};
   }
   case 'quantity':return {...state,items:state.items.map(i=>i.product.id===action.id?{...i,quantity:action.value}:i)};

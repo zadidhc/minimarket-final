@@ -168,7 +168,7 @@ export default function Root(){
     else if(path==='/almacen')content=<WarehouseHome navigate={navigate}/>;
     else if(path==='/ventas/nueva')content=<SalePreparationPage navigate={navigateFromShell}/>;
     else if(isReceiptPath(path))content=<ReceivingPage path={path} navigate={navigate} branchName={session.user.branchName??''}/>;
-    else content=<PricesPage path={path} navigate={navigate} warehouse={session.user.role==='ALMACENERO'}/>;
+    else content=<PricesPage path={path} navigate={navigate} warehouse={session.user.role==='ALMACENERO'} stockMode={session.user.role==='ALMACENERO'&&session.user.permissions?.includes('inventory:read')?'physical':session.user.role==='CAJERO'&&session.user.permissions?.includes('sales:manage')?'sellable':undefined}/>;
   }
   return <DirtyFormContext.Provider value={dirtyForm}><ArticoShell user={session.user} business={business} path={path} navigate={navigateFromShell} onLogout={logout} context={context}>
     {content}

@@ -10,7 +10,7 @@ import {ConfirmDialog} from '../ui/ConfirmDialog';
 export type SaleCustomer={id:string;type:string;number:string;name:string};
 export type SaleHead={id:string;number:string;status:'PENDIENTE'|'CANCELADA'|'COMPLETADA';customer:SaleCustomer|null;occurredAt:string;subtotal:string;vat:string;total:string};
 export type SaleDetail=SaleHead&{
- items:{id:string;productId:string;code:string;name:string;unitOfMeasure:string;quantity:string;unitPrice:string;unitDiscount:string;total:string}[];
+ items:{id:string;productId:string;code:string;name:string;unitOfMeasure:string;imageUrl?:string|null;quantity:string;unitPrice:string;unitDiscount:string;total:string}[];
  receipt:null|{type:'BOLETA'|'FACTURA';series:string;number:string;date:string;status:string};
  payments:{method:string;amount:string;cashReceived:string|null;change:string|null}[];
 };

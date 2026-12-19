@@ -4,7 +4,7 @@ import { resolvePrismaClient, type PrismaDbHandle } from '../../../../shared/inf
 import type { SaleRepository } from '../../application/ports/SaleRepository.js';
 import { cents, milliUnits, money, quantity, SaleError, type Actor, type ConfirmInput, type Draft, type SaleDetail, type SaleHead, type SaleStatus } from '../../domain/Sale.js';
 
-type Product = { id: string; unit: string; price: string; discount: string; vat: string; rate: string; stock: string };
+type Product = { id: string; unit: string; price: string; discount: string; vat: string; rate: string; stock: string; minimum: string };
 type Inventory = { id: string; stock: string; cost: string; tracks: boolean; unit: string };
 type Batch = { id: string; quantity: string };
 
@@ -58,7 +58,7 @@ export class PrismaSaleRepository implements SaleRepository {
     const [sale] = await this.heads(actor, id, null, db);
     if (!sale) return null;
     const items = await db.$queryRaw<SaleDetail['items']>`
-      SELECT a.sale_item_id::text AS id, p.id::text AS "productId", p.code, p.name, p.unit_of_measure AS "unitOfMeasure",
+      SELECT a.sale_item_id::text AS id, p.id::text AS "productId", p.code, p.name, p.unit_of_measure AS "unitOfMeasure", p.image_url AS "imageUrl",
         a.quantity::text AS quantity, a.unit_price::text AS "unitPrice", a.unit_discount::text AS "unitDiscount",
         a.line_total::text AS total
       FROM v_sale_item_amounts a JOIN products p ON p.id = a.product_id
@@ -74,7 +74,7 @@ export class PrismaSaleRepository implements SaleRepository {
   }
 
   async availability(actor: Actor, ids: string[]) {
-    return (await this.products(actor, ids, this.db())).map(({id,stock}) => ({id,stock}));
+    return (await this.products(actor, ids, this.db())).map(({id,stock,minimum}) => ({id,stock,low:Number(stock)>0&&Number(stock)<=Number(minimum)}));
   }
   private products(actor: Actor, ids: string[], db: PrismaDbHandle) {
     // La configuración condicional de Amazonía no otorga exoneración automática (comentario DDL).
@@ -87,7 +87,8 @@ export class PrismaSaleRepository implements SaleRepository {
         (CASE WHEN p.tracks_expiration THEN LEAST(COALESCE(i.quantity_on_hand,0),
           COALESCE((SELECT SUM(b.quantity_available) FROM batches b WHERE b.inventory_id=i.id
             AND b.expiration_date >= (CURRENT_TIMESTAMP AT TIME ZONE 'America/Lima')::date),0))
-          ELSE COALESCE(i.quantity_on_hand,0) END)::text AS stock
+          ELSE COALESCE(i.quantity_on_hand,0) END)::text AS stock,
+        COALESCE(i.minimum_stock,0)::text AS minimum
       FROM products p LEFT JOIN inventories i ON i.product_id = p.id AND i.branch_id = ${actor.branchId}::bigint
       WHERE p.id = ANY(${ids}::text[]::bigint[]) AND p.status = 'ACTIVO'`;
   }

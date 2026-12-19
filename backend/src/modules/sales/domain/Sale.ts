@@ -18,7 +18,7 @@ export type SaleHead = {
   occurredAt: string; subtotal: string; vat: string; total: string;
 };
 export type SaleLine = {
-  id: string; productId: string; code: string; name: string; unitOfMeasure: string;
+  id: string; productId: string; code: string; name: string; unitOfMeasure: string; imageUrl?: string|null;
   quantity: string; unitPrice: string; unitDiscount: string; total: string;
 };
 export type SaleDetail = SaleHead & { items: SaleLine[]; receipt: null | {

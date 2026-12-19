@@ -20,7 +20,7 @@ test('sale selection rounds each line in cents without binary currency accumulat
  assert.equal(lineCents(10,500),5);
 });
 
-import {cartReducer,cartSummary,cartIncreaseBlockReason,initialCart,hasActivePromotion} from '../src/components/artico/saleSelectionPolicy.ts';
+import {cartReducer,cartSummary,cartIncreaseBlockReason,catalogAddMilli,initialCart,hasActivePromotion} from '../src/components/artico/saleSelectionPolicy.ts';
 test('cart keeps rounded subtotal, real promotion savings and total consistent',()=>{
  const active={...p,promotionStartAt:'2000-01-01',promotionEndAt:'2099-01-01'};
  assert.equal(hasActivePromotion(active),true);
@@ -67,4 +67,15 @@ test('catalog Add and cart plus share the same maximum and invalid-quantity rule
  cart=cartReducer(cart,{type:'quantity',id:product.id,value:'0'});
  assert.equal(cartReducer(cart,{type:'add',product}),cart);
  assert.deepEqual(cartReducer(cart,{type:'step',id:product.id,delta:1}),cart);
+});
+
+test('POS can start a fractional measured line but never a fractional unit',()=>{
+ const measured={...p,unitOfMeasure:'KGM'};
+ const milli=catalogAddMilli(measured,'0.125',0);
+ assert.equal(milli,125);
+ assert.equal(cartReducer(initialCart,{type:'add',product:measured,milli}).items[0].quantity,'0.125');
+ assert.equal(catalogAddMilli(p,'0.125',0),1000);
+ assert.equal(catalogAddMilli(measured,'1.125',0),1000);
+ assert.equal(catalogAddMilli(measured,'0.125',125),1000);
+ assert.equal(cartReducer(initialCart,{type:'add',product:p,milli}),initialCart);
 });

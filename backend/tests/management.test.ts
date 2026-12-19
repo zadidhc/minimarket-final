@@ -8,6 +8,7 @@ import type { AddressInfo } from 'node:net';
 
 const overview = vi.fn(async () => ({ metrics: {}, users: [{id:'7'}], roles: [{id:'3'}] }));
 const inventory = vi.fn(async () => []);
+const inventoryAvailability = vi.fn(async () => [{id:'11',stock:'1.000',low:true}]);
 const inventoryPage = vi.fn(async () => ({items:[],total:0}));
 let server:Server;
 let base:string;
@@ -15,7 +16,7 @@ beforeAll(async()=>{
   const app=express();
   // Simulated authenticated context, used only in this isolated route test.
   app.use((req,res,next)=>{const role=req.get('x-test-role');if(role)res.locals.user={id:'1',branchId:'7',role,permissions:(req.get('x-test-permissions') ?? (role==='ADMINISTRADOR'?'dashboard:view,users:manage':role==='ALMACENERO'?'inventory:read':'')).split(',').filter(Boolean)};next()});
-  app.use('/api',createManagementRouter(()=>({overview,inventory,inventoryPage})));
+  app.use('/api',createManagementRouter(()=>({overview,inventory,inventoryPage,inventoryAvailability})));
   app.use(authErrorHandler);app.use(errorHandler);
   await new Promise<void>(r=>{server=app.listen(0,'127.0.0.1',()=>r())});
   base='http://127.0.0.1:'+(server.address() as AddressInfo).port;
@@ -45,6 +46,20 @@ describe('management read routes',()=>{
     expect((await fetch(base+'/api/workspace/inventory?branchId=9',{headers:{'x-test-role':'ALMACENERO'}})).status).toBe(200);
     expect(inventory).toHaveBeenCalledWith('7');
     expect((await fetch(base+'/api/workspace/inventory',{headers:{'x-test-role':'CAJERO'}})).status).toBe(403);
+  });
+  it('keeps product availability in the authorized branch and filters requested IDs',async()=>{
+    const path=base+'/api/workspace/inventory/availability';
+    const headers={'x-test-role':'ALMACENERO'};
+    const response=await fetch(path+'?ids=11,11,12&branchId=9',{headers});
+    expect(response.status).toBe(200);
+    expect(response.headers.get('Cache-Control')).toBe('no-store');
+    await expect(response.json()).resolves.toEqual([{id:'11',stock:'1.000',low:true}]);
+    expect(inventoryAvailability).toHaveBeenCalledWith('7',['11','12']);
+    for(const query of ['','?ids=0','?ids=x','?ids=9223372036854775808','?ids=1&ids=2']){
+      expect((await fetch(path+query,{headers})).status).toBe(400);
+    }
+    expect((await fetch(path+'?ids=11',{headers:{'x-test-role':'CAJERO'}})).status).toBe(403);
+    expect((await fetch(path+'?ids=11',{headers:{...headers,'x-test-permissions':'catalog:read'}})).status).toBe(403);
   });
   it('validates inventory paging, keeping every request in the authenticated branch',async()=>{
     const headers={'x-test-role':'ALMACENERO'};
