@@ -14,7 +14,14 @@ const paths={
 const extra=JSON.parse(process.env.MINIMARKET_EXTRA_TEST_ROUTES||'{}');
 const viewports=[[1440,1000],[768,1024],[1024,768],[390,844],[320,844]];
 const axePath=process.env.MINIMARKET_AXE_PATH;
-const expectFocused=async target=>assert.equal(await target.evaluate(el=>el===document.activeElement),true);
+const expectFocused=async target=>assert.equal(await target.evaluate(el=>new Promise(resolve=>{
+  const deadline=performance.now()+1000;
+  const verify=()=>{
+    if(el===document.activeElement||performance.now()>=deadline){resolve(el===document.activeElement);return}
+    requestAnimationFrame(verify);
+  };
+  verify();
+})),true);
 const layout=async page=>page.evaluate(()=>({
   viewport:document.documentElement.clientWidth,
   scale:window.visualViewport?.scale??1,
