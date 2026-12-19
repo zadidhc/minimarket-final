@@ -64,6 +64,13 @@ test('real receipt remains unsent offline and a lost confirmation is resolved by
   });
   const confirm=page.getByRole('button',{name:'Confirmar entrada',exact:true});
   await confirm.click();
+  await page.getByRole('dialog').waitFor();
+  await context.setOffline(true);
+  await page.getByRole('dialog').waitFor({state:'hidden'});
+  await notice.getByText(/Se perdió la conexión/).waitFor();
+  assert.equal(confirmations,0,'offline while reviewing must dismiss confirmation without submitting');
+  await context.setOffline(false);
+  await confirm.click();
   await page.getByRole('dialog').getByRole('button',{name:'Confirmar entrada',exact:true}).click();
   await notice.getByText(/consulta no permite confirmar/).waitFor();
   assert.equal(committed.status,'RECIBIDA','the actual backend committed before dropping acknowledgment');
@@ -96,7 +103,7 @@ test('real receipt remains unsent offline and a lost confirmation is resolved by
  }finally{await context.close();await browser.close()}
 });
 
-test('a lost sale payment acknowledgment never causes a second charge or checkout submission',{skip:!baseURL||!password,timeout:100_000},async()=>{
+test('lost sale and cash close acknowledgments reconcile without repeating either write',{skip:!baseURL||!password,timeout:100_000},async()=>{
  const browser=await routes[engine].launch(opts);
  const context=await browser.newContext({baseURL,viewport:{width:390,height:844}});
  try{
@@ -126,12 +133,17 @@ test('a lost sale payment acknowledgment never causes a second charge or checkou
   await page.getByRole('dialog').getByRole('button',{name:'Abrir turno',exact:true}).click();
   await page.getByRole('heading',{name:'Turno abierto',exact:true}).waitFor();
 
-  await page.goto('/ventas/nueva');
-  await page.locator('button[aria-label^="Agregar:"]:enabled').first().click();
-  const create=page.waitForResponse(r=>new URL(r.url()).pathname==='/api/sales'&&r.request().method()==='POST');
-  await page.getByRole('button',{name:'Continuar al cobro'}).click();
-  const sale=await (await create).json();
+  const cashierToken=await page.evaluate(()=>JSON.parse(sessionStorage.getItem('minimarket.session')).token);
+  const created=await context.request.post('/api/sales',{
+    headers:{Authorization:'Bearer '+cashierToken},
+    data:{customerId:null,items:[{productId:product.id,quantity:'1'}]},
+  });
+  assert.equal(created.ok(),true,await created.text());
+  const sale=await created.json();
   assert.equal(sale.status,'PENDIENTE');
+  await page.goto('/ventas/nueva');
+  await page.getByText('Borradores y ventas del cajero',{exact:true}).click();
+  await page.getByRole('button',{name:'Recuperar borrador',exact:true}).click();
   await page.getByRole('heading',{name:'Cobro y comprobante'}).waitFor();
   let dropRead=false,committed,confirmCount=0;
   await page.route('**/api/sales/'+sale.id,route=>dropRead?route.abort('connectionreset'):route.continue());
@@ -163,5 +175,35 @@ test('a lost sale payment acknowledgment never causes a second charge or checkou
   const verified=await (await context.request.get('/api/sales/'+sale.id,{headers:{Authorization:'Bearer '+auth}})).json();
   assert.equal(verified.id,sale.id);assert.equal(verified.status,'COMPLETADA');
   assert.equal(verified.payments.length,1);assert.ok(verified.receipt);
+
+  // Cash is a second financial terminal effect; no unacknowledged close is retried either.
+  const cashApi='/api/cash-shifts/current';
+  const cash=(await (await context.request.get(cashApi,{headers:{Authorization:'Bearer '+auth}})).json()).shift;
+  await page.goto('/turnos-caja');
+  await page.locator('#cash-shift-amount').fill(cash.expectedCash);
+  let cashWrites=0,dropCashRead=false,cashClosed;
+  await page.route('**'+cashApi,route=>dropCashRead?route.abort('connectionreset'):route.continue());
+  await page.route('**/api/cash-shifts/'+cash.id+'/close',async route=>{
+    cashWrites++;
+    const response=await route.fetch();
+    assert.ok(response.ok());
+    cashClosed=(await response.json()).shift;
+    dropCashRead=true;
+    await route.abort('connectionreset');
+  });
+  await page.getByRole('button',{name:'Revisar cierre'}).click();
+  await page.getByRole('dialog').getByRole('button',{name:'Cerrar turno',exact:true}).click();
+  await notice.getByText(/consulta no permite confirmar/).waitFor();
+  assert.equal(cashClosed.status,'CERRADO');
+  assert.equal(await page.getByText('Turno cerrado correctamente.',{exact:true}).count(),0);
+  assert.equal(cashWrites,1);
+  dropCashRead=false;
+  await notice.getByRole('button',{name:'Comprobar conexión y resultado'}).click();
+  await notice.getByText(/Se verificó el estado registrado/).waitFor();
+  await page.getByRole('heading',{name:'Sin turno abierto',exact:true}).waitFor();
+  assert.equal(cashWrites,1);
+  const persisted=(await (await context.request.get(cashApi,{headers:{Authorization:'Bearer '+auth}})).json()).lastClosedShift;
+  assert.equal(persisted.id,cash.id);assert.equal(persisted.status,'CERRADO');
+
  }finally{await context.close();await browser.close()}
 });

@@ -36,6 +36,7 @@ export function SalePreparationPage({navigate}:{navigate?:(path:string)=>void}={
  const [needsReview,setNeedsReview]=useState(false);
  const [busy,setBusy]=useState(false),[operationError,setOperationError]=useState(''),[notice,setNotice]=useState('');
  const [recover,setRecover]=useState<string|null>(null),[cancelOpen,setCancelOpen]=useState(false);
+ useEffect(()=>{if(suspended&&!busy)setCancelOpen(false)},[suspended,busy]);
  const [customer,setCustomer]=useState<CustomerRecord|null>(null);
  const [availability,setAvailability]=useState<Record<string,string>>({});
  const [availabilityError,setAvailabilityError]=useState('');
