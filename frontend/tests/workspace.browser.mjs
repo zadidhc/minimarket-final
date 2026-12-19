@@ -12,6 +12,8 @@ const paths={
   cajero:['/ventas/nueva','/precios','/turnos-caja','/clientes','/clientes/nuevo'],
 };
 const extra=JSON.parse(process.env.MINIMARKET_EXTRA_TEST_ROUTES||'{}');
+const branchQueries={'/dashboard':'/api/admin/overview','/reportes':'/api/admin/reports','/cajas':'/api/admin/cash-registers','/usuarios':'/api/admin/users'};
+const chosenRoles=(process.env.MINIMARKET_WORKSPACE_ROLES||'admin,almacenero,cajero').split(',');
 const viewports=[[1440,1000],[768,1024],[1024,768],[390,844],[320,844]];
 const axePath=process.env.MINIMARKET_AXE_PATH;
 const expectFocused=async target=>assert.equal(await target.evaluate(el=>new Promise(resolve=>{
@@ -35,6 +37,7 @@ test('workspace routes expose a visible, keyboard-operated layout in ES/EN', {sk
   const browser=await engines[engine].launch(executablePath?{executablePath,args:['--no-sandbox','--disable-dev-shm-usage']}:{});
   try{
     for(const [role,routes] of Object.entries(paths)){
+      if(!chosenRoles.includes(role))continue;
       await t.test(role, async()=>{
         const context=await browser.newContext({baseURL,viewport:{width:1440,height:1000},deviceScaleFactor:2});
         const page=await context.newPage();
@@ -71,13 +74,15 @@ test('workspace routes expose a visible, keyboard-operated layout in ES/EN', {sk
               if(route==='/productos'){
                 await page.getByRole('columnheader',{name:lang==='en'?'Internal code':'Código interno',exact:true}).waitFor();
               }
-              if(expected==='filter'&&route!=='/usuarios'){
+              if(expected==='filter'&&branchQueries[route]){
                 const select=headingContext.getByRole('combobox');
                 const branch=await select.locator('option').nth(1).getAttribute('value');
                 assert.ok(branch,'a live branch must exist in the seeded installation');
-                const refresh=page.waitForResponse(r=>{const url=new URL(r.url());return url.pathname==='/api/admin/overview'&&url.searchParams.get('branchId')===branch});
+                const refresh=page.waitForResponse(r=>{const url=new URL(r.url());return url.pathname===branchQueries[route]&&url.searchParams.get('branchId')===branch});
                 await select.selectOption(branch);
-                assert.ok((await refresh).ok(),'context selection must run the corresponding server query');
+                const response=await refresh;
+                assert.ok(response.ok()||response.status()===304,`${route} branch ${branch} query returned ${response.status()}`);
+                assert.equal(await select.inputValue(),branch,'the branch must remain selected');
               }
               for(const [width,height] of viewports){
                 await page.setViewportSize({width,height});
