@@ -1,3 +1,4 @@
+import {Feedback} from '../ui/Feedback';
 import {apiFetch, connection, useConnection, useWriteSuspended} from '../../network/browserConnection';
 import {FormField as Field,FormActions,FormPage} from '../ui/FormComponents';
 import {useBeforeUnload} from '../ui/useBeforeUnload';
@@ -69,9 +70,10 @@ function ChangeArrow(){
   return <>{' '}<span aria-hidden="true">→</span><span className="sr-only">{t("pasa a")}</span>{' '}</>;
 }
 
-function Notice({text,onClose}:{text:string;onClose:()=>void}){
+function Notice({text,onClose,title="Borrador guardado"}:{text:string;onClose:()=>void;title?:string}){
   if(!text)return null;
-  return <div className="notice" role="status"><span><Symbol name="check_circle"/>{t(text)}</span><button type="button" className="artico-text-button" onClick={onClose} aria-label={t("Cerrar mensaje")}><Symbol name="close"/></button></div>;
+  return <Feedback tone="success" title={title} detail={text}
+    actions={<button type="button" className="artico-text-button" onClick={onClose} aria-label={t("Cerrar mensaje")}><Symbol name="close"/></button>}/>;
 }
 function Stepper({step}:{step:1|2}){
   return <ol className="entry-stepper" aria-label={t("Pasos de la entrada")}>
@@ -111,7 +113,7 @@ function EntryList({navigate,flash,clearFlash}:{navigate:(p:string,n?:string)=>v
       <SearchField label="Buscar entrada" value={query} onChange={v=>{setQuery(v);setPage(1)}} placeholder="Buscar por N.° entrada, proveedor o documento…"/>
       <label><span className="sr-only">{t("Estado")}</span><select value={status} onChange={e=>{setStatus(e.target.value);setPage(1)}} aria-label={t("Filtrar por estado")}><option value="">{t("Estado: Todos")}</option><option value="PENDIENTE">{t("PENDIENTE")}</option><option value="RECIBIDA">{t("RECIBIDA")}</option><option value="ANULADA">{t("ANULADA")}</option></select></label>
     </ResponsiveFilters>
-    {error?<div className="alert" role="alert"><span>{t(error)}</span><ArticoButton onClick={()=>setRetry(v=>v+1)}>{t("Reintentar")}</ArticoButton></div>
+    {error?<Feedback tone="error" title="Consulta de entradas interrumpida" detail={error} actions={<ArticoButton onClick={()=>setRetry(v=>v+1)}>{t("Reintentar")}</ArticoButton>}/>
     :loading?<div className="loading-state" role="status">{t("Consultando entradas…")}</div>
     :<div className="artico-table entry-table entry-cards"><table>
       <thead><tr><th scope="col">{t("N.° entrada")}</th><th scope="col">{t("Proveedor")}</th><th scope="col">{t("Sucursal")}</th><th scope="col">{t("Fecha")}</th><th scope="col">{t("Documento")}</th><th scope="col" className="entry-num">{t("Total")}</th><th scope="col">{t("Estado")}</th><th scope="col"><span className="sr-only">{t("Acciones")}</span></th></tr></thead>
@@ -221,7 +223,7 @@ function EntryForm({id,navigate,branchName}:{id?:string;navigate:(p:string,n?:st
   if(!options)return <FormPage title={id?"Editar entrada":"Nueva entrada"} back onBack={()=>navigate(ENTRIES_PATH)} className="standard-form-wide">{loadError?<div className="alert" role="alert"><span>{t(loadError)}</span><ArticoButton onClick={()=>setRetry(v=>v+1)}>{t("Reintentar")}</ArticoButton></div>:<div className="loading-state" role="status">{t("Cargando proveedores y productos…")}</div>}</FormPage>;
   return <FormPage title={(id?t("Editar entrada"):t("Nueva entrada"))+(code?" · "+code:"")} back onBack={exit} busy={Boolean(busy)} className="standard-form-wide"><form className="entry-form" onSubmit={e=>{e.preventDefault();void save('review')}} noValidate>
     <StepHeader step={1} title="Paso 1: Registro de mercadería"/>
-    {error&&<div className="alert" role="alert"><span>{t(error)}</span></div>}
+    {error&&<Feedback tone="error" title="Revisa los datos de la entrada" detail={error}/>}
     <section className="artico-panel entry-head-grid" aria-label={t("Proveedor y documento")}>
       <Field id="entry-supplier" label="Proveedor" required error={show("supplierId")} help="Empresa que entrega la mercadería. Si no aparece, pide al administrador que la registre.">
         <div className="entry-supplier-select"><select id="entry-supplier" required onBlur={()=>validation.mark("supplierId")} value={supplierId} onChange={e=>setSupplierId(e.target.value)} aria-invalid={Boolean(show("supplierId"))} aria-describedby={show("supplierId")?"entry-supplier-error":undefined} autoFocus={!id}>
@@ -313,12 +315,12 @@ function EntryDetail({id,navigate,flash,clearFlash}:{id:string;navigate:(p:strin
     }catch(e){setActionError(message(e));setRetry(v=>v+1)}finally{setBusy(false);setAction(null)}
   }
   const fallbackCode=entryCode(id);
-  if(!data)return <FormPage title={t("Detalle de entrada")+" · "+fallbackCode} back onBack={()=>navigate(ENTRIES_PATH)} className="standard-form-wide">{error?<div className="alert" role="alert"><span>{t(error)}</span><ArticoButton onClick={()=>setRetry(v=>v+1)}>{t("Reintentar")}</ArticoButton></div>:<div className="loading-state" role="status">{t("Consultando entrada…")}</div>}</FormPage>;
+  if(!data)return <FormPage title={t("Detalle de entrada")+" · "+fallbackCode} back onBack={()=>navigate(ENTRIES_PATH)} className="standard-form-wide">{error?<Feedback tone="error" title="Consulta de entradas interrumpida" detail={error} actions={<ArticoButton onClick={()=>setRetry(v=>v+1)}>{t("Reintentar")}</ArticoButton>}/>:<div className="loading-state" role="status">{t("Consultando entrada…")}</div>}</FormPage>;
   const code=entryCode(data.id,data.receivedAt);
   if(data.status==='PENDIENTE')return <FormPage title={t('Revisión')+' · '+code} back backLabel="Volver a editar" onBack={()=>navigate(ENTRIES_PATH+'/'+data.id+'/editar')} busy={busy} className="standard-form-wide">
     <StepHeader step={2} title="Paso 2: Revisión y confirmación"/>
     <Notice text={notice} onClose={()=>{setNotice('');clearFlash()}}/>
-    {actionError&&<div className="alert" role="alert"><span>{t(actionError)}</span></div>}
+    {actionError&&<Feedback tone="error" title="Revisa el resultado de la entrada" detail={actionError}/>}
     <SummaryCard items={[{label:'Proveedor',value:data.supplierName},{label:'Sucursal destino',value:data.branchName},{label:'Documento',value:docText(data)},{label:'Total de entrada',value:money(data.total),big:true}]}/>
     <section className="artico-panel entry-section" aria-labelledby="entry-impact">
       <div className="entry-section-head"><h2 id="entry-impact">{t("Resumen de productos e impacto en costo promedio")}</h2><p>{t("Al confirmar, el stock aumentará y el costo unitario promedio se recalculará de forma ponderada.")}</p></div>
@@ -346,7 +348,7 @@ function EntryDetail({id,navigate,flash,clearFlash}:{id:string;navigate:(p:strin
   return <div className="entry-readonly">
     <ArticoButton icon="arrow_back" className="standard-form-back" onClick={()=>navigate(ENTRIES_PATH)}>{t("Volver al listado")}</ArticoButton>
     <div className="artico-page-title"><div className="entry-title-row"><h1>{t("Detalle de entrada")} <span className="entry-mono">{code}</span></h1><span className="entry-lock"><Symbol name="lock"/><StatusBadge value={data.status}/><small>{t("(solo lectura)")}</small></span></div><ArticoButton icon="print" onClick={()=>window.print()}>{t("Imprimir constancia")}</ArticoButton></div>
-    <Notice text={notice} onClose={()=>{setNotice('');clearFlash()}}/>
+    <Notice text={notice} title={received?"Recepción confirmada":"Entrada anulada"} onClose={()=>{setNotice('');clearFlash()}}/>
     <div className="entry-banner" role="note"><Symbol name="lock"/><p>{t(received?'Esta entrada está confirmada y su información es histórica de solo lectura. No puede editarse libremente ni volver a confirmarse.':'Esta entrada fue anulada: no modificó el stock y su información es de solo lectura.')}</p></div>
     <SummaryCard items={[{label:'Proveedor',value:data.supplierName},{label:'Sucursal destino',value:data.branchName},{label:'Documento / Fecha',value:<>{docText(data)}<small className="entry-mono">{stamp(data.confirmedAt??data.receivedAt)}</small></>},{label:received?'Total ingresado':'Total anulado',value:money(data.total),big:true}]}/>
     <section className="artico-panel entry-section" aria-labelledby="entry-items">

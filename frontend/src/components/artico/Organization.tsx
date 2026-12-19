@@ -1,3 +1,4 @@
+import {Feedback} from '../ui/Feedback';
 import {apiFetch} from '../../network/browserConnection';
 import {FormPage,FormField,FormActions} from '../ui/FormComponents';
 import {crudRoute,createPath} from '../ui/formPolicy';
@@ -107,8 +108,8 @@ export function BusinessPage({onSaved}:{onSaved:(value:Business)=>void}){
   const fields:[keyof Business,string,number,string,boolean][]=[['trade_name','Nombre comercial',150,'text',true],['legal_name','Razón social',200,'text',true],['phone','Teléfono (opcional)',15,'tel',false],['email','Correo electrónico (opcional)',150,'email',false]];
   const input=(key:keyof Business,label:string,max:number,type:string,required:boolean)=><FormField id={businessId(key)} label={label} help={businessHelp[key]} required={required} error={validation.visible(key)} key={key}><input {...validation.bind(key)} value={draft[key]||''} onChange={e=>patch(key,e.target.value)} required={required} type={type} autoComplete={type==='tel'?'tel':type==='email'?'email':undefined} placeholder={type==='email'?'usuario@dominio.com':type==='tel'?'987654321':undefined} maxLength={max} disabled={busy}/></FormField>;
   return <FormPage title="Negocio" description="Datos fiscales de la empresa emisora para boletas, facturas y reportes.">
-    {notice&&<div className="notice" role="status"><Symbol name="check_circle"/>{t(notice)}</div>}
-    {error&&<div className="alert" role="alert">{t(error)}</div>}
+    {notice&&<Feedback tone="success" title="Datos de organización guardados" detail={notice}/>}
+    {error&&<Feedback tone="error" title="Revisa los datos del negocio" detail={error}/>}
     <form className="artico-panel standard-form-surface org-business-form" onSubmit={save} noValidate>
       <div className="org-logo-row"><BusinessMark logo={draft.logo_url} name={draft.trade_name}/><div className="org-logo-details">
         <span className="artico-field-label org-logo-title"><strong>{t("Logotipo para comprobantes")}</strong><FieldHelp title={t("Logotipo")}>{t("El archivo se optimiza y se guarda con la configuración del negocio. El nombre y la imagen identifican el negocio en la sesión y en la vista previa de comprobantes.")}</FieldHelp></span><p>{t("PNG, JPG o WebP. Se optimiza al guardar.")}</p>
@@ -186,7 +187,7 @@ export function BranchesPage({onChanged,path,navigate}:{onChanged:()=>void;path:
   return <>
     {!formScreen&&<>
     <Title title={t("Sucursales")} text={t("Administra establecimientos, ubigeo y estado operativo.")} action={<ArticoButton variant="primary" icon="add_business" disabled={loading||busy} onClick={()=>open(null)}>{t("Nueva sucursal")}</ArticoButton>}/>
-    {notice&&<div className="notice" role="status"><Symbol name="check_circle"/>{t(notice)}</div>}{error&&<div className="alert" role="alert">{t(error)}{!rows.length&&<ArticoButton compact onClick={()=>setReload(x=>x+1)}>{t("Reintentar")}</ArticoButton>}</div>}
+    {notice&&<Feedback tone="success" title="Datos de organización guardados" detail={notice}/>}{error&&<div className="alert" role="alert">{t(error)}{!rows.length&&<ArticoButton compact onClick={()=>setReload(x=>x+1)}>{t("Reintentar")}</ArticoButton>}</div>}
     <ResponsiveFilters className="artico-filters org-branch-filters" active={!!(query||status)}><SearchField label="Buscar" placeholder="Código, nombre o ubigeo" value={query} onChange={setQuery}/><StatusFilter value={status} onChange={setStatus} options={[['','Todos'],['ACTIVA','Activo'],['INACTIVA','Inactivo']]}/><span className="org-count">{filtered.length} {t("sucursales")}</span></ResponsiveFilters>
     {loading?<div className="loading-state">{t("Consultando sucursales…")}</div>:<GridTable rows={filtered} cols={[
       {key:'code',label:'Código',render:r=><span className="code-text">{String(r.code)}</span>},
@@ -199,7 +200,7 @@ export function BranchesPage({onChanged,path,navigate}:{onChanged:()=>void;path:
     </>}
     {formScreen&&(draft&&readyPath===path?<FormPage title={draft.id?'Editar sucursal':'Nueva sucursal'} description="Configura el establecimiento, ubigeo y datos operativos." back busy={busy} onBack={closeBranch}>
       <form onSubmit={save} className="artico-panel standard-form-surface" noValidate>
-        {modalError&&<div className="alert" role="alert">{t(modalError)}</div>}
+        {modalError&&<Feedback tone="error" title="Revisa los datos de la sucursal" detail={modalError}/>}
         <div className="standard-form-grid">
           {fields.map(([k,l,max,required],i)=><FormField key={k} full={i>=2} id={branchId(k)} label={l} help={branchHelp[k]} required={required} error={validation.visible(k)}><input {...validation.bind(k)} value={draft[k]||''} onChange={e=>patch(k,e.target.value)} required={required} type={k==='phone'?'tel':'text'} inputMode={k==='phone'?'tel':k==='establishment_code'?'numeric':undefined} placeholder={k==='phone'?'987654321':undefined} maxLength={max} pattern={k==='establishment_code'?'[0-9]{4}':undefined} disabled={busy}/></FormField>)}
           <fieldset className="org-geo org-full"><legend><span className="artico-field-label org-geo-title">{t("Ubigeo (departamento, provincia y distrito)")}<FieldHelp title={t("Ubigeo")}>{t("Código geográfico de seis dígitos. Elige departamento, provincia y distrito de la ubicación de la sucursal; el sistema selecciona el código correspondiente.")}</FieldHelp></span></legend><div className="org-geo-grid">

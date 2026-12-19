@@ -1,3 +1,4 @@
+import {Feedback} from '../ui/Feedback';
 import {FormField} from '../ui/FormComponents';
 import {t} from '../../i18n';
 import { useRef, useState, type FormEvent } from 'react';
@@ -85,14 +86,10 @@ export function LoginPage({ notice, onLogin }: LoginPageProps) {
         <p className="subtitle">{t("Accede al sistema con tus credenciales asignadas.")}</p>
 
         {notice && !error && (
-          <div className="notice" role="status">
-            <span>{t(notice)}</span>
-          </div>
+          <Feedback tone="info" title="Estado de la sesión" detail={notice}/>
         )}
         {error && (
-          <div className="alert" role="alert" tabIndex={-1} ref={errorRef}>
-            <span>{t(error)}</span>
-          </div>
+          <Feedback tone="error" title="Revisa el inicio de sesión" detail={error} tabIndex={-1} ref={errorRef}/>
         )}
 
         <FormField id="login-username" label="Usuario" required error={fieldErrors.username} hint="El que te asignó el administrador. Ejemplo: admin.tienda">

@@ -1,3 +1,4 @@
+import {Feedback} from '../ui/Feedback';
 import {apiFetch} from '../../network/browserConnection';
 import {useEffect,useState,type FormEvent} from 'react';
 import {authHeader,notifySessionExpired} from '../../auth/session';
@@ -89,7 +90,7 @@ function SuppliersList({navigate}:{navigate:Props['navigate']}){
       {query&&<ArticoButton compact onClick={clear}>{t('Limpiar')}</ArticoButton>}
     </ResponsiveFilters>
     {status==='loading'?<div className="loading-state" role="status">{t('Consultando proveedores…')}</div>
-      :status==='error'?<div className="alert" role="alert">{t(error)} <ArticoButton compact onClick={()=>setRetry(n=>n+1)}>{t('Reintentar')}</ArticoButton></div>
+      :status==='error'?<Feedback tone="error" title="Consulta de proveedores interrumpida" detail={error} actions={<ArticoButton compact onClick={()=>setRetry(n=>n+1)}>{t('Reintentar')}</ArticoButton>}/>
       :<>
         <p className="result" role="status">{formatNumber(data.total)} {t(data.total===1?'proveedor encontrado':'proveedores encontrados')}</p>
         <GridTable rows={data.items} empty="No se encontraron proveedores." cols={[
@@ -126,7 +127,7 @@ function SupplierRecord({id,mode,navigate,notice,onSaved}:{
   const back=()=>navigate(SUPPLIERS);
   const title=mode==='edit'?'Editar proveedor':'Detalle del proveedor';
   if(!supplier)return <FormPage title={title} back onBack={back}>
-    {error?<div className="alert" role="alert">{t(error)} <ArticoButton compact onClick={()=>setRetry(n=>n+1)}>{t('Reintentar')}</ArticoButton></div>
+    {error?<Feedback tone="error" title="Consulta de proveedores interrumpida" detail={error} actions={<ArticoButton compact onClick={()=>setRetry(n=>n+1)}>{t('Reintentar')}</ArticoButton>}/>
       :<div className="loading-state" role="status">{t('Consultando proveedor…')}</div>}
   </FormPage>;
   if(mode==='edit')return <SupplierForm key={supplier.id} supplier={supplier} navigate={navigate} onSaved={onSaved}/>;
@@ -135,7 +136,7 @@ function SupplierRecord({id,mode,navigate,notice,onSaved}:{
     ['Correo electrónico',supplier.email],['Dirección',supplier.address],
   ];
   return <FormPage title={title} back onBack={back}>
-    {notice&&<div role="status" className="notice">{t(notice)}</div>}
+    {notice&&<Feedback tone="success" title="Proveedor guardado" detail={notice}/>}
     <section className="artico-panel standard-form-surface" aria-labelledby="supplier-name">
       <h2 id="supplier-name">{supplier.legalName}</h2>
       <dl className="artico-detail-grid">{fields.map(([key,value])=><div key={key}>
@@ -173,7 +174,7 @@ function SupplierForm({supplier,navigate,onSaved}:{supplier?:Supplier;navigate:P
         maxLength={options.max} type={options.type??'text'} inputMode={options.inputMode} readOnly={options.readOnly} disabled={saving}/>
     </FormField>;
   return <FormPage title={supplier?'Editar proveedor':'Nuevo proveedor'} description="Registra la información comercial y de contacto del proveedor." back onBack={requestLeave} busy={saving}>
-    {error&&<div className="alert" role="alert">{t(error)}</div>}
+    {error&&<Feedback tone="error" title="Revisa los datos del proveedor" detail={error}/>}
     <form className="artico-panel standard-form-surface" noValidate onSubmit={submit} aria-busy={saving}>
       <div className="standard-form-grid">
         {input('ruc',{max:11,required:true,inputMode:'numeric',readOnly:Boolean(supplier?.hasReceipts),

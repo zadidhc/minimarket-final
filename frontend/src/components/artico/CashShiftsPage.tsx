@@ -1,3 +1,4 @@
+import {Feedback} from '../ui/Feedback';
 import {apiFetch, connection, useConnection} from '../../network/browserConnection';
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { authHeader, notifySessionExpired } from '../../auth/session';
@@ -74,6 +75,7 @@ export function CashShiftsPage({ navigate }: { navigate: (path: string) => void 
   const last = state?.lastClosedShift;
   const amount = inputAmount(value);
   const difference = active && amount ? ((cents(amount) - cents(active.expectedCash)) / 100).toFixed(2) : null;
+  const hasDifference=difference!==null&&difference!=='0.00';
 
   const guardActive=guards.some(guard=>guard.module==='cash-shifts');
   const wasGuarded=useRef(guardActive);
@@ -146,12 +148,10 @@ export function CashShiftsPage({ navigate }: { navigate: (path: string) => void 
 
   return <section className="cash-shifts" aria-label={t('Turno de caja')}>
     <Title title="Turno de caja" text="Abre tu turno o revisa el efectivo de la caja antes de cerrarlo."/>
-    <p className="cash-shifts-feedback" role="status">{t(success)}</p>
-    {actionError && <p className="cash-shifts-feedback" role="alert">{t(actionError)}</p>}
-    {loadError && <div className="artico-panel cash-shifts-panel" role="alert">
-      <p>{t(loadError)}</p>
-      <button type="button" className="artico-primary" disabled={loading} onClick={() => setRefresh(value => value + 1)}>{t('Reintentar')}</button>
-    </div>}
+    {success&&<Feedback tone="success" title={success==='Turno abierto correctamente.'?'Turno abierto':'Turno cerrado'} detail={success}/>}
+    {actionError&&<Feedback tone="error" title="Revisa el resultado del turno" detail={actionError}/>}
+    {loadError&&<Feedback tone="error" title="No se pudo consultar el arqueo" detail={loadError}
+      actions={<button type="button" className="artico-primary" disabled={loading} onClick={() => setRefresh(value => value + 1)}>{t('Reintentar')}</button>}/>}
     {!state && loading && <p role="status">{t('Consultando turno de caja…')}</p>}
     {state && <div className="cash-shifts-grid" aria-busy={loading}>
       <section className="artico-panel cash-shifts-panel" aria-labelledby="cash-shift-current">
@@ -196,7 +196,7 @@ export function CashShiftsPage({ navigate }: { navigate: (path: string) => void 
             <div className="cash-shifts-field">
               <label htmlFor="cash-shift-amount">{t(active ? 'Efectivo contado (PEN)' : 'Efectivo inicial (PEN)')}</label>
               <input id="cash-shift-amount" ref={amountRef} inputMode="decimal" autoComplete="off" maxLength={11} value={value}
-                aria-invalid={Boolean(fieldError)} aria-describedby={fieldError ? 'cash-amount-hint cash-amount-error' : 'cash-amount-hint'}
+                aria-invalid={Boolean(fieldError)} aria-describedby={['cash-amount-hint',fieldError&&'cash-amount-error',hasDifference&&'cash-count-difference'].filter(Boolean).join(' ')}
                 onChange={event => { setValue(event.target.value); setFieldError(''); setActionError(''); }}/>
               <small id="cash-amount-hint">{t('Usa soles y hasta dos decimales.')}</small>
               {fieldError && <p id="cash-amount-error" role="alert">{t(fieldError)}</p>}
@@ -204,9 +204,10 @@ export function CashShiftsPage({ navigate }: { navigate: (path: string) => void 
             {active && <dl className="cash-shifts-totals">
               <div><dt>{t('Diferencia')}</dt><dd>{currency(difference)}</dd></div>
             </dl>}
-            {Boolean(active?.pendingSales) && <p>{t('Completa o cancela las ventas pendientes antes de cerrar el turno.')}</p>}
-            {difference !== null && difference !== '0.00' && <p>{t('El efectivo contado no coincide con el esperado. Revisa el conteo para cerrar el turno.')}</p>}
-            <button className="artico-primary" type="submit" disabled={loading || saving || suspended || Boolean(loadError) || Boolean(active?.pendingSales) || (difference !== null && difference !== '0.00')}>
+            {Boolean(active?.pendingSales)&&<Feedback tone="warning" title="Ventas pendientes" detail="Completa o cancela las ventas pendientes antes de cerrar el turno."/>}
+            {hasDifference&&<Feedback id="cash-count-difference" tone="error" announce="polite" title="No se puede cerrar el turno"
+              detail={t('Hay una diferencia de {amount} entre el efectivo esperado y el contado. Revisa el arqueo antes de continuar.').replace('{amount}',currency(difference.replace(/^-/,'')))}/>}
+            <button className="artico-primary" type="submit" disabled={loading || saving || suspended || Boolean(loadError) || Boolean(active?.pendingSales) || hasDifference}>
               {t(active ? 'Revisar cierre' : 'Revisar apertura')}
             </button>
           </form>}
