@@ -160,3 +160,10 @@ Trabajo local en `feat/cierre-brechas`. Las referencias `feat/operaciones-estabi
 - **Recuperación:** bundle autocontenido de esta ronda, procedimiento PowerShell de solo Git, laboratorio paralelo al original y guía de copia de seguridad + detección/aplicación de 02–04 sin usar semillas en datos reales. No hay DDL adicional posterior a `726a551`.
 - **Antes de aprobar:** reproducir en Windows con NVDA, zoom nativo al 200% y navegadores indicados. Decidir las diferencias de alcance de RF-04 (edición de productos por Almacenero) y RF-21 (alta inicial en interfaz). Mantener DNI/RUC externo y emisión SUNAT como integraciones explícitamente pendientes. No extrapolar pruebas aisladas a disponibilidad o seguridad de producción.
 - **Evidencia académica:** [inventario y manifiesto](./INVENTARIO_EVIDENCIAS_CANDIDATA.md), sin generar capturas finales. Se conservan las figuras previas y las matrices; el informe y los diagramas se actualizan al congelar.
+
+## Revisión final visual y funcional a partir de d0ad647
+
+- Rama de entrega independiente: `fix/revision-final-visual-funcional`. Sin fusión a `main`, cambios del DDL ni edición del Word.
+- Referencia, detalle por captura y procedimientos de prueba: [Revisión final visual y funcional](REVISION_FINAL_VISUAL_FUNCIONAL.md).
+- Se conservaron la candidata anterior, el historial y el ZIP de evidencias preliminares. Las nuevas imágenes son comparaciones diagnósticas, no reemplazos del paquete académico.
+- Cierre de QA: 191 pruebas de backend en PostgreSQL 18.7 y 39 de frontend correctas. Barridos de reflujo: 240 vistas Chromium, 80 Firefox y 80 WebKit. Pendientes: cotejo Figma y validación nativa en Windows.
