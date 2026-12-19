@@ -4,7 +4,7 @@ import {formatBusinessTimestamp,formatCalendarDate,formatNumber,t,useLocale} fro
 import {ConfirmDialog} from '../ui/ConfirmDialog';
 import {FormActions,FormField,FormPage} from '../ui/FormComponents';
 import {useBeforeUnload} from '../ui/useBeforeUnload';
-import {ArticoButton,StatusBadge} from './Controls';
+import {ArticoButton} from './Controls';
 import {EntryScrollTable} from './EntryScrollTable';
 import {Title} from './Management';
 import './transfers.css';
