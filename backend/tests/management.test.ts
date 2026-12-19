@@ -8,13 +8,14 @@ import type { AddressInfo } from 'node:net';
 
 const overview = vi.fn(async () => ({ metrics: {}, users: [{id:'7'}], roles: [{id:'3'}] }));
 const inventory = vi.fn(async () => []);
+const inventoryPage = vi.fn(async () => ({items:[],total:0}));
 let server:Server;
 let base:string;
 beforeAll(async()=>{
   const app=express();
   // Simulated authenticated context, used only in this isolated route test.
   app.use((req,res,next)=>{const role=req.get('x-test-role');if(role)res.locals.user={id:'1',branchId:'7',role,permissions:(req.get('x-test-permissions') ?? (role==='ADMINISTRADOR'?'dashboard:view,users:manage':role==='ALMACENERO'?'inventory:read':'')).split(',').filter(Boolean)};next()});
-  app.use('/api',createManagementRouter(()=>({overview,inventory})));
+  app.use('/api',createManagementRouter(()=>({overview,inventory,inventoryPage})));
   app.use(authErrorHandler);app.use(errorHandler);
   await new Promise<void>(r=>{server=app.listen(0,'127.0.0.1',()=>r())});
   base='http://127.0.0.1:'+(server.address() as AddressInfo).port;
@@ -44,5 +45,18 @@ describe('management read routes',()=>{
     expect((await fetch(base+'/api/workspace/inventory?branchId=9',{headers:{'x-test-role':'ALMACENERO'}})).status).toBe(200);
     expect(inventory).toHaveBeenCalledWith('7');
     expect((await fetch(base+'/api/workspace/inventory',{headers:{'x-test-role':'CAJERO'}})).status).toBe(403);
+  });
+  it('validates inventory paging, keeping every request in the authenticated branch',async()=>{
+    const headers={'x-test-role':'ALMACENERO'};
+    const list='/api/workspace/inventory/list';
+    const result=await fetch(base+list+'?branchId=9&q=%25rice%20&page=22&pageSize=25',{headers});
+    expect(result.status).toBe(200);
+    await expect(result.json()).resolves.toEqual({items:[],total:0});
+    expect(result.headers.get('cache-control')).toBe('no-store');
+    expect(inventoryPage).toHaveBeenCalledWith('7',{q:'%rice',page:22,pageSize:25});
+    for(const query of ['page=0','page=1.2','pageSize=51','q=a&q=b','q=%00']){
+      expect((await fetch(base+list+'?'+query,{headers})).status).toBe(400);
+    }
+    expect((await fetch(base+list,{headers:{'x-test-role':'CAJERO'}})).status).toBe(403);
   });
 });

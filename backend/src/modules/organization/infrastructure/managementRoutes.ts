@@ -20,8 +20,20 @@ export function createManagementRouter(getRepo: () => ManagementReadPort, isAvai
     // Role and account directories require a separate permission from dashboard metrics.
     res.json(user.permissions.includes('users:manage') ? overview : {...overview, users: [], roles: []});
   });
-  router.get('/workspace/inventory', requireRole(ROLES.ADMINISTRADOR, ROLES.ALMACENERO), available, requirePermission('inventory:read'), async (_req, res) => {
+  const canReadInventory = [requireRole(ROLES.ADMINISTRADOR, ROLES.ALMACENERO), available, requirePermission('inventory:read')];
+  router.get('/workspace/inventory', ...canReadInventory, async (_req, res) => {
     res.json(await getRepo().inventory(currentAuthUser(res).branchId));
+  });
+  router.get('/workspace/inventory/list', ...canReadInventory, async (req, res) => {
+    const {q = '', page = '1', pageSize = '10'} = req.query;
+    if (typeof q !== 'string' || q.length > 160 || q.includes('\u0000') ||
+        typeof page !== 'string' || !/^[1-9]\d{0,8}$/.test(page) ||
+        typeof pageSize !== 'string' || !/^[1-9]\d?$/.test(pageSize) || Number(pageSize) > 50) {
+      throw new HttpError(400, 'Filtros de existencias no válidos.');
+    }
+    res.set('Cache-Control','no-store').json(await getRepo().inventoryPage(currentAuthUser(res).branchId, {
+      q: q.trim(), page: Number(page), pageSize: Number(pageSize),
+    }));
   });
   return router;
 }

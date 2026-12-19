@@ -17,7 +17,7 @@ export class PrismaInventoryControl implements InventoryControlPort {
   }
   private async read(db:DB,scope:InventoryControlScope,id:string):Promise<Snapshot>{
     const [row]=await db.$queryRaw<SnapshotRow[]>`
-      SELECT i.id::text,p.id::text AS "productId",p.code,p.name,p.unit_of_measure AS "unitOfMeasure",
+      SELECT i.id::text,p.id::text AS "productId",p.code,p.name,c.name AS category,p.unit_of_measure AS "unitOfMeasure",
         p.tracks_expiration AS tracked,(p.status='ACTIVO') AS active,
         COALESCE(i.quantity_on_hand,0)::numeric(7,3)::text AS stock,
         COALESCE(i.minimum_stock,0)::numeric(7,3)::text AS minimum,
@@ -27,7 +27,8 @@ export class PrismaInventoryControl implements InventoryControlPort {
         COALESCE((SELECT jsonb_agg(jsonb_build_object('id',l.id::text,'code',l.batch_code,
           'expirationDate',to_char(l.expiration_date,'YYYY-MM-DD'),'quantity',l.quantity_available::text)
           ORDER BY l.expiration_date,l.id) FROM batches l WHERE l.inventory_id=i.id),'[]'::jsonb) AS lots
-      FROM products p JOIN branches b ON b.id=${scope.branchId}::bigint AND b.status='ACTIVA'
+      FROM products p JOIN categories c ON c.id=p.category_id
+      JOIN branches b ON b.id=${scope.branchId}::bigint AND b.status='ACTIVA'
       LEFT JOIN inventories i ON i.product_id=p.id AND i.branch_id=b.id WHERE p.id=${id}::bigint`;
     if(!row)throw new InventoryError('INVENTORY_PRODUCT_NOT_FOUND',404);
     const {lastMove,...stock}=row;

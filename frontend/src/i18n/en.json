@@ -1111,5 +1111,8 @@
   "Administración": "Administration",
   "El envío no está disponible. Revisa el estado de conexión y vuelve al formulario.": "Sending is unavailable. Check the connection status and return to the form.",
   "Consulta los productos del minimarket.": "Browse the minimarket products.",
-  "Los productos aparecerán cuando un administrador los registre.": "Products will appear once an administrator adds them."
+  "Los productos aparecerán cuando un administrador los registre.": "Products will appear once an administrator adds them.",
+  "Páginas de existencias": "Inventory pages",
+  "No se encontraron productos para esta consulta.": "No products matched this search.",
+  "Filtros de existencias no válidos.": "Invalid inventory filters."
 }

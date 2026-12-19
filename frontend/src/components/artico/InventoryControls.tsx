@@ -1,5 +1,5 @@
 import {apiFetch, useWriteSuspended, useConnection} from '../../network/browserConnection';
-import {useEffect,useRef,useState,type FormEvent} from 'react';
+import {useEffect,useRef,useState,type FormEvent,type ReactNode} from 'react';
 import {authHeader,loadSession,notifySessionExpired} from '../../auth/session';
 import {formatBusinessTimestamp,formatCalendarDate,formatCurrency,formatNumber,t,useLocale} from '../../i18n';
 import {ConfirmDialog} from '../ui/ConfirmDialog';
@@ -14,7 +14,8 @@ const endpoint='/api/workspace/inventory';
 type Operation='initial'|'count'|'expired'|'damaged';
 type Lot={id:string;code:string;expirationDate:string;quantity:string};
 type Product={id:string;code:string;name:string};
-type Snapshot={id:string|null;code:string;name:string;unitOfMeasure:string;tracked:boolean;active:boolean;stock:string;minimum:string;averageCost:string;today:string;lots:Lot[];version:{move:string;stock:string}};
+export type InventorySnapshot={id:string|null;code:string;name:string;category?:string;unitOfMeasure:string;tracked:boolean;active:boolean;stock:string;minimum:string;averageCost:string;today:string;lots:Lot[];version:{move:string;stock:string}};
+type Snapshot=InventorySnapshot;
 type Movement={id:string;occurredAt:string;actor:string;type:string;reason:string;quantity:string;unitCost:string;batchCode:string|null;expirationDate:string|null};
 type History={snapshot:Snapshot;history:Movement[];next:string|null};
 type Preview={operation:Operation;before:string;after:string;costBefore:string;costAfter:string;expected:Snapshot['version'];lines:{before:string;after:string;movementQuantity:string;batchId:string|null;newBatch?:{code:string;expirationDate:string}}[]};
@@ -82,7 +83,7 @@ export function InventoryAlerts({stock,minimum,expired,expiring}:{stock:unknown;
   </span>;
 }
 
-export function InventoryHistory({productId}:{productId:string}){
+export function InventoryHistory({productId,renderSummary}:{productId:string;renderSummary?:(snapshot:Snapshot)=>ReactNode}){
   const locale=useLocale(),l=translations[locale];
   const [data,setData]=useState<History|null>(null),[error,setError]=useState<string|null>(null),[busy,setBusy]=useState(false),[reload,setReload]=useState(0);
   useEffect(()=>{
@@ -95,7 +96,12 @@ export function InventoryHistory({productId}:{productId:string}){
     try{const next=await api<History>('/'+productId+'/control?before='+data.next);setData(old=>old?{...next,history:[...old.history,...next.history]}:next);}
     catch(e){setError(fault(e));}finally{setBusy(false);}
   };
-  return <section className="artico-panel standard-form-surface inventory-control" aria-labelledby="inventory-history-title">
+  if(data&&!data.snapshot.active&&!data.snapshot.id) {
+    return <p className="alert" role="alert">{t('No se encontró el producto en tu sucursal.')}</p>;
+  }
+  return <>
+   {data&&renderSummary?.(data.snapshot)}
+   <section className="artico-panel standard-form-surface inventory-control" aria-labelledby="inventory-history-title">
     <h2 id="inventory-history-title">{l.history}</h2>
     {error!==null&&<><p className="alert" role="alert">{errorMessage(error,locale)}</p><ArticoButton onClick={()=>setReload(v=>v+1)}>{l.retry}</ArticoButton></>}
     {data===null&&error===null&&<p role="status">{l.pending}</p>}
@@ -112,7 +118,8 @@ export function InventoryHistory({productId}:{productId:string}){
       </EntryScrollTable>}
       {data.next&&<ArticoButton className="inventory-more" onClick={()=>void more()} disabled={busy}>{busy?l.pending:l.more}</ArticoButton>}
     </>}
-  </section>;
+   </section>
+  </>;
 }
 
 export function InventoryMovementPage({navigate}:{navigate:(path:string)=>void}){
