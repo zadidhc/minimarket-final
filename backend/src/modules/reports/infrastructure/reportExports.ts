@@ -1,28 +1,8 @@
-import ExcelJS from 'exceljs';
 import PDFDocument from 'pdfkit';
-import {reportCell,type Column,type ReportLocale,type ReportResult,type ReportRow} from '../application/Reports.js';
+import {reportCell,type Column,type ReportLocale,type ReportResult} from '../application/Reports.js';
+export {reportXlsx} from './reportXlsx.js';
 
 const numberFormat:Partial<Record<Column['kind'],string>>={money:'#,##0.00',number:'#,##0.000',cost:'#,##0.0000'};
-function cell(c:Column,row:ReportRow,locale:ReportLocale):string|number|null{
- const value=row[c.key];
- if(value==null)return null;
- if(numberFormat[c.kind])return Number(value);
- // Never create Excel Formula or Hyperlink value objects from operational text.
- return reportCell(c,row,locale).replace(/[\u0000-\u001F\u007F]/g,' ');
-}
-export async function reportXlsx(report:ReportResult,locale:ReportLocale):Promise<Buffer>{
- const book=new ExcelJS.Workbook();
- const sheet=book.addWorksheet(report.title,{views:[{state:'frozen',ySplit:1}]});
- sheet.columns=report.columns.map(c=>({header:c.label,key:c.key,
-   width:Math.min(39,Math.max(c.kind==='text'?20:15,c.label.length+4)),
-   ...(numberFormat[c.kind]?{style:{numFmt:numberFormat[c.kind]!}}:{}),
- }));
- sheet.getRow(1).font={bold:true,color:{argb:'FFFFFFFF'}};
- sheet.getRow(1).fill={type:'pattern',pattern:'solid',fgColor:{argb:'FF1E293B'}};
- for (const row of report.rows) sheet.addRow(report.columns.map(c=>cell(c,row,locale)));
- return Buffer.from(await book.xlsx.writeBuffer() as ArrayBuffer);
-}
-
 export async function reportPdf(report:ReportResult,locale:ReportLocale):Promise<Buffer>{
  const doc=new PDFDocument({size:'A4',layout:'landscape',margin:32,autoFirstPage:false,lang:locale==='en'?'en-PE':'es-PE',
   displayTitle:true,info:{Title:report.title}});

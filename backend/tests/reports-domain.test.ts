@@ -1,7 +1,20 @@
 import {describe,expect,it,vi} from 'vitest';
+import {strFromU8,unzipSync} from 'fflate';
+import {reportXlsx} from '../src/modules/reports/infrastructure/reportXlsx.js';
 import {Reports,parseReport,REPORT_PAGE_SIZE,REPORT_EXPORT_MAX} from '../src/modules/reports/application/Reports.js';
 
 describe('Reglas de consulta y exportación de reportes',()=>{
+ it('escapa XML y los marcadores de texto de Excel sin generar fórmulas',()=>{
+  const file=reportXlsx({title:'Operaciones',page:1,hasMore:false,
+   columns:[{key:'name',label:'Producto & código',kind:'text'},{key:'amount',label:'Monto (PEN)',kind:'money'}],
+   rows:[{name:'=<texto> & _x000D_',amount:'125.00'}]},'es');
+  const archive=unzipSync(file);
+  const sheet=strFromU8(archive['xl/worksheets/sheet1.xml']!);
+  expect(sheet).toContain('Producto &amp; código');
+  expect(sheet).toContain('=&lt;texto&gt; &amp; _x005F_x000D_');
+  expect(sheet).toContain('<c r="B2" s="2" t="n"><v>125.00</v></c>');
+  expect(sheet).not.toMatch(/<f[ >]/);
+ });
  it('no exporta silenciosamente un resultado truncado',async()=>{
   const repo={rows:vi.fn().mockResolvedValue(Array.from({length:REPORT_EXPORT_MAX+1},(_,i)=>({id:String(i)})))};
   const service=new Reports(repo);

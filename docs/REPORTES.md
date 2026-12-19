@@ -25,8 +25,10 @@ filas del filtro, no solo la página actual. Más de 2 000 registros exige acota
 no se exporta un archivo truncado. Los números de Excel se guardan como celdas numéricas
 y el texto operacional como texto, nunca como fórmula ni enlace.
 
-El generador usa [ExcelJS](https://github.com/exceljs/exceljs) y
-[PDFKit](https://pdfkit.org/docs/getting_started.html). Los archivos no son comprobantes.
+El generador escribe [Open XML SpreadsheetML](https://learn.microsoft.com/en-us/office/open-xml/spreadsheet/structure-of-a-spreadsheetml-document)
+con compresión de [fflate](https://github.com/101arrowz/fflate), y genera PDF con
+[PDFKit](https://pdfkit.org/docs/getting_started.html). No analiza archivos de Excel
+recibidos. Los reportes no son comprobantes.
 
 Pruebas: `backend/tests/reports-domain.test.ts` y `backend/tests/reports.postgres.test.ts`.
 La prueba HTTP requiere un PostgreSQL temporal con los seeds del repositorio,
