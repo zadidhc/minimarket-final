@@ -203,7 +203,7 @@
     width:auto;max-width:480px;height:auto;max-height:calc(100dvh - 40px);margin:0 auto;
     border:1px solid #334155;border-radius:14px;padding:18px;
     transform:translateY(calc(100% + 32px));transition:transform .18s ease;visibility:hidden;
-    background:#0f172a;box-shadow:0 14px 42px #0f172a38;overflow:auto
+    background:#0f172a;box-shadow:0 14px 42px #0f172a38;overflow:hidden
   }
   .workspace-shell.mobile-nav-open .artico-sidebar {visibility:visible;transform:none}
   .workspace-shell .artico-sidebar .artico-logo {padding:0 42px 12px 0;border:0;justify-content:flex-start;min-height:40px}

@@ -11,13 +11,23 @@ body{background:var(--bg);color:var(--ink)} h1,h2,h3{font-family:"Wix Madefor Di
 button:focus-visible,input:focus-visible,select:focus-visible,a:focus-visible,textarea:focus-visible{outline:3px solid #0284c7;outline-offset:2px}
 .workspace-shell{display:grid;grid-template-columns:248px minmax(0,1fr);min-height:100vh;--panel-gap:24px}
 .workspace-shell.sidebar-collapsed{grid-template-columns:76px minmax(0,1fr)}
-.artico-sidebar{color:#f8fafc;background:var(--ink);position:sticky;top:0;height:100vh;display:flex;flex-direction:column;overflow:hidden;z-index:20;padding:20px 12px 14px}
+.artico-sidebar{color:#f8fafc;background:var(--ink);position:sticky;top:0;height:100vh;height:100dvh;display:flex;flex-direction:column;overflow:hidden;z-index:20;padding:20px 12px 14px}
+.artico-sidebar>:is(.artico-logo,.artico-account){flex:none}
 .artico-logo,.artico-login-logo{display:flex;align-items:center;gap:10px;min-width:0}
 .artico-logo{padding:3px 4px 24px;border-bottom:1px solid #334155}
 .artico-logo-icon{width:42px;height:42px;border-radius:8px;display:grid;place-items:center;background:#1e293b;color:var(--cyan);flex:none;font-size:25px}
 .artico-logo strong,.artico-login-logo strong{display:block;font:700 17px "Wix Madefor Display",system-ui,sans-serif;line-height:1.25;white-space:nowrap}
 .artico-logo small,.artico-login-logo small{display:block;font-size:12px;color:#94a3b8;white-space:nowrap}
-.artico-nav{display:flex;flex-direction:column;gap:4px;margin-top:22px;overflow:auto;flex:1}
+/* One scroll region for navigation; the brand and sign-out stay in reach. */
+.artico-nav{display:flex;flex-direction:column;gap:4px;margin-top:22px;flex:1 1 0;min-block-size:0;overflow-x:hidden;overflow-y:auto;overscroll-behavior-y:contain;scroll-padding-block:3px;scrollbar-width:thin;scrollbar-color:#64748b transparent}
+.artico-nav>button{flex:none}
+.artico-nav>button:focus-visible{outline-offset:-3px}
+@supports not (scrollbar-width:thin){
+  .artico-nav::-webkit-scrollbar{width:7px}
+  .artico-nav::-webkit-scrollbar-track{background:transparent}
+  .artico-nav::-webkit-scrollbar-thumb{background:#64748b;border-radius:999px}
+}
+.artico-nav button .artico-nav-text{min-inline-size:0;overflow-wrap:anywhere}
 .artico-nav button{border:0;background:transparent;color:#cbd5e1;border-radius:8px;display:flex;align-items:center;justify-content:flex-start;padding:12px;gap:12px;text-align:left;min-height:46px;}
 .artico-nav button .material-symbols-outlined{font-size:22px;flex:none}
 .artico-nav button.selected{background:#38bdf8;color:#0f172a;font-weight:700}
@@ -33,6 +43,13 @@ button:focus-visible,input:focus-visible,select:focus-visible,a:focus-visible,te
 .sidebar-collapsed .artico-nav button{justify-content:center;padding:10px}
 .sidebar-collapsed .artico-logo{justify-content:center;padding-left:0;padding-right:0}
 .sidebar-collapsed .artico-account{justify-content:center}
+/* Keep common laptop viewports free of a scrollbar without reducing mobile tap targets. */
+@media(min-width:821px) and (max-height:900px){
+  .artico-sidebar .artico-logo{padding-block-end:10px}
+  .artico-sidebar .artico-nav{margin-block-start:10px;gap:2px}
+  .artico-sidebar .artico-nav>button{padding-block:8px;min-height:44px}
+  .artico-sidebar .artico-account{margin-block-start:8px;padding-block-start:8px}
+}
 .artico-main{min-width:0;display:flex;flex-direction:column}
 .artico-topbar{display:flex;align-items:center;gap:18px;background:#fff;border-bottom:1px solid var(--line);min-height:68px;padding:10px 24px;position:sticky;top:0;z-index:15}
 .artico-icon-button{border:1px solid var(--line);border-radius:7px;min-height:38px;width:38px;background:#fff;color:var(--slate);padding:0;font-size:21px;flex:none}
