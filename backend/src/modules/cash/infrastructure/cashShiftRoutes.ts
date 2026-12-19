@@ -1,9 +1,10 @@
 import { Router, type ErrorRequestHandler } from 'express';
 import { currentAuthUser, requirePermission, requireRole } from '../../auth/infrastructure/http/authRoutes.js';
 import { ROLES } from '../../auth/domain/User.js';
-import { CashShiftError, parseCashAmount, parseCashId, type PrismaCashShiftService } from './PrismaCashShiftService.js';
+import type { CashShiftService } from '../application/CashShiftService.js';
+import { CashShiftError, parseCashAmount, parseCashId } from '../domain/CashShift.js';
 
-export function createCashShiftRouter(service: () => PrismaCashShiftService): Router {
+export function createCashShiftRouter(service: () => CashShiftService): Router {
   const router = Router();
   router.use('/cash-shifts', requireRole(ROLES.CAJERO), requirePermission('cash:manage'));
 

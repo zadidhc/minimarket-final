@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { describe, expect, it } from 'vitest';
-import { parseCashAmount, parseCashId, PrismaCashShiftService } from '../src/modules/cash/infrastructure/PrismaCashShiftService.js';
+import { PrismaCashShiftService } from '../src/modules/cash/infrastructure/PrismaCashShiftService.js';
+import { assertCanCloseShift, cashDifference, parseCashAmount, parseCashId } from '../src/modules/cash/domain/CashShift.js';
 import { PrismaUserAccountRepository } from '../src/modules/users/infrastructure/persistence/PrismaUserAccountRepository.js';
 import { disconnectPrismaClient, getPrismaClient } from '../src/shared/infrastructure/prisma/prismaClient.js';
 
@@ -8,14 +9,22 @@ const url = process.env.RECEIPTS_IT_DATABASE_URL;
 
 describe('Importes y referencias de caja', () => {
   it('acepta cero y centavos exactos, y rechaza negativos, exponentes y exceso de precisión', () => {
-    expect(parseCashAmount('0').toFixed(2)).toBe('0.00');
-    expect(parseCashAmount('99999999.99').toFixed(2)).toBe('99999999.99');
+    expect(parseCashAmount('0')).toBe('0.00');
+    expect(parseCashAmount('99999999.99')).toBe('99999999.99');
     for (const invalid of [undefined, null, '0.001', '-1', '1e2', '100000000', '1,22', 1]) {
       expect(() => parseCashAmount(invalid)).toThrow();
     }
     expect(parseCashId('9223372036854775807')).toBe(9223372036854775807n);
     expect(() => parseCashId('9223372036854775808')).toThrow();
   });
+});
+
+it('calcula diferencias en centavos exactos y aplica el cierre al cuadrar sin pendientes', () => {
+  expect(cashDifference('0.10', '0.09')).toBe('0.01');
+  expect(cashDifference('0.00', '101000000.09')).toBe('-101000000.09');
+  expect(() => assertCanCloseShift('0.19', '0.19', 0)).not.toThrow();
+  expect(() => assertCanCloseShift('0.19', '0.19', 1)).toThrowError(/ventas pendientes/);
+  expect(() => assertCanCloseShift('0.15', '0.19', 0)).toThrowError(/no coincide/);
 });
 
 describe.skipIf(!url)('PostgreSQL: turnos de caja', () => {
