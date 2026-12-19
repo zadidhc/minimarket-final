@@ -96,14 +96,13 @@ export function createApp(repo?: CatalogRepository, auth?: AuthService, receipts
     if (!usesPrisma()) throw new HttpError(503, 'ROLE_ACCESS_REQUIRES_POSTGRES');
     return new RoleAccessService(new PrismaRoleAccess(getPrismaClient()));
   }));
-  app.use(authErrorHandler);
-  app.use(roleAccessErrorHandler);
-  app.use(cashRegisterErrorHandler);
   app.use('/api', createInventoryControlRouter(() => {
     if (!usesPrisma()) throw new HttpError(503, 'Los movimientos de inventario requieren PostgreSQL.');
     return new InventoryControlService(new PrismaInventoryControl(getPrismaClient()));
   }));
   app.use(authErrorHandler);
+  app.use(roleAccessErrorHandler);
+  app.use(cashRegisterErrorHandler);
   app.use(inventoryControlErrorHandler);
   app.use(salesErrorHandler);
   app.use(cashShiftErrorHandler);
