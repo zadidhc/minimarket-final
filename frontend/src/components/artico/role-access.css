@@ -3,10 +3,25 @@
 .role-access-form p{margin:.2rem 0}
 .role-access-permissions{margin:0;padding:0;border:0}
 .role-access-permissions legend{font-weight:700;margin-bottom:.5rem}
-.role-access-permission{padding:.5rem 0;border-block-start:1px solid var(--artico-border,#cbd5e1)}
-.role-access-grant,.role-access-fixed{display:flex;min-height:44px;align-items:center;gap:.75rem;overflow-wrap:anywhere}
-.role-access-fixed{justify-content:space-between;flex-wrap:wrap}
-.role-access-grant input{margin:.3rem;flex:none;inline-size:1.125rem;block-size:1.125rem;accent-color:#0369a1}
-.role-access-grant input:focus-visible{outline:2px solid #0369a1;outline-offset:3px}
-.role-access-permission small{display:block;color:#475569}
-.role-access-permission strong{font-weight:600}
+.role-access-permissions .role-access-legend,.role-access-save-hint{color:#475569;font-size:.875rem;line-height:1.5}
+.role-access-save-hint.dirty{color:#713f12}
+.role-access-permission-group{min-width:0;margin-top:.9rem;border:1px solid #cbd5e1;border-radius:10px;overflow:clip}
+.role-access-permission-group h3{margin:0;padding:.6rem .75rem;background:#f1f5f9;color:#1e293b;font-size:.875rem;line-height:1.45}
+.role-access-permission-group ul{list-style:none;margin:0;padding:0}
+.role-access-permission{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,10rem);align-items:center;gap:.5rem 1rem;min-height:52px;padding:.4rem .75rem;border-block-start:1px solid #e2e8f0}
+.role-access-permission-name{min-width:0;overflow-wrap:anywhere}
+.role-access-permission-name strong{display:block;font-weight:600;line-height:1.4}
+.role-access-permission-control{display:flex;align-items:center;gap:.6rem;min-block-size:44px;min-width:0;cursor:pointer}
+.role-access-permission-control:has(input:disabled){cursor:default}
+.role-access-permission-name code{display:block;color:#475569;font-size:.75rem}
+.role-access-permission-name input{margin:.16rem 0 0;flex:none;inline-size:1.125rem;block-size:1.125rem;accent-color:#0369a1}
+.role-access-permission-name input:focus-visible{outline:2px solid #0369a1;outline-offset:3px}
+.role-access-state{justify-self:end;max-width:100%;border-radius:6px;padding:.18rem .4rem;font-size:.75rem;font-weight:650;line-height:1.45;overflow-wrap:anywhere;text-align:right;color:#334155;background:#f1f5f9}
+.role-access-state small{display:block;font-size:inherit;font-weight:400}
+.role-access-state.assigned{background:#ecfdf3;color:#14532d}
+.role-access-state.locked{background:#e0f2fe;color:#075985}
+.role-access-state.pending{background:#fef3c7;color:#713f12}
+@media(max-width:470px){
+ .role-access-permission{grid-template-columns:minmax(0,1fr);gap:.3rem}
+ .role-access-state{justify-self:start;text-align:left}
+}

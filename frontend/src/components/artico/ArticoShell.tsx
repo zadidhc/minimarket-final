@@ -134,7 +134,7 @@ export function ArticoShell({user,path,navigate,onLogout,children,context,busine
       <main className="artico-content" id="artico-content" ref={mainRef} onFocus={event=>revealFocusedControl(event.target)} tabIndex={-1}><ConnectionNotice/>{['/dashboard','/productos','/almacen','/inventario','/ventas/nueva','/precios'].includes(path)||path.startsWith('/precios/detalle/')||path.startsWith('/inventario/detalle/')?<CurrencyReference/>:null}{children}</main>
     </div>
     <nav className="artico-bottom-nav" ref={quickNavRef} aria-label={t("Navegación rápida")} inert={mobileOpen}>
-      {quickNav.map(item=><button key={item.path} type="button" aria-current={isActive(item.path)?'page':undefined} onClick={()=>navigate(item.path)}><Symbol name={item.icon}/><span>{t(item.label)}</span></button>)}
+      {quickNav.map(item=><button key={item.path} type="button" aria-current={isActive(item.path)?'page':undefined} onClick={()=>navigate(item.path)}><Symbol name={item.icon}/><span>{t(item.path==='/dashboard'?'Inicio':item.label)}</span></button>)}
       <button type="button" ref={mobileToggle} aria-controls="artico-sidebar" aria-expanded={mobileOpen} onClick={()=>setMobileOpen(v=>!v)}><Symbol name="menu"/><span>{t("Más")}</span></button>
     </nav>
     <OperationDialog operation="logout" open={logout} onCancel={()=>setLogout(false)} onConfirm={()=>{setLogout(false);onLogout()}}/>

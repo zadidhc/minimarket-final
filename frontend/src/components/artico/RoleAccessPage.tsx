@@ -22,7 +22,11 @@ const copy = {
   readonly:'Esta instalación comparte los roles entre negocios. La edición está bloqueada para no afectar a otra empresa.',
   literal:'El nombre y el estado del perfil no se cambian en este módulo.',
   section:'Autorizaciones del perfil', description:'Descripción del perfil', permissions:'Permisos del perfil', assigned:'Asignado',
-  absent:'No asignado', fixed:'Protegido o no aplicable al rol', review:'Revisar cambios', confirm:'Guardar permisos',
+  absent:'No asignado', locked:'Protegido', unavailable:'No disponible', readOnlyShort:'Solo lectura',
+  grantPending:'Se asignará al guardar', revokePending:'Se retirará al guardar', pending:'Hay cambios sin guardar. Revisa y confirma para aplicarlos.',
+  legend:'Los permisos protegidos se conservan. No se pueden activar permisos que no están disponibles para el perfil.',
+  noSave:'Edita una autorización o la descripción para revisar y guardar los cambios.',
+  review:'Revisar cambios', confirm:'Guardar permisos',
   summary:'El cambio se aplica a todas las cuentas del perfil. Si cambian sus permisos, es posible que deban volver a iniciar sesión.', yes:'Nuevos permisos', no:'Permisos retirados',
   editDescription:'También se guardará la descripción del perfil.', noGrants:'No cambia ningún permiso.',
   none:'No se encontraron perfiles.', saved:'Perfil actualizado.', load:'Consultando perfiles…', bad:'No se pudo completar la operación de perfiles.',
@@ -41,7 +45,11 @@ const copy = {
   readonly:'This installation shares roles across businesses. Editing is disabled to avoid affecting another business.',
   literal:'The profile name and status cannot be changed here.',
   section:'Profile authorizations', description:'Profile description', permissions:'Profile permissions', assigned:'Assigned',
-  absent:'Not assigned', fixed:'Protected or not applicable to this role', review:'Review changes', confirm:'Save permissions',
+  absent:'Not assigned', locked:'Protected', unavailable:'Not available', readOnlyShort:'Read only',
+  grantPending:'Will be assigned on save', revokePending:'Will be removed on save', pending:'There are unsaved changes. Review and confirm to apply them.',
+  legend:'Protected permissions are kept. Permissions that are unavailable for this profile cannot be enabled.',
+  noSave:'Change a permission or the description to review and save changes.',
+  review:'Review changes', confirm:'Save permissions',
   summary:'The change applies to all accounts with this profile. Users may need to sign in again if permissions change.', yes:'Permissions to grant', no:'Permissions to remove',
   editDescription:'The profile description will also be saved.', noGrants:'No permissions will change.',
   none:'No profiles found.', saved:'Profile updated.', load:'Loading profiles…', bad:'Could not complete the profile operation.',
@@ -71,6 +79,21 @@ const permissionLabels: Record<string,[string,string]> = {
  'sales:manage':['Gestionar clientes y ventas según el rol','Manage customers and sales within the role'],
  'cash:manage':['Abrir y cerrar turnos de caja','Open and close cash shifts'],
 };
+const permissionSections=[
+ {label:['Catálogo y existencias','Catalog and stock'],keys:['catalog:read','catalog:write','catalog:categories:write','inventory:read','inventory:write']},
+ {label:['Abastecimiento, ventas y caja','Procurement, sales and cash'],keys:['procurement:manage','sales:manage','cash:manage']},
+ {label:['Administración y reportes','Administration and reports'],keys:['organization:manage','users:manage','dashboard:view']},
+] as const;
+function permissionGroups(permissions:View['permissions'],locale:'es'|'en'){
+ const index=locale==='es'?0:1;
+ const byName=new Map(permissions.map(permission=>[permission.name,permission]));
+ const groups:{title:string;permissions:View['permissions']}[]=permissionSections.map(section=>({
+  title:section.label[index],permissions:section.keys.flatMap(key=>{const item=byName.get(key);byName.delete(key);return item?[item]:[];}),
+ }));
+ if(byName.size)groups.push({title:index===0?'Otros permisos':'Other permissions',permissions:[...byName.values()]});
+ return groups.filter(group=>group.permissions.length);
+}
+
 class RequestError extends Error {
  constructor(readonly code:string,readonly status:number){super(code);}
 }
@@ -128,6 +151,7 @@ export function RoleAccessPage(){
   finally{submitting.current=false;setSaving(false);setConfirm(false);}
  }
  const grants=new Set(draft?.grants??[]);
+ const savedGrants=new Set(profile?.grants??[]);
  const added=draft?.grants.filter(key=>!profile?.grants.includes(key))??[], revoked=profile?.grants.filter(key=>!grants.has(key))??[];
  return <>
   <Title title={l.title} text={l.intro}/>
@@ -149,19 +173,38 @@ export function RoleAccessPage(){
    <form className="artico-panel standard-form-surface role-access-form" id="role-permissions" onSubmit={revise} aria-busy={saving||loading}>
     <div><h2 tabIndex={-1} ref={heading}>{l.section}: {t(profile.name)}</h2><p>{l.literal}</p></div>
     <FormField id="role-profile-description" label={l.description}><input value={draft.description} maxLength={500} readOnly={!canEdit} disabled={saving||loading} onChange={e=>setDraft({...draft,description:e.target.value})}/></FormField>
-    <fieldset className="role-access-permissions"><legend>{l.permissions}</legend>
-     {view.permissions.map(p=>{
-      const editable=canEdit&&profile.editableGrants.includes(p.name);
-      return <div className="role-access-permission" key={p.name}>
-       {editable
-        ?<label className="role-access-grant"><input type="checkbox" checked={grants.has(p.name)} disabled={saving||loading}
-          onChange={e=>setDraft({...draft,grants:e.target.checked?[...draft.grants,p.name]:draft.grants.filter(x=>x!==p.name)})}/>
-          <span><strong>{label(p.name)}</strong><small>{p.name}</small></span></label>
-        :<div className="role-access-fixed"><span><strong>{label(p.name)}</strong><small>{p.name}</small></span>
-          <span>{grants.has(p.name)?l.assigned:l.absent}<small>{l.fixed}</small></span></div>}
-      </div>;
-     })}
+    <fieldset className="role-access-permissions" aria-describedby="role-access-legend">
+     <legend>{l.permissions}</legend>
+     <p id="role-access-legend" className="role-access-legend">{l.legend}</p>
+     {permissionGroups(view.permissions,locale).map(group=><section className="role-access-permission-group" key={group.title} aria-label={group.title}>
+      <h3>{group.title}</h3>
+      <ul>
+       {group.permissions.map(p=>{
+        const eligible=profile.editableGrants.includes(p.name);
+        const editable=canEdit&&eligible;
+        const assigned=grants.has(p.name), saved=savedGrants.has(p.name);
+        const id='role-grant-'+p.name;
+        const state=editable
+          ? assigned===saved ? (assigned?l.assigned:l.absent) : (assigned?l.grantPending:l.revokePending)
+          : eligible||!profile.editableProfile ? l.readOnlyShort : assigned?l.locked:l.unavailable;
+        const tone=editable&&assigned!==saved?'pending':editable&&assigned?'assigned':!editable&&assigned?'locked':'neutral';
+        return <li className="role-access-permission" key={p.name}>
+         <div className="role-access-permission-name">
+          {editable?<label className="role-access-permission-control" htmlFor={id}>
+           <input id={id} type="checkbox" aria-describedby={id+'-state'} checked={assigned} disabled={saving||loading||suspended}
+            onChange={e=>setDraft({...draft,grants:e.target.checked?[...draft.grants,p.name]:draft.grants.filter(x=>x!==p.name)})}/>
+           <span><strong>{label(p.name)}</strong><code aria-hidden="true">{p.name}</code></span>
+          </label>:<div><strong>{label(p.name)}</strong><code>{p.name}</code></div>}
+         </div>
+         <span className={'role-access-state '+tone} id={id+'-state'}>
+          {state}{!editable&&<small>{assigned?l.assigned:l.absent}</small>}
+         </span>
+        </li>;
+       })}
+      </ul>
+     </section>)}
     </fieldset>
+    {canEdit&&<p className={'role-access-save-hint'+(dirty?' dirty':'')} role="status">{dirty?l.pending:l.noSave}</p>}
     {canEdit&&<div className="standard-form-actions">
       {error==='ROLE_ACCESS_STALE'&&<ArticoButton disabled={saving||loading} onClick={()=>{setNotice(false);setReload(i=>i+1);}}>{l.reloadConflict}</ArticoButton>}
       <ArticoButton variant="primary" type="submit" disabled={!dirty||saving||loading||suspended||error==='ROLE_ACCESS_STALE'}>{l.review}</ArticoButton>

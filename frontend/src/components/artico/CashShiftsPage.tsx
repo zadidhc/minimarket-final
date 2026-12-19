@@ -5,6 +5,7 @@ import { authHeader, notifySessionExpired } from '../../auth/session';
 import { formatBusinessTimestamp, localDateLocale, t, useLocale } from '../../i18n';
 import { ConfirmDialog } from '../ui/ConfirmDialog';
 import { Title } from './Management';
+import { ArticoButton } from './Controls';
 import './CashShiftsPage.css';
 
 type Shift = {
@@ -161,12 +162,11 @@ export function CashShiftsPage({ navigate }: { navigate: (path: string) => void 
           <dl className="cash-shifts-totals">
             <div><dt>{t('Fecha de apertura')}</dt><dd>{formatBusinessTimestamp(active.openedAt)}</dd></div>
             <div><dt>{t('Efectivo inicial')}</dt><dd>{currency(active.openingCash)}</dd></div>
-            <div><dt>{t('Efectivo esperado')}</dt><dd>{currency(active.expectedCash)}</dd></div>
             <div><dt>{t('Ventas pendientes')}</dt><dd>{active.pendingSales}</dd></div>
           </dl>
           <div className="cash-shifts-actions">
-            <button type="button" className="artico-text-button" onClick={() => navigate('/ventas/nueva')}>{t('Ir al punto de venta')}</button>
-            <button type="button" className="artico-text-button" disabled={loading || saving} onClick={() => setRefresh(value => value + 1)}>{t('Actualizar arqueo')}</button>
+            <ArticoButton variant="secondary" icon="point_of_sale" onClick={() => navigate('/ventas/nueva')}>{t('Ir al punto de venta')}</ArticoButton>
+            <ArticoButton variant="secondary" icon="refresh" disabled={loading || saving} onClick={() => setRefresh(value => value + 1)}>{t('Actualizar arqueo')}</ArticoButton>
           </div>
         </> : <p>{t('Necesitas un turno abierto para registrar ventas.')}</p>}
         {last && <details className="cash-shifts-history">
@@ -201,17 +201,19 @@ export function CashShiftsPage({ navigate }: { navigate: (path: string) => void 
               <small id="cash-amount-hint">{t('Usa soles y hasta dos decimales.')}</small>
               {fieldError && <p id="cash-amount-error" role="alert">{t(fieldError)}</p>}
             </div>
-            {active && <dl className="cash-shifts-totals">
+            {active && <dl className="cash-shifts-totals cash-shifts-count">
+              <div><dt>{t('Efectivo esperado')}</dt><dd>{currency(active.expectedCash)}</dd></div>
+              <div><dt>{t('Efectivo contado')}</dt><dd>{currency(amount)}</dd></div>
               <div><dt>{t('Diferencia')}</dt><dd>{currency(difference)}</dd></div>
             </dl>}
             {Boolean(active?.pendingSales)&&<Feedback tone="warning" title="Ventas pendientes" detail="Completa o cancela las ventas pendientes antes de cerrar el turno."/>}
             {hasDifference&&<Feedback id="cash-count-difference" tone="error" announce="polite" title="No se puede cerrar el turno"
               detail={t('Hay una diferencia de {amount} entre el efectivo esperado y el contado. Revisa el arqueo antes de continuar.').replace('{amount}',currency(difference.replace(/^-/,'')))}/>}
-            <button className="artico-primary" type="submit" disabled={loading || saving || suspended || Boolean(loadError) || Boolean(active?.pendingSales) || hasDifference}>
+            <ArticoButton className="cash-shifts-submit" variant="primary" icon={active?'lock':'lock_open'} type="submit" disabled={loading || saving || suspended || Boolean(loadError) || Boolean(active?.pendingSales) || hasDifference}>
               {t(active ? 'Revisar cierre' : 'Revisar apertura')}
-            </button>
+            </ArticoButton>
           </form>}
-        {!active && !free.length && <button type="button" className="artico-text-button" disabled={loading || saving} onClick={() => setRefresh(value => value + 1)}>{t('Actualizar estado')}</button>}
+        {!active && !free.length && <ArticoButton variant="secondary" icon="refresh" disabled={loading || saving} onClick={() => setRefresh(value => value + 1)}>{t('Actualizar estado')}</ArticoButton>}
       </section>
     </div>}
     <ConfirmDialog open={review !== null} onCancel={() => setReview(null)} onConfirm={() => void confirm()} loading={saving}

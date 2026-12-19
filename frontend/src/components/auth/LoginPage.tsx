@@ -6,6 +6,7 @@ import {LanguagePicker} from '../artico/LanguagePicker';
 import {useFieldValidation} from '../artico/useFieldValidation';
 import { Symbol } from '../artico/ArticoShell';
 import type { Session } from '../../auth/session';
+import './login-password.css';
 
 interface LoginPageProps {
   notice?: string;
@@ -17,6 +18,18 @@ type FieldErrors = Partial<Record<FieldName, string>>;
 
 const INVALID_CREDENTIALS_HELP =
   'Usuario o contraseña incorrectos. Revisa las mayúsculas de la contraseña o pide tu usuario al administrador del minimarket.';
+
+function PasswordEye({visible}:{visible:boolean}) {
+  return <svg aria-hidden="true" focusable="false" width="22" height="22" viewBox="0 0 24 24"
+    fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+    {visible ? <>
+      <path d="M3 3l18 18M10.6 10.6a2 2 0 0 0 2.8 2.8M6.2 6.2C4.4 7.6 3 9.6 2 12c2 4.7 5.7 7 10 7 2 0 3.8-.5 5.4-1.6M10 5.2c.6-.1 1.3-.2 2-.2 4.3 0 8 2.3 10 7-.5 1.2-1.2 2.2-2 3.1"/>
+    </> : <>
+      <path d="M2 12c2-4.7 5.7-7 10-7s8 2.3 10 7c-2 4.7-5.7 7-10 7s-8-2.3-10-7z"/>
+      <circle cx="12" cy="12" r="2.8"/>
+    </>}
+  </svg>;
+}
 
 function validate(username: string, password: string): FieldErrors {
   const errors: FieldErrors = {};
@@ -60,6 +73,7 @@ export function LoginPage({ notice, onLogin }: LoginPageProps) {
       onLogin({ token: data.token, expiresAt: data.expiresAt, user: data.user });
     } catch (e) {
       setPassword('');
+      setShowPassword(false);
       validation.reset();
       setError(
         e instanceof TypeError
@@ -128,13 +142,14 @@ export function LoginPage({ notice, onLogin }: LoginPageProps) {
             />
             <button
               type="button"
-              className="btn-link password-toggle"
+              className="password-toggle login-password-toggle"
+              disabled={loading}
               onClick={() => setShowPassword((v) => !v)}
-              aria-pressed={showPassword}
               aria-controls="login-password"
               aria-label={t(showPassword ? 'Ocultar contraseña' : 'Mostrar contraseña')}
+              title={t(showPassword ? 'Ocultar contraseña' : 'Mostrar contraseña')}
             >
-              {t(showPassword ? 'Ocultar' : 'Mostrar')}
+              <PasswordEye visible={showPassword}/>
             </button>
           </div>
           }
