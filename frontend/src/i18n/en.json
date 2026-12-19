@@ -606,6 +606,8 @@
   "Ese usuario ya existe.": "That username already exists.",
   "No se puede retirar el último administrador activo del negocio.": "Cannot remove the business's last active administrator.",
   "No se puede desactivar el último administrador activo del negocio.": "Cannot deactivate the business's last active administrator.",
+  "Cuenta protegida": "Protected account",
+  "Cerrar": "Close",
   "No puedes desactivar tu propia cuenta. El negocio debe mantener al menos un administrador activo.": "You cannot deactivate your own account. The business must keep at least one active administrator.",
   "No puedes desactivar tu propia cuenta.": "You cannot deactivate your own account.",
   "No puedes quitar tu propio rol de administrador.": "You cannot remove your own administrator role.",

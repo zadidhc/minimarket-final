@@ -8,7 +8,7 @@ export interface ConfirmDialogProps {
   title: string;
   message: ReactNode;
   confirmLabel?: string;
-  cancelLabel?: string;
+  cancelLabel?: string | null;
   variant?: ConfirmDialogVariant;
   loading?: boolean;
   onConfirm: () => void;
@@ -32,6 +32,7 @@ export function ConfirmDialog({
 }: ConfirmDialogProps) {
   const dialogRef = useRef<HTMLDialogElement>(null);
   const cancelButtonRef = useRef<HTMLButtonElement>(null);
+  const confirmButtonRef = useRef<HTMLButtonElement>(null);
   const previousFocusRef = useRef<HTMLElement | null>(null);
   const titleId = useId();
   const messageId = useId();
@@ -49,7 +50,7 @@ export function ConfirmDialog({
         dialog.showModal();
       }
       const frame = requestAnimationFrame(() => {
-        cancelButtonRef.current?.focus();
+        (cancelButtonRef.current ?? confirmButtonRef.current)?.focus();
       });
       return () => cancelAnimationFrame(frame);
     }
@@ -113,7 +114,7 @@ export function ConfirmDialog({
           {typeof message==='string'?t(message):message}
         </div>
         <div className="confirm-dialog-actions">
-          <button
+          {cancelLabel !== null && <button
             ref={cancelButtonRef}
             type="button"
             className="btn-cancel confirm-dialog-cancel"
@@ -121,8 +122,9 @@ export function ConfirmDialog({
             onClick={onCancel}
           >
             {t(cancelLabel)}
-          </button>
+          </button>}
           <button
+            ref={confirmButtonRef}
             type="button"
             className={confirmClassName}
             disabled={loading}

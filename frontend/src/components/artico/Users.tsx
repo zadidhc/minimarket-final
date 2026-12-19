@@ -251,6 +251,8 @@ export function Users({ currentUser, branchId, onBranchChange }: { currentUser: 
     }
   }
 
+  const ownAccountPrompt = confirm?.id === currentUser.id;
+
   const columns = [
     { key: 'username', label: 'Usuario', render: (row: Record<string,unknown>) => <span className="code-text">{String(row.username)}</span> },
     { key: 'name', label: 'Nombre', render: (row: Record<string, unknown>) => <strong>{String(row.name)} {String(row.lastName)}</strong> },
@@ -258,14 +260,14 @@ export function Users({ currentUser, branchId, onBranchChange }: { currentUser: 
     { key: 'role', label: 'Rol', render: (row: Record<string, unknown>) => t(roleLabel(String(row.role))) },
     { key: 'status', label: 'Estado', render: (row: Record<string, unknown>) => {
       const user = row as UserRow;
-      return <StatusSwitch value={user.status} label={t('Estado de ' + user.username)} disabled={user.id === currentUser.id} onToggle={() => setConfirm(user)} />;
+      return <StatusSwitch value={user.status} label={t('Estado de ' + user.username)} disabled={saving} onToggle={() => setConfirm(user)} />;
     } },
     { key: 'createdBy', label: 'Registrado por' },
     { key: 'actions', label: 'Acciones', render: (row: Record<string, unknown>) => {
       const user = row as UserRow;
       return <div className="users-row-actions">
         <ArticoButton compact icon="edit" onClick={() => open(user)}>{t('Editar')}</ArticoButton>
-        <ArticoButton compact variant={user.status === 'ACTIVO' ? 'danger' : 'secondary'} icon={user.status === 'ACTIVO' ? 'person_off' : 'person_check'} disabled={user.id === currentUser.id} onClick={() => setConfirm(user)}>{t(user.status === 'ACTIVO' ? 'Desactivar' : 'Activar')}</ArticoButton>
+        <ArticoButton compact variant={user.status === 'ACTIVO' ? 'danger' : 'secondary'} icon={user.status === 'ACTIVO' ? 'person_off' : 'person_check'} disabled={saving} onClick={() => setConfirm(user)}>{t(user.status === 'ACTIVO' ? 'Desactivar' : 'Activar')}</ArticoButton>
       </div>;
     } },
   ];
@@ -273,9 +275,6 @@ export function Users({ currentUser, branchId, onBranchChange }: { currentUser: 
   return <section className="users-page">
     <Title title="Usuarios" text="Administra las cuentas, sucursales y roles del personal."
       action={<ArticoButton variant="primary" icon="person_add" disabled={loading || !options.branches.length || !options.roles.length} onClick={() => open()}>{t('Nuevo usuario')}</ArticoButton>} />
-    {rows.some(user => user.id === currentUser.id) && <p className="users-protection-note">
-      <Symbol name="info"/><span>{t('No puedes desactivar tu propia cuenta. El negocio debe mantener al menos un administrador activo.')}</span>
-    </p>}
     {notice && <div className="notice" role="status"><Symbol name="check_circle"/>{t(notice)}</div>}
     {(problem || optionsError) && <div className="alert" role="alert">{t(problem || optionsError)}{problem && !rows.length && <ArticoButton compact onClick={() => void load()}>{t('Reintentar')}</ArticoButton>}</div>}
     <ResponsiveFilters className="artico-filters users-filters" active={Boolean(filters.q || filters.branchId || filters.role || filters.status)}>
@@ -291,7 +290,7 @@ export function Users({ currentUser, branchId, onBranchChange }: { currentUser: 
           <div className="users-mobile-head"><strong>{user.name} {user.lastName}</strong></div>
           <p>@{user.username}</p><p>{user.branch} · {t(roleLabel(user.role))}</p>
           <small>{t('Registrado por')}: {user.createdBy || '—'}</small>
-          <div className="users-mobile-actions"><StatusSwitch value={user.status} label={t('Estado de ' + user.username)} disabled={user.id === currentUser.id} onToggle={() => setConfirm(user)}/><ArticoButton compact icon="edit" onClick={() => open(user)}>{t('Editar')}</ArticoButton><ArticoButton compact variant={user.status === 'ACTIVO' ? 'danger' : 'secondary'} icon={user.status === 'ACTIVO' ? 'person_off' : 'person_check'} disabled={user.id === currentUser.id} onClick={() => setConfirm(user)}>{t(user.status === 'ACTIVO' ? 'Desactivar' : 'Activar')}</ArticoButton></div>
+          <div className="users-mobile-actions"><StatusSwitch value={user.status} label={t('Estado de ' + user.username)} disabled={saving} onToggle={() => setConfirm(user)}/><ArticoButton compact icon="edit" onClick={() => open(user)}>{t('Editar')}</ArticoButton><ArticoButton compact variant={user.status === 'ACTIVO' ? 'danger' : 'secondary'} icon={user.status === 'ACTIVO' ? 'person_off' : 'person_check'} disabled={saving} onClick={() => setConfirm(user)}>{t(user.status === 'ACTIVO' ? 'Desactivar' : 'Activar')}</ArticoButton></div>
         </li>)}
       </ul>
     </>}
@@ -370,10 +369,10 @@ export function Users({ currentUser, branchId, onBranchChange }: { currentUser: 
         </form>
       </>}
     </dialog>
-    <ConfirmDialog open={Boolean(confirm)} title={t(confirm?.status === 'ACTIVO' ? '¿Desactivar usuario?' : '¿Activar usuario?')}
-      message={confirm ? <>{t('La cuenta de')} «{confirm.username}» {t(confirm.status === 'ACTIVO' ? 'quedará inactiva y se conservará su historial.' : 'podrá volver a iniciar sesión.')}</> : ''}
-      confirmLabel={t(confirm?.status === 'ACTIVO' ? 'Desactivar' : 'Activar')} cancelLabel={t('Cancelar')} variant={confirm?.status === 'ACTIVO' ? 'danger' : 'default'} loading={saving}
-      onCancel={() => setConfirm(null)} onConfirm={() => { if (confirm && confirm.id !== currentUser.id) void changeStatus(confirm); }} />
+    <ConfirmDialog open={Boolean(confirm)} title={t(ownAccountPrompt ? 'Cuenta protegida' : confirm?.status === 'ACTIVO' ? '¿Desactivar usuario?' : '¿Activar usuario?')}
+      message={ownAccountPrompt ? t('No puedes desactivar tu propia cuenta. El negocio debe mantener al menos un administrador activo.') : confirm ? <>{t('La cuenta de')} «{confirm.username}» {t(confirm.status === 'ACTIVO' ? 'quedará inactiva y se conservará su historial.' : 'podrá volver a iniciar sesión.')}</> : ''}
+      confirmLabel={t(ownAccountPrompt ? 'Cerrar' : confirm?.status === 'ACTIVO' ? 'Desactivar' : 'Activar')} cancelLabel={ownAccountPrompt ? null : t('Cancelar')} variant={ownAccountPrompt ? 'warning' : confirm?.status === 'ACTIVO' ? 'danger' : 'default'} loading={saving}
+      onCancel={() => setConfirm(null)} onConfirm={() => { if (ownAccountPrompt) setConfirm(null); else if (confirm && confirm.id !== currentUser.id) void changeStatus(confirm); }} />
     <ConfirmDialog open={discard} title={t('¿Descartar cambios?')} message={t('Se descartarán los cambios sin guardar del usuario.')}
       confirmLabel={t('Descartar')} cancelLabel={t('Cancelar')} variant="warning" onCancel={() => setDiscard(false)} onConfirm={() => { setDiscard(false); setDraft(null); }} />
   </section>;
