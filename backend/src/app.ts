@@ -13,6 +13,8 @@ import type { CatalogRepository } from './modules/catalog/application/ports/Cata
 import { catalogErrorHandler, createCatalogRouter } from './modules/catalog/infrastructure/http/catalogRoutes.js';
 import { HttpError, errorHandler, notFoundHandler } from './shared/http/error-handler.js';
 import { stockReceiptService } from './config/procurementContainer.js';
+import { supplierService } from './config/supplierContainer.js';
+import { createSupplierRouter, supplierErrorHandler } from './modules/procurement/infrastructure/http/supplierRoutes.js';
 import type { StockReceiptService } from './modules/procurement/application/use-cases/StockReceiptService.js';
 import { createStockReceiptRouter, stockReceiptErrorHandler } from './modules/procurement/infrastructure/http/stockReceiptRoutes.js';
 import { userAccountService } from './config/usersContainer.js';
@@ -44,10 +46,12 @@ export function createApp(repo?: CatalogRepository, auth?: AuthService, receipts
   }));
   // Recepción de mercadería (CU-04): listado, registro, detalle, confirmación y anulación.
   app.use('/api', createStockReceiptRouter(() => receipts ?? stockReceiptService()));
+  app.use('/api', createSupplierRouter(supplierService));
   app.use('/api', createUserAccountRouter(() => users ?? userAccountService()));
   app.use(authErrorHandler);
   app.use(userAccountErrorHandler);
   app.use(stockReceiptErrorHandler);
+  app.use(supplierErrorHandler);
   app.use(catalogErrorHandler);
   app.use(organizationErrorHandler);
   app.use(notFoundHandler);
