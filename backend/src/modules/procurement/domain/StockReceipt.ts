@@ -46,8 +46,13 @@ const isId = (value: unknown): value is string => typeof value === 'string' && /
 
 /** Comprueba que un número no tenga más decimales de los que admite su columna. */
 export function hasMaxDecimals(value: number, decimals: number): boolean {
-  const factor = 10 ** decimals;
-  return Math.abs(value * factor - Math.round(value * factor)) <= 1e-6;
+  return Number.isFinite(value) && Number(value.toFixed(decimals)) === value;
+}
+
+function decimal(raw: unknown): number {
+  if (typeof raw === 'number') return raw;
+  if (typeof raw === 'string' && /^[+-]?(?:\d+(?:\.\d+)?|\.\d+)$/.test(raw.trim())) return Number(raw);
+  return Number.NaN;
 }
 
 function optionalText(raw: unknown, label: string, max: number): string | null {
@@ -88,18 +93,21 @@ export function validateNewReceipt(raw: unknown): NewReceipt {
 
   const seen = new Set<string>();
   const items = data.items.map((line, index): NewReceiptItem => {
-    const row = (line ?? {}) as Record<string, unknown>;
     const position = `Línea ${index + 1}`;
+    if (!line || typeof line !== 'object' || Array.isArray(line)) {
+      throw new ReceiptError(`${position}: datos del producto inválidos.`);
+    }
+    const row = line as Record<string, unknown>;
     const productId = String(row.productId ?? '');
     if (!isId(productId)) throw new ReceiptError(`${position}: selecciona un producto.`);
     if (seen.has(productId)) throw new ReceiptError(`${position}: el producto ya está en la recepción; suma la cantidad en una sola línea.`);
     seen.add(productId);
 
-    const quantity = Number(row.quantity);
+    const quantity = decimal(row.quantity);
     if (!Number.isFinite(quantity) || quantity <= 0 || quantity > MAX_QUANTITY || !hasMaxDecimals(quantity, 3)) {
       throw new ReceiptError(`${position}: la cantidad debe ser mayor que 0, hasta ${MAX_QUANTITY} y con máximo 3 decimales.`);
     }
-    const unitCost = Number(row.unitCost);
+    const unitCost = decimal(row.unitCost);
     if (!Number.isFinite(unitCost) || unitCost < 0 || unitCost > MAX_UNIT_COST || !hasMaxDecimals(unitCost, 4)) {
       throw new ReceiptError(`${position}: el costo unitario debe estar entre 0 y ${MAX_UNIT_COST}, con máximo 4 decimales.`);
     }

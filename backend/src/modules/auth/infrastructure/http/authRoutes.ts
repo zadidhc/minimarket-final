@@ -19,9 +19,9 @@ export function currentAuthUser(res: Response): AuthUser {
 
 /** Middleware: exige un token válido y deja el usuario en res.locals.user. */
 export function requireAuth(service: AuthService): RequestHandler {
-  return (req, res, next) => {
+  return async (req, res, next) => {
     try {
-      res.locals.user = service.authenticate(bearerToken(req));
+      res.locals.user = await service.authenticateCurrent(bearerToken(req));
       next();
     } catch (error) {
       next(error);

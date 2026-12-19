@@ -17,10 +17,15 @@ export interface AuthUser {
   permissions: string[];
 }
 
-/** Datos que el puerto de persistencia entrega para validar credenciales. */
-export interface UserCredentials extends AuthUser {
+/** Estado vigente necesario para autorizar una sesión, sin contraseña. */
+export interface SessionIdentity extends AuthUser {
   status: string;
   roleStatus?: string;
+  branchStatus?: string;
+}
+
+/** Datos que el puerto de persistencia entrega para validar credenciales. */
+export interface UserCredentials extends SessionIdentity {
   passwordHash: string;
 }
 
