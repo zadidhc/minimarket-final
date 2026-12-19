@@ -53,11 +53,11 @@ test('workspace routes expose a visible, keyboard-operated layout in ES/EN', {sk
               assert.equal(await page.locator('html').getAttribute('lang'),lang);
               const busy=page.locator('#artico-content .loading-state');
               await busy.first().waitFor({state:'hidden'});
-              const headingContext=page.locator('.workspace-context');
-              await headingContext.waitFor();
               const isGlobalRegistry=['/proveedores','/clientes'].some(scope=>route===scope||route.startsWith(scope+'/'));
               const expected=isGlobalRegistry?'global':role!=='admin'?'assigned':['/dashboard','/reportes','/cajas','/usuarios'].includes(route)?'filter':'global';
-              assert.equal(await headingContext.getAttribute('data-context'),expected,role+' '+route+' context');
+              // Branch options come from the API. Do not assert against a read-only interim context.
+              const headingContext=page.locator('.workspace-context[data-context="'+expected+'"]');
+              await headingContext.waitFor({timeout:15000});
               assert.equal(await headingContext.getByRole('combobox').count(),expected==='filter'?1:0);
               if(route==='/productos'){
                 await page.getByRole('columnheader',{name:lang==='en'?'Internal code':'Código interno',exact:true}).waitFor();
