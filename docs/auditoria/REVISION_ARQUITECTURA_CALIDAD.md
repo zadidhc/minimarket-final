@@ -53,3 +53,195 @@ Tras cerrar la candidata: sincronizar **modelo entidad-relación/diccionario** (
 ### Nota de la candidata revisada
 
 La matriz principal describe `41e2fe0`. Las correcciones posteriores conservan las dependencias de dominio: el recuento en `377e9db` dio 77 archivos, 216 enlaces estáticos, nueve módulos y cero ciclos o imports de infraestructura en dominio. En `6c80cb4`, tras las pruebas aisladas de SaleService y TransferService, la cobertura pasó a 83,75 % en conjunto y 78,82 % en aplicación, con CustomerService y SupplierService aún sin pruebas aisladas. El ensayo de lecturas locales con 20 sesiones sólo sustenta parcialmente RNF-03/04. La sesión ahora se contrasta con el alcance vigente en cada solicitud protegida; **no** se agregó el vencimiento de 30 min por inactividad, ni una política de recuperación de respuesta incierta. No hubo cambios de DDL desde `41e2fe0`.
+
+## Anexo textual: decisiones de diseño sustentadas en código real
+
+Son fragmentos literales recuperados de Git. Los SHA fijan la versión de cada fragmento; todos pertenecen al historial preservado. La clasificación evita equiparar un mecanismo de persistencia o de composición con un patrón GoF.
+
+### Strategy — GoF, de comportamiento
+
+**Problema:** mostrar valores y fechas en castellano peruano o inglés, sin recalcular ventas ni sustituir la moneda del negocio. **Justificación:** la presentación cambia en ejecución; el servicio delega los formatos a un contrato en lugar de repetir condiciones en las pantallas. **Símbolos:** `SpanishPeruFormattingStrategy`, `EnglishUSFormattingStrategy`, `LocalizationService.setStrategy` y `formatCurrency`.
+
+**Ruta:** `frontend/src/i18n/LocaleFormattingStrategy.ts` (líneas 61–73) · **SHA:** `f95cb4aa75d4e15addc86d2b8da9fb1bae25cbda`.
+
+```ts
+export class SpanishPeruFormattingStrategy extends IntlFormattingStrategy {
+  readonly locale = 'es' as const;
+  readonly languageTag = 'es-PE';
+  readonly regionalTag = 'es-PE';
+  protected readonly currencyDisplay = 'symbol' as const;
+}
+export class EnglishUSFormattingStrategy extends IntlFormattingStrategy {
+  readonly locale = 'en' as const;
+  readonly languageTag = 'en';
+  readonly regionalTag = 'en-US';
+  // PEN explicitly identifies the business currency to English speakers.
+  protected readonly currencyDisplay = 'code' as const;
+}
+```
+
+**Ruta:** `frontend/src/i18n/LocaleFormattingStrategy.ts` (líneas 85–94) · **SHA:** `f95cb4aa75d4e15addc86d2b8da9fb1bae25cbda`.
+
+```ts
+export class LocalizationService {
+  private strategy: LocaleFormattingStrategy;
+  constructor(strategy: LocaleFormattingStrategy) { this.strategy = strategy; }
+  setStrategy(strategy: LocaleFormattingStrategy): void { this.strategy = strategy; }
+  get languageTag(): string { return this.strategy.languageTag; }
+  get regionalTag(): string { return this.strategy.regionalTag; }
+  formatCurrency(value: number, fractionDigits = 2): string { return this.strategy.formatCurrency(value, fractionDigits); }
+  formatReferenceCurrency(pen: number, penPerUsd: number, fractionDigits = 2): string {
+    return '≈ ' + this.strategy.formatCurrency(convertPenToUsd(pen, penPerUsd), fractionDigits, 'USD');
+  }
+```
+
+Las dos subclases establecen parámetros regionales para el formateo común con Intl. El contexto puede recibir otra estrategia con el mismo contrato. El cambio de formato no altera el valor de la venta; la conversión referencial a USD se marca como aproximada. Agregar un idioma requiere registrar la estrategia y añadir traducciones; no es configuración ilimitada.
+
+### Fábrica simple / registro de instancias — creacional, no Factory Method de GoF
+
+**Problema:** elegir de manera coherente la implementación de formato que corresponde al idioma seleccionado. **Justificación:** una sola tabla determina la correspondencia; los componentes no crean estrategias por separado. **Símbolo:** `LocaleStrategyFactory.create`.
+
+**Ruta:** `frontend/src/i18n/LocaleFormattingStrategy.ts` (líneas 75–83) · **SHA:** `f95cb4aa75d4e15addc86d2b8da9fb1bae25cbda`.
+
+```ts
+export class LocaleStrategyFactory {
+  private static readonly strategies: Record<Locale, LocaleFormattingStrategy> = {
+    es: new SpanishPeruFormattingStrategy(),
+    en: new EnglishUSFormattingStrategy(),
+  };
+  static create(locale: Locale): LocaleFormattingStrategy {
+    return this.strategies[locale];
+  }
+}
+```
+
+La operación estática selecciona una instancia ya creada del registro de locales. No hay una jerarquía de creadores que delegue la construcción a subclases, por lo que no se presenta como Factory Method ni como Abstract Factory.
+
+### Repository — patrón de persistencia, no GoF
+
+**Problema:** un caso de uso de catálogo necesita leer/guardar productos y categorías sin conocer SQL, Prisma ni la estructura en memoria. **Justificación:** el puerto usa tipos de dominio y la composición es responsable del adaptador. **Símbolos:** `CatalogRepository`, `PrismaCatalogRepository`, `MemoryCatalogRepository`, `catalogRepository`.
+
+**Ruta:** `backend/src/modules/catalog/application/ports/CatalogRepository.ts` (líneas 1–18) · **SHA:** `71ca87cf6b93a77851c0b4ec577414f565491b1a`.
+
+```ts
+import type { Category, CategoryInput } from '../../domain/Category.js';
+import type { ProductInput, ProductOutput, ProductStatus } from '../../domain/Product.js';
+export type ProductFilters = { q?:string; categoryId?:string; status?:string; page:number; pageSize:number };
+// PUERTO DE SALIDA: contrato de operaciones que deben implementar
+// tanto PrismaCatalogRepository como MemoryCatalogRepository.
+export interface CatalogRepository {
+  list(filters:ProductFilters):Promise<{items:ProductOutput[];total:number}>;
+  get(id:string):Promise<ProductOutput | null>;
+  categories():Promise<Category[]>;
+  getCategory(id:string):Promise<Category|null>;
+  createCategory(input:CategoryInput):Promise<Category>;
+  updateCategory(id:string,input:CategoryInput):Promise<Category>;
+  create(input:ProductInput):Promise<ProductOutput>;
+  update(id:string,input:ProductInput):Promise<ProductOutput>;
+  // Cambia ACTIVO/INACTIVO conservando el producto.
+  setStatus(id:string,status:ProductStatus):Promise<ProductOutput>;
+  delete(id:string):Promise<{id:string}>;
+}
+```
+
+**Ruta:** `backend/src/config/catalogContainer.ts` (líneas 13–18) · **SHA:** `f95cb4aa75d4e15addc86d2b8da9fb1bae25cbda`.
+
+```ts
+export function catalogRepository(): CatalogRepository {
+  if (instance) return instance;
+  const mode = persistenceMode();
+  if (mode === 'memory') return (instance = new MemoryCatalogRepository());
+  return (instance = new PrismaCatalogRepository(getPrismaClient()));
+}
+```
+
+El mismo caso de uso recibe el contrato y no el ORM. El contenedor elige el adaptador según el entorno. La variante en memoria permite pruebas de contrato, pero no reemplaza las pruebas de bloqueo, transacción o persistencia de PostgreSQL.
+
+### Adapter — GoF estructural y rol explícito de la arquitectura hexagonal
+
+**Problema:** PostgreSQL/Prisma ofrece una API concreta de transacción mientras la aplicación necesita un contexto opaco. HTTP, por su parte, entrega solicitudes, no llamadas de caso de uso. **Justificación:** traducir en el borde evita introducir Express o el cliente generado en el dominio. **Símbolos:** `PrismaTransactionManager.run`, `TransactionPort` y `createSaleRouter`.
+
+**Ruta:** `backend/src/shared/infrastructure/prisma/PrismaTransactionManager.ts` (líneas 23–29) · **SHA:** `f95cb4aa75d4e15addc86d2b8da9fb1bae25cbda`.
+
+```ts
+export class PrismaTransactionManager implements TransactionPort {
+  constructor(private readonly db: PrismaClient) {}
+
+  async run<T>(work: (tx: TransactionContext) => Promise<T>): Promise<T> {
+    return this.db.$transaction((tx) => work(tx));
+  }
+}
+```
+
+**Ruta:** `backend/src/modules/sales/infrastructure/http/saleRoutes.ts` (líneas 20–31) · **SHA:** `f95cb4aa75d4e15addc86d2b8da9fb1bae25cbda`.
+
+```ts
+    res.status(201).json(await getService().save(currentAuthUser(res), null, req.body));
+  });
+  router.put('/sales/:id', ...guard, async (req, res) => {
+    res.json(await getService().save(currentAuthUser(res), req.params.id, req.body));
+  });
+  router.post('/sales/:id/confirm', ...guard, async (req, res) => {
+    res.json(await getService().confirm(currentAuthUser(res), req.params.id, req.body));
+  });
+  router.post('/sales/:id/cancel', ...guard, async (req, res) => {
+    res.json(await getService().cancel(currentAuthUser(res), req.params.id));
+  });
+  return router;
+```
+
+El adaptador de salida transforma la operación del puerto en una transacción real y pasa el cliente transaccional a las implementaciones de persistencia. El adaptador de entrada entrega al caso de uso el actor, el identificador y el cuerpo; convierte el resultado en HTTP. No se afirma que cada adaptador del proyecto sea una implementación formal de toda la plantilla GoF.
+
+### SOLID y GRASP: decisiones observables y límites
+
+**DIP + Controller + Protected Variations.** `SaleService` recibe `SaleRepository` y `TransactionPort`; no crea Express ni Prisma. La ruta anterior es Controller (GRASP): recibe la operación del sistema; el caso de uso coordina el orden y decide si puede escribirse, y el repositorio materializa la operación. **Responsabilidades:** proteger turno, borrador y pago en la transacción; una consulta de la interfaz no confirma la venta.
+
+**Ruta:** `backend/src/modules/sales/application/use-cases/SaleService.ts` (líneas 5–6) · **SHA:** `f95cb4aa75d4e15addc86d2b8da9fb1bae25cbda`.
+
+```ts
+export class SaleService {
+  constructor(private readonly repo: SaleRepository, private readonly transaction: TransactionPort) {}
+```
+
+**Ruta:** `backend/src/modules/sales/application/use-cases/SaleService.ts` (líneas 30–43) · **SHA:** `f95cb4aa75d4e15addc86d2b8da9fb1bae25cbda`.
+
+```ts
+  confirm(actor: Actor, rawId: unknown, raw: unknown) {
+    const id = saleId(rawId);
+    const input = parseConfirm(raw);
+    return this.transaction.run(async tx => {
+      const shiftId = await this.repo.lockShift(actor, tx);
+      if (await this.repo.lockSale(shiftId, id, tx) !== 'PENDIENTE')
+        throw new SaleError('Solo se puede confirmar una venta pendiente.', 409);
+      const sale = (await this.repo.get(actor, id, tx))!;
+      validateReviewedItems(input, sale.items);
+      validatePaymentTotal(input, sale.total, sale.customer);
+      await this.repo.close(actor, sale, input, tx);
+      return (await this.repo.get(actor, id, tx))!;
+    });
+  }
+```
+
+**Information Expert / alta cohesión.** Dentro de esa secuencia, `validateReviewedItems` y `validatePaymentTotal` reciben las líneas leídas bajo el bloqueo y el total vigente, y el dominio `CashShift.ts` decide el descuadre con montos aplicados. El controlador no calcula ni la venta ni el vuelto. El adaptador de venta aún coordina varios detalles SQL por su transacción común: no es un ejemplo perfecto de una única responsabilidad técnica.
+
+**SRP / ISP.** El puerto siguiente solo conoce iniciar, actualizar y revocar actividad; no verifica contraseñas, no decide valores de inventario y no entrega información de usuario. `AuthService` compone ese contrato con repositorio de identidades, verificador de contraseña y emisor de tokens. El cambio de persistencia de sesiones no obliga al dominio de caja a importar el servidor HTTP.
+
+**Ruta:** `backend/src/modules/auth/application/ports/SessionActivityStore.ts` (líneas 1–9) · **SHA:** `4135a334a35f49ac29d8684a4402936d7b523967`.
+
+```ts
+/** Persistencia autoritativa de actividad. Nunca recibe un token portador. */
+export interface SessionActivityStore {
+  start(sessionId: string, userId: string, expiresAt: Date): Promise<void>;
+  /** Comprueba y actualiza el reloj de actividad como una sola operación; false nunca revive una sesión vencida. */
+  touch(sessionId: string, userId: string): Promise<boolean>;
+  revoke(sessionId: string, userId: string): Promise<void>;
+}
+
+export const SESSION_IDLE_MS = 30 * 60 * 1000;
+```
+
+**OCP.** El registro de estrategias es un punto de extensión para nuevos formatos; la jerarquía concreta no modifica los llamadores. Sin embargo, registrar un locale y sus mensajes aún modifica la composición y los catálogos de traducción. La sustitución de persistencia también exige que el adaptador satisfaga el mismo contrato y los escenarios de error.
+
+**LSP.** `MemoryCatalogRepository` y `PrismaCatalogRepository` comparten `CatalogRepository`, con pruebas específicas de contrato, caso de uso y PostgreSQL. Esto sustenta sustitución para operaciones contratadas, no equivalencia de durabilidad, concurrencia o rollback. En particular, los módulos transaccionales de operación requieren PostgreSQL y no simulan paridad en memoria.
+
+**Bajo acoplamiento y Protected Variations, con límites.** Los puertos aíslan el acceso concreto; los módulos aún comparten tablas e índices y algunos adaptadores de operación conservan SQL transversal para sostener la atomicidad. La dependencia orientada a autenticación y los contratos de entrada/salida tienen razones reales; no se añadieron clases o diagramas solo para contar patrones.
