@@ -1,0 +1,15 @@
+/* Catalog feedback and cart navigation belong to the preparation step only. */
+.sale-page .sale-product{display:block}
+.sale-product-main{display:flex;align-items:center;justify-content:space-between;gap:12px;min-width:0}
+.sale-product-actions{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.sale-page .sale-row-cart{inline-size:112px;justify-content:center;white-space:normal;overflow-wrap:anywhere}
+.sale-row-cart-empty{visibility:hidden}
+.sale-add-status{color:var(--artico-navy,#0f172a);font-size:.875rem;overflow-wrap:anywhere}
+.sale-add-status:not(:empty){margin-block-start:8px}
+.sale-add-warning{margin:8px 0 0;color:var(--artico-muted,#475569);font-size:.875rem}
+.sale-page .sale-cart-jump{min-block-size:44px}
+.sale-cart-heading{scroll-margin-block-start:96px}
+.sale-cart-heading:focus-visible{outline:2px solid #0369a1;outline-offset:4px}
+@media(max-width:540px){
+ .sale-product-main{flex-direction:column;align-items:stretch}
+}

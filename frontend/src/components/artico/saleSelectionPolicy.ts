@@ -11,12 +11,21 @@ export function effectivePriceCents(p:SaleCatalogProduct,now=Date.now()):number|
   if(!Number.isFinite(regular)||regular<=0||regular>9999.99||Math.abs(regular*100-Math.round(regular*100))>1e-6)return null;
   return Math.round((hasActivePromotion(p,now)?Number(p.promotionalPrice):regular)*100);
 }
+const CART_QUANTITY_MAX=99999;
+const MILLI_PER_UNIT=1000;
+export const CART_QUANTITY_MAX_MILLI=CART_QUANTITY_MAX*MILLI_PER_UNIT;
+
+/** A product added from the catalog and a cart increment follow the same quantity rule. */
+export function cartIncreaseBlockReason(milli:number|null):'invalid'|'limit'|null{
+  if(milli===null)return 'invalid';
+  return milli+MILLI_PER_UNIT>CART_QUANTITY_MAX_MILLI?'limit':null;
+}
 export function quantityMilli(text:string,unit:string):number|null{
   const clean=text.trim().replace(',','.');
   if(!/^\d{1,5}(\.\d{1,3})?$/.test(clean))return null;
   const amount=Number(clean);
-  if(!Number.isFinite(amount)||amount<=0||amount>99999||(unit==='NIU'&&!Number.isInteger(amount)))return null;
-  return Math.round(amount*1000);
+  if(!Number.isFinite(amount)||amount<=0||amount>CART_QUANTITY_MAX||(unit==='NIU'&&!Number.isInteger(amount)))return null;
+  return Math.round(amount*MILLI_PER_UNIT);
 }
 export function lineCents(priceCents:number,milli:number):number{
   return Math.floor((priceCents*milli+500)/1000);
@@ -34,17 +43,17 @@ export function cartReducer(state:CartState,action:CartAction):CartState{
    if(cents===null)return state;
    const current=state.items.find(i=>i.product.id===p.id);
    const currentMilli=current?quantityMilli(current.quantity,p.unitOfMeasure):0;
-   if(currentMilli===null||currentMilli+1000>99999000)return state;
-   const item:CartItem={product:p,quantity:quantityText(currentMilli+1000),cents,regularCents:Math.round(Number(p.salePrice)*100)};
+   if(currentMilli===null||cartIncreaseBlockReason(currentMilli))return state;
+   const item:CartItem={product:p,quantity:quantityText(currentMilli+MILLI_PER_UNIT),cents,regularCents:Math.round(Number(p.salePrice)*100)};
    return {...state,removed:state.removed?.item.product.id===p.id?null:state.removed,items:current?state.items.map(i=>i.product.id===p.id?item:i):[...state.items,item]};
   }
   case 'quantity':return {...state,items:state.items.map(i=>i.product.id===action.id?{...i,quantity:action.value}:i)};
   case 'step':return {...state,items:state.items.map(i=>{
    if(i.product.id!==action.id)return i;
    const milli=quantityMilli(i.quantity,i.product.unitOfMeasure);
-   if(milli===null)return i;
-   const next=milli+1000*action.delta;
-   return next>0&&next<=99999000?{...i,quantity:quantityText(next)}:i;
+   if(milli===null||(action.delta===1&&cartIncreaseBlockReason(milli)))return i;
+   const next=milli+MILLI_PER_UNIT*action.delta;
+   return next>0?{...i,quantity:quantityText(next)}:i;
   })};
   case 'remove': {
    const index=state.items.findIndex(i=>i.product.id===action.id);

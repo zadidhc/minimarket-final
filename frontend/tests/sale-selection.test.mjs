@@ -20,7 +20,7 @@ test('sale selection rounds each line in cents without binary currency accumulat
  assert.equal(lineCents(10,500),5);
 });
 
-import {cartReducer,cartSummary,initialCart,hasActivePromotion} from '../src/components/artico/saleSelectionPolicy.ts';
+import {cartReducer,cartSummary,cartIncreaseBlockReason,initialCart,hasActivePromotion} from '../src/components/artico/saleSelectionPolicy.ts';
 test('cart keeps rounded subtotal, real promotion savings and total consistent',()=>{
  const active={...p,promotionStartAt:'2000-01-01',promotionEndAt:'2099-01-01'};
  assert.equal(hasActivePromotion(active),true);
@@ -49,4 +49,22 @@ test('undo restores quantity, price and position, but never duplicates a re-adde
  assert.equal(cart.items.length,2);
  assert.equal(cart.items.filter(i=>i.product.id==='1').length,1);
  assert.deepEqual(cartReducer(cart,{type:'clear'}),initialCart);
+});
+
+test('catalog Add and cart plus share the same maximum and invalid-quantity rules',()=>{
+ const product={...p,unitOfMeasure:'LTR'};
+ let cart=cartReducer(initialCart,{type:'add',product});
+ assert.equal(cartIncreaseBlockReason(0),null);
+ assert.equal(cartIncreaseBlockReason(null),'invalid');
+ assert.equal(cartIncreaseBlockReason(quantityMilli('99998','LTR')),null);
+ assert.equal(cartIncreaseBlockReason(quantityMilli('99998,5','LTR')),'limit');
+ cart=cartReducer(cart,{type:'quantity',id:product.id,value:'99998'});
+ cart=cartReducer(cart,{type:'add',product});
+ assert.equal(cart.items[0].quantity,'99999');
+ assert.equal(cartIncreaseBlockReason(quantityMilli(cart.items[0].quantity,'LTR')),'limit');
+ assert.equal(cartReducer(cart,{type:'add',product}),cart);
+ assert.deepEqual(cartReducer(cart,{type:'step',id:product.id,delta:1}),cart);
+ cart=cartReducer(cart,{type:'quantity',id:product.id,value:'0'});
+ assert.equal(cartReducer(cart,{type:'add',product}),cart);
+ assert.deepEqual(cartReducer(cart,{type:'step',id:product.id,delta:1}),cart);
 });
