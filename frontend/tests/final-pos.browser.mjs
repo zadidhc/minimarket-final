@@ -17,6 +17,9 @@ try {
  await page.locator('button[type=submit]').click();
  await page.waitForURL('**/ventas/nueva');
  await page.goto(base+'/precios');
+ await button('Filtros').click();
+ await page.getByRole('searchbox',{name:'Buscar producto'}).fill('QA Producto');
+ await button('Ver resultados').click();
  const photographed=page.getByRole('row').filter({hasText:'REV-UI-001'});
  await photographed.locator('.product-stock--low').waitFor();
  await photographed.locator('img').evaluate(img=>img.decode());
@@ -36,6 +39,7 @@ try {
  await button('Ir al punto de venta').click();
  await heading('Punto de venta').waitFor();
  const catalog=page.locator('.sale-catalog');
+ await catalog.getByRole('searchbox',{name:'Buscar producto'}).fill('QA Producto');
  await catalog.locator('.product-stock--low').waitFor();
  assert.equal(await catalog.locator('.sale-stock-feedback').count(),0);
  await catalog.getByRole('button',{name:'Agregar: QA Producto por unidad',exact:true}).click();
