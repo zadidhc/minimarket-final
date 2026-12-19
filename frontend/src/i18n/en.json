@@ -1109,5 +1109,7 @@
   "Comprobando conexión…": "Checking connection…",
   "Comprobar conexión y resultado": "Check connection and outcome",
   "Administración": "Administration",
-  "El envío no está disponible. Revisa el estado de conexión y vuelve al formulario.": "Sending is unavailable. Check the connection status and return to the form."
+  "El envío no está disponible. Revisa el estado de conexión y vuelve al formulario.": "Sending is unavailable. Check the connection status and return to the form.",
+  "Consulta los productos del minimarket.": "Browse the minimarket products.",
+  "Los productos aparecerán cuando un administrador los registre.": "Products will appear once an administrator adds them."
 }

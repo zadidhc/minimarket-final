@@ -6,7 +6,7 @@ import {useBeforeUnload} from './components/ui/useBeforeUnload';
 import {t,formatNumber} from './i18n';
 import {useEffect,useRef,useState,type FormEvent,type ReactNode} from 'react';
 import {OperationDialog} from './components/ui/OperationDialog';
-import {ArticoButton,StatusSwitch,SearchField,StatusFilter,ResponsiveFilters} from './components/artico/Controls';
+import {ArticoButton,StatusBadge,StatusSwitch,SearchField,StatusFilter,ResponsiveFilters} from './components/artico/Controls';
 import {authHeader,notifySessionExpired,type SessionUser} from './auth/session';
 
 type Category={id:string;name:string};
@@ -87,6 +87,7 @@ function Icon({name,size=17}:{name:'search'|'plus'|'edit'|'archive'|'restore'|'a
  return <svg {...common}>{shapes[name]}</svg>;
 }
 export default function App({user,pathname,navigate,welcome=''}:{user:SessionUser;onLogout:()=>void;pathname:string;navigate:(path:string,replace?:boolean)=>void;welcome?:string}){
+ const canWrite=Boolean(user.permissions?.includes('catalog:write'));
  // Confirmación para cerrar sesión y para descartar formularios con cambios.
  const [confirmDiscard,setConfirmDiscard]=useState(false);
  const [cats,setCats]=useState<Category[]>([]);const [items,setItems]=useState<Product[]>([]);const [total,setTotal]=useState(0);
@@ -155,6 +156,7 @@ export default function App({user,pathname,navigate,welcome=''}:{user:SessionUse
 
  useEffect(()=>{heading.current?.focus()},[screen]);
  const edit=(p:Product|null)=>{
+  if(!canWrite)return;
   setError('');setFormError('');setMessage('');
   navigate(p?`/productos/editar/${encodeURIComponent(p.id)}`:'/productos/nuevo');
   window.scrollTo(0,0);
@@ -171,15 +173,15 @@ export default function App({user,pathname,navigate,welcome=''}:{user:SessionUse
   leaveForm();
  };
  const save=async(e:FormEvent<HTMLFormElement>)=>{
-  e.preventDefault();if(saving)return;if(!fieldValidation.check())return
+  e.preventDefault();if(!canWrite||saving)return;if(!fieldValidation.check())return
   setSaving(true);setFormError('');const promoPrice=promo?Number(form.promotionalPrice):null;
   const payload={...form,name:form.name.trim(),salePrice:Number(form.salePrice),promotionalPrice:promoPrice,promotionStartAt:promo?new Date(form.promotionStartAt).toISOString():null,promotionEndAt:promo?new Date(form.promotionEndAt).toISOString():null};
   try{const result=await api<Product>(editing?`/products/${editing.id}`:'/products',{method:editing?'PUT':'POST',body:JSON.stringify(payload)});setFormError('');removeDraft(user.id,pathname);navigate('/productos');setPage(1);setMessage(`Producto «${result.name}» (${result.code}) ${editing?'actualizado':'registrado'} correctamente.`);load();window.scrollTo(0,0)}
   catch(e){setFormError(e instanceof Error?e.message:'No se pudo guardar el producto. Tus datos se conservaron.');requestAnimationFrame(()=>formErrorRef.current?.focus())}finally{setSaving(false)}
  };
- const changeStatus=(p:Product)=>{if(!disabling&&!loading)setConfirmDisable(p)};
+ const changeStatus=(p:Product)=>{if(canWrite&&!disabling&&!loading)setConfirmDisable(p)};
  const confirmDisableProduct=async()=>{
-  if(!confirmDisable||disabling)return;
+  if(!canWrite||!confirmDisable||disabling)return;
   const target=confirmDisable,next=target.status==='ACTIVO'?'INACTIVO':'ACTIVO';
   setDisabling(true);setError('');setMessage('');
   try{await api(`/products/${target.id}/status`,{method:'PATCH',body:JSON.stringify({status:next})});setItems(old=>old.map(item=>item.id===target.id?{...item,status:next}:item));setMessage(next==='ACTIVO'?'Producto activado correctamente.':'Producto desactivado correctamente.');load()}
@@ -187,12 +189,13 @@ export default function App({user,pathname,navigate,welcome=''}:{user:SessionUse
   finally{setConfirmDisable(null);setDisabling(false)}
  };
  const requestDelete=(p:Product)=>{
+  if(!canWrite)return;
   setError('');setMessage('');
   if(p.status==='ACTIVO'){setDeleteProblem('Desactiva el producto desde Estado antes de eliminarlo.');return}
   setDeleteTarget(p);
  };
  const deleteProduct=async()=>{
-  if(!deleteTarget||disabling)return;
+  if(!canWrite||!deleteTarget||disabling)return;
   setDisabling(true);
   try{await api(`/products/${deleteTarget.id}`,{method:'DELETE'});setMessage('Producto eliminado correctamente.');if(items.length===1&&page>1)setPage(page-1);load()}
   catch(e){setDeleteProblem(e instanceof Error?e.message:'No se pudo eliminar el producto.')}
@@ -200,19 +203,18 @@ export default function App({user,pathname,navigate,welcome=''}:{user:SessionUse
  };
  const filterReset=()=>{setQuery('');setSearchTerm('');setCat('');setStatus('ACTIVO');setPage(1)};
  const buttonActions=(p:Product)=> <div className="table-actions"><ArticoButton compact variant="secondary" icon="edit" onClick={()=>edit(p)} aria-label={t(`Editar ${p.name}`)}>{t("Editar")}</ArticoButton><ArticoButton compact variant="danger" icon="delete" disabled={disabling||loading} onClick={()=>requestDelete(p)} aria-label={t("Eliminar")+' '+p.name}>{t("Eliminar")}</ArticoButton></div>;
- const productStatus=(p:Product)=><StatusSwitch value={p.status} label={`Estado de ${p.name}`} onToggle={()=>changeStatus(p)} disabled={disabling||loading}/>;
+ const productStatus=(p:Product)=>canWrite?<StatusSwitch value={p.status} label={`Estado de ${p.name}`} onToggle={()=>changeStatus(p)} disabled={disabling||loading}/>:<StatusBadge value={p.status}/>;
  return <>
-  <a href="#contenido" className="skip">{t("Saltar al contenido")}</a>
   <div id="contenido" className={'container main-content'+(screen==='list'?' catalog-page':'')} tabIndex={-1}>
    {message&&<div className="notice" role="status"><span><Icon name="check"/> {t(message)}</span><button type="button" className="btn-close" onClick={()=>setMessage('')} aria-label={t("Cerrar mensaje")}><Icon name="x"/></button></div>}
    {error&&<div className="alert" role="alert"><span><Icon name="info"/> {t(error)}</span><button type="button" className="btn-close" onClick={()=>setError('')} aria-label={t("Cerrar error")}><Icon name="x"/></button></div>}
    {screen==='list'?<>
-    <div className="top"><div><p className="eyebrow">{t("Gestión de catálogo")}</p><h1 ref={heading} tabIndex={-1}>{t("Productos")}</h1><p className="subtitle">{t("Consulta y administra los productos del minimarket.")}</p></div><ArticoButton variant="primary" className="btn-add" icon="add" onClick={()=>edit(null)}>{t("Nuevo producto")}</ArticoButton></div>
+    <div className="top"><div><p className="eyebrow">{t("Gestión de catálogo")}</p><h1 ref={heading} tabIndex={-1}>{t("Productos")}</h1><p className="subtitle">{t(canWrite?"Consulta y administra los productos del minimarket.":"Consulta los productos del minimarket.")}</p></div>{canWrite&&<ArticoButton variant="primary" className="btn-add" icon="add" onClick={()=>edit(null)}>{t("Nuevo producto")}</ArticoButton>}</div>
     <ResponsiveFilters className="filters" active={!!(query||cat||status!=='ACTIVO')}><SearchField id="search" label="Buscar producto" value={query} onChange={v=>{setQuery(v);setPage(1)}} placeholder="Nombre, código interno o código de barras"/><div className="filter-group"><label htmlFor="category-filter">{t("Categoría")}</label><select id="category-filter" value={cat} onChange={e=>{setCat(e.target.value);setPage(1)}}><option value="">{t("Todas las categorías")}</option>{cats.map(c=><option value={c.id} key={c.id}>{c.name}</option>)}</select></div><StatusFilter value={status} onChange={v=>{setStatus(v);setPage(1)}} options={[[ 'TODOS','Todos'],['ACTIVO','Activos'],['INACTIVO','Inactivos']]}/></ResponsiveFilters>
     <div className="result-row"><p className="result" aria-live="polite">{loading?t('Cargando productos…'):`${formatNumber(total)} ${t(total===1?'producto encontrado':'productos encontrados')}`}</p>{(query||cat||status!=='ACTIVO')&&<button className="btn-link" onClick={filterReset}>{t("Limpiar filtros")}</button>}</div>
-    {loading?<div className="loading-state" role="status">{t("Cargando catálogo…")}</div>:items.length===0?<div className="empty"><Icon name="search" size={28}/><h2>{t(query||cat||status!=='ACTIVO'?'Sin resultados para estos filtros':'Aún no hay productos registrados')}</h2><p>{t(query||cat||status!=='ACTIVO'?'Prueba con otros términos o limpia los filtros.':'Registra el primer producto para comenzar.')}</p>{query||cat||status!=='ACTIVO'?<button onClick={filterReset} className="btn-edit">{t("Limpiar filtros")}</button>:<button onClick={()=>edit(null)} className="primary"><Icon name="plus"/> {t("Registrar producto")}</button>}</div>:<>
-     <div className="table-view"><table><caption className="sr-only">{t("Listado de productos del minimarket")}</caption><thead><tr><th scope="col">{t("Código interno")}</th><th scope="col">{t("Producto")}</th><th scope="col">{t("Categoría")}</th><th scope="col" className="numeric">{t("Precio")}</th><th scope="col">{t("Estado")}</th><th scope="col">{t("Acciones")}</th></tr></thead><tbody>{items.map(p=><tr key={p.id}><td className="code-text">{p.code}</td><td><ProductIdentity product={p}/></td><td>{p.categoryName}</td><td className="numeric"><ProductPrice product={p}/></td><td>{productStatus(p)}</td><td>{buttonActions(p)}</td></tr>)}</tbody></table></div>
-     <ul className="cards">{items.map(p=><li className="card" key={p.id}><div className="card-identity">{p.imageUrl&&<ProductPhoto key={p.imageUrl} url={p.imageUrl} name={p.name}/>}<div className="card-identity-text"><div className="card-title"><strong>{p.name}</strong>{productStatus(p)}</div><ProductIdentifiers code={p.code} barcode={p.barcode}/><div className="muted">{t('Categoría')}: {p.categoryName}</div></div></div><div className="card-price"><ProductPrice product={p}/></div>{buttonActions(p)}</li>)}</ul>
+    {loading?<div className="loading-state" role="status">{t("Cargando catálogo…")}</div>:items.length===0?<div className="empty"><Icon name="search" size={28}/><h2>{t(query||cat||status!=='ACTIVO'?'Sin resultados para estos filtros':'Aún no hay productos registrados')}</h2><p>{t(query||cat||status!=='ACTIVO'?'Prueba con otros términos o limpia los filtros.':canWrite?'Registra el primer producto para comenzar.':'Los productos aparecerán cuando un administrador los registre.')}</p>{query||cat||status!=='ACTIVO'?<button onClick={filterReset} className="btn-edit">{t("Limpiar filtros")}</button>:canWrite?<button onClick={()=>edit(null)} className="primary"><Icon name="plus"/> {t("Registrar producto")}</button>:null}</div>:<>
+     <div className="table-view"><table><caption className="sr-only">{t("Listado de productos del minimarket")}</caption><thead><tr><th scope="col">{t("Código interno")}</th><th scope="col">{t("Producto")}</th><th scope="col">{t("Categoría")}</th><th scope="col" className="numeric">{t("Precio")}</th><th scope="col">{t("Estado")}</th>{canWrite&&<th scope="col">{t("Acciones")}</th>}</tr></thead><tbody>{items.map(p=><tr key={p.id}><td className="code-text">{p.code}</td><td><ProductIdentity product={p}/></td><td>{p.categoryName}</td><td className="numeric"><ProductPrice product={p}/></td><td>{productStatus(p)}</td>{canWrite&&<td>{buttonActions(p)}</td>}</tr>)}</tbody></table></div>
+     <ul className="cards">{items.map(p=><li className="card" key={p.id}><div className="card-identity">{p.imageUrl&&<ProductPhoto key={p.imageUrl} url={p.imageUrl} name={p.name}/>}<div className="card-identity-text"><div className="card-title"><strong>{p.name}</strong>{productStatus(p)}</div><ProductIdentifiers code={p.code} barcode={p.barcode}/><div className="muted">{t('Categoría')}: {p.categoryName}</div></div></div><div className="card-price"><ProductPrice product={p}/></div>{canWrite&&buttonActions(p)}</li>)}</ul>
     </>}
     {!loading&&pages>1&&<nav className="pagination" aria-label={t("Paginación de productos")}><button className="page-btn" disabled={page<=1} onClick={()=>setPage(x=>x-1)}><Icon name="arrow-left"/> {t("Anterior")}</button><span>{t("Página")} <strong>{page}</strong> {t("de")} <strong>{pages}</strong></span><button className="page-btn" disabled={page>=pages} onClick={()=>setPage(x=>x+1)}>{t("Siguiente")} <Icon name="arrow-right"/></button></nav>}
     {!loading&&pages===1&&total>0&&<p className="single-page" aria-live="polite">{t("Todos los resultados se muestran en esta página.")}</p>}

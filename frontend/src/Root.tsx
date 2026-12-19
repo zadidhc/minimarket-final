@@ -38,7 +38,7 @@ const isAllowed=(user:SessionUser,path:string)=>{
     || (offers('/proveedores')&&isSupplierPath(path))
     || (offers('/clientes')&&isCustomerPath(path))
     || (offers('/categorias')&&isCategoryPath(path))
-    || (offers('/productos')&&isProductPath(path))
+    || (offers('/productos')&&isProductPath(path)&&Boolean(user.permissions?.includes('catalog:write')))
     || (offers('/usuarios')&&isUserPath(path))
     || (offers('/sucursales')&&isBranchPath(path))
     || (offers('/entradas')&&isReceiptPath(path))
