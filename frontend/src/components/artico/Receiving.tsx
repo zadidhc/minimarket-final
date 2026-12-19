@@ -8,6 +8,7 @@ import {ArticoButton,StatusBadge, SearchField, ResponsiveFilters } from './Contr
 import {Symbol} from './ArticoShell';
 import {OperationDialog} from '../ui/OperationDialog';
 import {Title,readApi} from './Management';
+import {ProductIdentifiers} from './ProductPresentation';
 import {EntryScrollTable} from './EntryScrollTable';
 import './receiving.css';
 
@@ -86,7 +87,7 @@ function SummaryCard({items}:{items:{label:string;value:ReactNode;big?:boolean}[
 }
 const docText=(r:{documentType:string|null;documentNumber:string|null})=>r.documentNumber?<span className="entry-mono">{r.documentNumber}</span>:<span>{t("Sin documento")}</span>;
 const BatchCell=({code,expirationDate}:{code:string|null;expirationDate:string|null})=>code?<div className="entry-batch-summary"><strong>{code}</strong><small className="entry-muted">{formatCalendarDate(expirationDate)}</small></div>:<span className="entry-muted">{t("No aplica")}</span>;
-const ProductCell=({name,code}:{name:string;code:string})=><><strong>{name}</strong><small className="entry-mono entry-code">{code}</small></>;
+const ProductCell=({name,code}:{name:string;code:string})=><><strong>{name}</strong><ProductIdentifiers code={code}/></>;
 
 /* ---------------------------- Listado (Figura 43) ---------------------------- */
 function EntryList({navigate,flash,clearFlash}:{navigate:(p:string,n?:string)=>void;flash:string;clearFlash:()=>void}){

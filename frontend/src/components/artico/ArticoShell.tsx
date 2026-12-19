@@ -5,6 +5,8 @@ import {CurrencyReference} from './CurrencyReference';
 import type { SessionUser } from '../../auth/session';
 import { OperationDialog } from '../ui/OperationDialog';
 
+import {WorkspaceContext,type WorkspaceContextValue} from './WorkspaceContext';
+
 export function Symbol({name}: {name:string}) {
   return <span className="material-symbols-outlined" aria-hidden="true">{name}</span>;
 }
@@ -31,8 +33,8 @@ export function navFor(role:string):NavItem[]{
   return [{path:'/precios',label:'Consulta de precios',icon:'search'}];
 }
 export const roleLabel=(role:string)=>({ADMINISTRADOR:'Administrador',ALMACENERO:'Almacenero',CAJERO:'Cajero',SUPERVISOR:'Supervisor'}[role.toUpperCase()]||role);
-export function ArticoShell({user,path,navigate,onLogout,children,branchControl,business}:{
-  user:SessionUser;path:string;navigate:(path:string)=>void;onLogout:()=>void;children:ReactNode;branchControl?:ReactNode;business?:{trade_name:string;logo_url:string|null}|null
+export function ArticoShell({user,path,navigate,onLogout,children,context,business}:{
+  user:SessionUser;path:string;navigate:(path:string)=>void;onLogout:()=>void;children:ReactNode;context:WorkspaceContextValue;business?:{trade_name:string;logo_url:string|null}|null
 }){
   const [logoFailed,setLogoFailed]=useState(false);
   useEffect(()=>setLogoFailed(false),[business?.logo_url]);
@@ -84,7 +86,7 @@ export function ArticoShell({user,path,navigate,onLogout,children,branchControl,
     <div className="artico-main" inert={mobileOpen}>
       <header className="artico-topbar">
         <button type="button" className="artico-mobile-home" onClick={()=>navigate(nav[0].path)} aria-label={t("Inicio")} title={business?.trade_name||"Minimarket Ártico"}>{business?.logo_url&&!logoFailed?<img src={business.logo_url} alt="" onError={()=>setLogoFailed(true)}/>:<Symbol name="storefront"/>}</button>
-        <div className="artico-mobile-brand">{business?.logo_url&&!logoFailed?<img src={business.logo_url} alt="" onError={()=>setLogoFailed(true)}/>:<Symbol name="storefront"/>}<strong>{business?.trade_name||"Minimarket Ártico"}</strong></div><div className="artico-location"><Symbol name="location_on"/><span className="location-label">{t("Sucursal:")}</span>{branchControl||<strong>{user.branchName||t('Asignada')}</strong>}</div>
+        <div className="artico-mobile-brand">{business?.logo_url&&!logoFailed?<img src={business.logo_url} alt="" onError={()=>setLogoFailed(true)}/>:<Symbol name="storefront"/>}<strong>{business?.trade_name||"Minimarket Ártico"}</strong></div><WorkspaceContext context={context}/>
         <div className="artico-topright"><LanguagePicker/><span className="artico-divider"/><span className="artico-avatar">{initials}</span><div className="artico-top-user"><strong>{user.fullName}</strong><small>{t(roleLabel(user.role))}</small></div><button className="artico-icon-button artico-desktop-exit" type="button" onClick={()=>setLogout(true)} title={t("Cerrar sesión")} aria-label={t("Cerrar sesión")}><Symbol name="logout"/></button><button className="artico-mobile-profile" type="button" onClick={()=>setLogout(true)} aria-label={initials+" — "+user.fullName+" — "+t("Cerrar sesión")}>{initials}</button></div>
       </header>
       <main className="artico-content" id="artico-content" ref={mainRef} tabIndex={-1}>{['/dashboard','/productos','/almacen','/inventario','/ventas/nueva','/precios','/reportes'].includes(path)||path.startsWith('/precios/detalle/')||path.startsWith('/inventario/detalle/')?<CurrencyReference/>:null}{children}</main>
