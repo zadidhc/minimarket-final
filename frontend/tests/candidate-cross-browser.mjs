@@ -237,6 +237,8 @@ test('candidata operativa: flujos de cinco módulos en ES/EN y cinco tamaños', 
     await filter.fill(product.name);
     await key(page,l.apply);
     await page.locator('#operational-report-results').waitFor();
+    const singular=locale==='es'?'1 registro en esta página':'1 record on this page';
+    await page.locator('.report-paging [role=status]').filter({hasText:singular}).waitFor();
     let layoutFailure;
     try { await scope(page,locale+' report results'); } catch(error){ layoutFailure=error; }
     for(const [control,suffix,magic] of [[l.pdf,'.pdf','25504446'],[l.xlsx,'.xlsx','504b0304']]){

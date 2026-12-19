@@ -2,7 +2,7 @@ import {Feedback} from '../ui/Feedback';
 import {apiFetch} from '../../network/browserConnection';
 import {useEffect,useMemo,useState,type FormEvent} from 'react';
 import {authHeader,notifySessionExpired} from '../../auth/session';
-import {t,useLocale,formatNumber} from '../../i18n';
+import {t,useLocale,formatNumber,formatCount} from '../../i18n';
 import {FormField} from '../ui/FormComponents';
 import {ArticoButton,StatusBadge} from './Controls';
 import {EntryScrollTable} from './EntryScrollTable';
@@ -140,7 +140,7 @@ export function ReportsPage({branch}:{branch:string}){
    </li>)}</ul>
    <div className="report-actions report-paging">
     <ArticoButton disabled={activePage<=1} onClick={()=>updatePage(activePage-1)}>{t('Anterior')}</ArticoButton>
-    <span role="status">{t('Página')} {formatNumber(activePage)} · {t('{count} registros en esta página').replace('{count}',formatNumber(rows.length))}</span>
+    <span role="status">{t('Página')} {formatNumber(activePage)} · {formatCount(rows.length,'registro en esta página','registros en esta página')}</span>
     <ArticoButton disabled={!current.data?.hasMore} onClick={()=>updatePage(activePage+1)}>{t('Siguiente')}</ArticoButton>
    </div>
   </>:<p className="artico-panel artico-empty" role="status">{t('Sin registros para esta consulta.')}</p>}
