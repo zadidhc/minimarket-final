@@ -22,25 +22,33 @@ export const adminNav:NavItem[]=[
   {path:'/reportes',label:'Reportes',icon:'bar_chart'},
 ];
 export function navFor(role:string,permissions:readonly string[]=[]):NavItem[]{
-  const suppliers:NavItem[] = permissions.includes('procurement:manage')?[{path:'/proveedores',label:'Proveedores',icon:'local_shipping'}]:[];
-  const transfers:NavItem[] = permissions.includes('inventory:read')?[{path:'/transferencias',label:'Transferencias',icon:'swap_horiz'}]:[];
-  const customers:NavItem[] = permissions.includes('sales:manage')?[{path:'/clientes',label:'Clientes',icon:'person_search'}]:[];
-  const shifts:NavItem[] = permissions.includes('cash:manage')?[{path:'/turnos-caja',label:'Turno de caja',icon:'point_of_sale'}]:[];
-  if(role==='ADMINISTRADOR')return [...adminNav,...suppliers,...transfers,...customers];
-  if(role==='ALMACENERO')return [
-    {path:'/almacen',label:'Inicio de almacén',icon:'dashboard'},
-    {path:'/inventario',label:'Existencias',icon:'inventory'},
-    {path:'/entradas',label:'Entradas de mercadería',icon:'move_to_inbox'},
-    {path:'/precios',label:'Catálogo de productos',icon:'inventory_2'},
-    ...suppliers,...transfers,
-  ];
-  if(role==='CAJERO')return [
-    {path:'/ventas/nueva',label:'Punto de venta',icon:'point_of_sale'},
+  const granted=(...list:string[])=>list.every(p=>permissions.includes(p));
+  const suppliers:NavItem[] = granted('procurement:manage')?[{path:'/proveedores',label:'Proveedores',icon:'local_shipping'}]:[];
+  const transfers:NavItem[] = granted('inventory:read')?[{path:'/transferencias',label:'Transferencias',icon:'swap_horiz'}]:[];
+  const customers:NavItem[] = granted('sales:manage')?[{path:'/clientes',label:'Clientes',icon:'person_search'}]:[];
+  const categories:NavItem[] = granted('catalog:read','catalog:categories:write')?[{path:'/categorias',label:'Categorías',icon:'category'}]:[];
+  const inventory:NavItem[] = granted('inventory:read')?[{path:'/inventario',label:'Existencias',icon:'inventory'}]:[];
+  const shifts:NavItem[] = granted('cash:manage')?[{path:'/turnos-caja',label:'Turno de caja',icon:'point_of_sale'}]:[];
+  const fallback:NavItem[] = [{path:'/sin-acceso',label:'Sin acceso operativo',icon:'info'}];
+  const limit=(items:NavItem[])=>items.length?items:fallback;
+  if(role==='ADMINISTRADOR'){
+    const rights:Record<string,string>={'/dashboard':'dashboard:view','/productos':'catalog:read','/usuarios':'users:manage','/roles':'users:manage','/sucursales':'organization:manage','/negocio':'organization:manage','/cajas':'organization:manage','/reportes':'dashboard:view'};
+    return limit([...adminNav.filter(item=>granted(rights[item.path])),...categories,...inventory,...suppliers,...transfers,...customers]);
+  }
+  if(role==='ALMACENERO')return limit([
+    ...(granted('inventory:read','procurement:manage','catalog:read')?[{path:'/almacen',label:'Inicio de almacén',icon:'dashboard'}]:[]),
+    ...inventory,
+    ...(granted('procurement:manage')?[{path:'/entradas',label:'Entradas de mercadería',icon:'move_to_inbox'}]:[]),
+    ...(granted('catalog:read')?[{path:'/precios',label:'Catálogo de productos',icon:'inventory_2'}]:[]),
+    ...categories,...suppliers,...transfers,
+  ]);
+  if(role==='CAJERO')return limit([
+    ...(granted('sales:manage')?[{path:'/ventas/nueva',label:'Punto de venta',icon:'point_of_sale'}]:[]),
     ...shifts,
-    {path:'/precios',label:'Consulta de precios',icon:'search'},
+    ...(granted('catalog:read')?[{path:'/precios',label:'Consulta de precios',icon:'search'}]:[]),
     ...customers,
-  ];
-  return [{path:'/precios',label:'Consulta de precios',icon:'search'}];
+  ]);
+  return fallback;
 }
 export const roleLabel=(role:string)=>({ADMINISTRADOR:'Administrador',ALMACENERO:'Almacenero',CAJERO:'Cajero',SUPERVISOR:'Supervisor'}[role.toUpperCase()]||role);
 export function ArticoShell({user,path,navigate,onLogout,children,context,business}:{
@@ -75,7 +83,7 @@ export function ArticoShell({user,path,navigate,onLogout,children,context,busine
   const nav=navFor(user.role,user.permissions);
   const quickNav=user.role==='ADMINISTRADOR'?nav.filter(item=>['/dashboard','/productos','/usuarios','/reportes'].includes(item.path)):user.role==='ALMACENERO'?nav.filter(item=>['/almacen','/inventario','/entradas'].includes(item.path)):nav.filter(item=>item.path!=='/clientes');
   useEffect(()=>{if(mobileOpen)document.querySelector<HTMLButtonElement>('#artico-sidebar .artico-mobile-close')?.focus()},[mobileOpen]);
-  const isActive=(route:string)=>route===path||(['/productos','/entradas','/usuarios','/sucursales','/precios','/inventario','/proveedores','/clientes'].includes(route)&&path.startsWith(route+'/'));
+  const isActive=(route:string)=>route===path||(['/productos','/entradas','/usuarios','/sucursales','/precios','/inventario','/proveedores','/clientes','/categorias'].includes(route)&&path.startsWith(route+'/'));
   return <div className={`workspace-shell ${collapsed?'sidebar-collapsed':''} ${mobileOpen?'mobile-nav-open':''}`}>
     <a className="skip" href="#artico-content" tabIndex={mobileOpen?-1:0}>{t("Saltar al contenido")}</a>
     {mobileOpen&&<button className="artico-overlay" tabIndex={-1} onClick={closeMobile} aria-label={t("Cerrar menú")}/>}

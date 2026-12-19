@@ -28,7 +28,7 @@ export function WarehouseHome({navigate}:{navigate:(path:string)=>void}){
       action={<ArticoButton variant="primary" icon="add" onClick={()=>navigate('/entradas/nueva')}>{t('Nueva entrada')}</ArticoButton>}/>
     <div className="artico-kpis operational-kpis">
       <article className="artico-kpi"><div><p>{t('Productos registrados en existencias')}</p><strong>{data?formatNumber(data.inventory.length):'—'}</strong></div><div className="artico-kpi-icon info"><Symbol name="inventory"/></div><small>{t('Consulta de hasta 500 registros')}</small></article>
-      <article className="artico-kpi"><div><p>{t('Productos con stock bajo')}</p><strong>{data?formatNumber(data.inventory.filter(r=>Number(r.quantity)<Number(r.minimum)).length):'—'}</strong></div><div className="artico-kpi-icon warn"><Symbol name="warning"/></div><small>{t('Según las existencias consultadas')}</small></article>
+      <article className="artico-kpi"><div><p>{t('Productos con stock bajo')}</p><strong>{data?formatNumber(data.inventory.filter(r=>Number(r.quantity)<=Number(r.minimum)).length):'—'}</strong></div><div className="artico-kpi-icon warn"><Symbol name="warning"/></div><small>{t('Según las existencias consultadas')}</small></article>
       <article className="artico-kpi"><div><p>{t('Entradas pendientes')}</p><strong>{data?formatNumber(data.pending.total):'—'}</strong></div><div className="artico-kpi-icon info"><Symbol name="pending_actions"/></div><small>{t('Por revisar o confirmar')}</small></article>
     </div>
     <section className="artico-panel operational-actions">

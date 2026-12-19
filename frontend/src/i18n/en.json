@@ -1057,4 +1057,7 @@
   "Categoría no válida.": "Invalid category.",
   "Categoría no encontrada.": "Category not found.",
   "Ya existe una categoría con ese nombre.": "A category with that name already exists."
+,
+  "Sin acceso operativo": "No operational access",
+  "Tu rol no tiene módulos habilitados. Consulta al administrador.": "Your role has no enabled pages. Contact your administrator."
 }

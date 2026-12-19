@@ -1,5 +1,5 @@
 import {t,useLocale,useCurrencyPreference} from './i18n';
-import { useEffect,useRef, useState } from 'react';
+import { useEffect,useRef, useState,type ReactNode } from 'react';
 import App from './App';
 import { clearSession, loadSession, saveSession, SESSION_EXPIRED_EVENT, type Session, type SessionUser } from './auth/session';
 import { LoginPage } from './components/auth/LoginPage';
@@ -19,6 +19,10 @@ import { SuppliersPage, isSupplierPath } from './components/artico/Suppliers';
 import { CustomersPage, isCustomerPath } from './components/artico/Customers';
 import { TransfersPage, TRANSFERS_PATH } from './components/artico/Transfers';
 import { CashShiftsPage } from './components/artico/CashShiftsPage';
+import { CashRegistersPage } from './components/artico/CashRegistersPage';
+import { CategoriesPage,isCategoryPath } from './components/artico/Categories';
+import { RoleAccessPage } from './components/artico/RoleAccessPage';
+import { InventoryMovementPage,INVENTORY_MOVE_PATH } from './components/artico/InventoryControls';
 
 const LOGIN_PATH='/login';
 const isProductPath=(path:string)=>path==='/productos'||path==='/productos/nuevo'||/^\/productos\/editar\/[^/]+$/.test(path);
@@ -27,16 +31,20 @@ const isBranchPath=(path:string)=>crudRoute('/sucursales',path).kind!=='other';
 const inventoryPath=(path:string)=>path==='/inventario'||detailRouteId('/inventario',path)!==null;
 const pricePath=(path:string)=>path==='/precios'||detailRouteId('/precios',path)!==null;
 const isAllowed=(user:SessionUser,path:string)=>{
-  const role=user.role;
-  const available=navFor(role,user.permissions);
-  return available.some(item=>item.path===path)
-    || (available.some(item=>item.path==='/proveedores')&&isSupplierPath(path))
-    || (available.some(item=>item.path==='/clientes')&&isCustomerPath(path))
-    || (role==='ADMINISTRADOR'&&(isProductPath(path)||isUserPath(path)||isBranchPath(path)))
-    || (role==='ALMACENERO'&&(isReceiptPath(path)||inventoryPath(path)))
-    || ((role==='ALMACENERO'||role==='CAJERO')&&pricePath(path));
+  const available=navFor(user.role,user.permissions);
+  const offers=(p:string)=>available.some(item=>item.path===p);
+  return offers(path)
+    || (offers('/proveedores')&&isSupplierPath(path))
+    || (offers('/clientes')&&isCustomerPath(path))
+    || (offers('/categorias')&&isCategoryPath(path))
+    || (offers('/productos')&&isProductPath(path))
+    || (offers('/usuarios')&&isUserPath(path))
+    || (offers('/sucursales')&&isBranchPath(path))
+    || (offers('/entradas')&&isReceiptPath(path))
+    || (offers('/inventario')&&(inventoryPath(path)||(path===INVENTORY_MOVE_PATH&&Boolean(user.permissions?.includes('inventory:write')))))
+    || (offers('/precios')&&pricePath(path));
 };
-const home=(role:string)=>navFor(role)[0].path;
+const home=(user:SessionUser)=>navFor(user.role,user.permissions)[0].path;
 
 export default function Root(){
   useLocale();
@@ -95,7 +103,7 @@ export default function Root(){
   },[]);
   useEffect(()=>{
     if(!session&&path!==LOGIN_PATH)navigate(LOGIN_PATH,true);
-    else if(session&&!isAllowed(session.user,path))navigate(home(session.user.role),true);
+    else if(session&&!isAllowed(session.user,path))navigate(home(session.user),true);
   },[path,session]);
   useEffect(()=>{
     const expired=()=>{setPendingRoute(null);setSession(null);setData(null);setBusiness(null);setBranch('');setNotice('Tu sesión expiró. Vuelve a iniciar sesión.');navigate(LOGIN_PATH,true)};
@@ -103,7 +111,7 @@ export default function Root(){
     return()=>window.removeEventListener(SESSION_EXPIRED_EVENT,expired);
   },[]);
   useEffect(()=>{
-    if(!session||session.user.role!=='ADMINISTRADOR')return;
+    if(!session||session.user.role!=='ADMINISTRADOR'||!session.user.permissions?.includes('dashboard:view'))return;
     let active=true;
     setLoading(true);setError('');
     readApi<Overview>('/api/admin/overview'+(overviewBranch?'?branchId='+encodeURIComponent(overviewBranch):'')).then(d=>{if(active)setData(d)}).catch(e=>{if(active){setData(null);setError(e instanceof Error?e.message:'No se pudo consultar el panel.')}}).finally(()=>{if(active)setLoading(false)});
@@ -123,7 +131,7 @@ export default function Root(){
     try{localStorage.setItem('minimarket.business.changed',String(Date.now()))}catch{/* optional cross-tab refresh */}
   };
   const login=(next:Session)=>{
-    saveSession(next);setNotice('');setWelcome('¡Hola, '+next.user.fullName.split(' ')[0]+'!');setData(null);setBusiness(null);setError('');setBranch('');setSession(next);navigate(home(next.user.role));
+    saveSession(next);setNotice('');setWelcome('¡Hola, '+next.user.fullName.split(' ')[0]+'!');setData(null);setBusiness(null);setError('');setBranch('');setSession(next);navigate(home(next.user));
   };
   const logout=()=>{
     const token=session?.token;
@@ -138,12 +146,30 @@ export default function Root(){
   const context:WorkspaceContextValue=mode==='assigned'?{kind:'assigned',name:session.user.branchName}
     :mode==='filter'&&branches.length?{kind:'filter',branches,value:branch,onChange:setBranch}
     :{kind:'global',scope:mode==='catalog'?'catalog':mode==='filter'?'branches':'business'};
+  let content:ReactNode=null;
+  if(isAllowed(session.user,path)){
+    if(path==='/sin-acceso')content=<section className="artico-panel" role="status"><h1>{t('Sin acceso operativo')}</h1><p>{t('Tu rol no tiene módulos habilitados. Consulta al administrador.')}</p></section>;
+    else if(isSupplierPath(path))content=<SuppliersPage path={path} navigate={navigate}/>;
+    else if(isCustomerPath(path))content=<CustomersPage path={path} navigate={navigate}/>;
+    else if(isCategoryPath(path))content=<CategoriesPage path={path} navigate={navigate}/>;
+    else if(path===TRANSFERS_PATH)content=<TransfersPage user={session.user}/>;
+    else if(path===INVENTORY_MOVE_PATH)content=<InventoryMovementPage navigate={navigate}/>;
+    else if(inventoryPath(path))content=<InventoryPage path={path} navigate={navigate}/>;
+    else if(path==='/turnos-caja')content=<CashShiftsPage navigate={navigateFromShell}/>;
+    else if(admin&&path==='/cajas')content=<CashRegistersPage branchId={branch} hasShellBranchFilter={branches.length>0}/>;
+    else if(admin&&path==='/roles')content=<RoleAccessPage/>;
+    else if(admin&&path==='/negocio')content=<BusinessPage onSaved={businessSaved}/>;
+    else if(admin&&isBranchPath(path))content=<BranchesPage path={path} navigate={navigate} onChanged={()=>setRetry(v=>v+1)}/>;
+    else if(admin&&isUserPath(path))content=<Users path={path} navigate={navigate} currentUser={session.user} branchId={branch} onBranchChange={setBranch}/>;
+    else if(admin&&isProductPath(path))content=<App user={session.user} onLogout={logout} pathname={path} navigate={navigate} welcome={welcome}/>;
+    else if(admin)content=loading?<div className="loading-state" role="status">{t("Consultando datos del negocio…")}</div>:error||!data?<div className="artico-panel artico-error-panel" role="alert"><Symbol name="info"/><h2>{t("No se pudo consultar el panel")}</h2><p>{t(error||'No hay información disponible.')}</p><button className="artico-primary" onClick={()=>setRetry(v=>v+1)}>{t("Reintentar")}</button></div>:<AdminPage path={path} data={data} branch={branch} navigate={navigate}/>;
+    else if(path==='/almacen')content=<WarehouseHome navigate={navigate}/>;
+    else if(path==='/ventas/nueva')content=<SalePreparationPage navigate={navigateFromShell}/>;
+    else if(isReceiptPath(path))content=<ReceivingPage path={path} navigate={navigate} branchName={session.user.branchName??''}/>;
+    else content=<PricesPage path={path} navigate={navigate} warehouse={session.user.role==='ALMACENERO'}/>;
+  }
   return <DirtyFormContext.Provider value={dirtyForm}><ArticoShell user={session.user} business={business} path={path} navigate={navigateFromShell} onLogout={logout} context={context}>
-    {isAllowed(session.user,path)&&isSupplierPath(path)?<SuppliersPage path={path} navigate={navigate}/>:
-      isAllowed(session.user,path)&&isCustomerPath(path)?<CustomersPage path={path} navigate={navigate}/>:
-      isAllowed(session.user,path)&&path===TRANSFERS_PATH?<TransfersPage user={session.user}/>:
-      isAllowed(session.user,path)&&path==='/turnos-caja'?<CashShiftsPage navigate={navigateFromShell}/>:
-      admin&&path==='/negocio'?<BusinessPage onSaved={businessSaved}/>:admin&&isBranchPath(path)?<BranchesPage path={path} navigate={navigate} onChanged={()=>setRetry(v=>v+1)}/>:admin&&isUserPath(path)?<Users path={path} navigate={navigate} currentUser={session.user} branchId={branch} onBranchChange={setBranch}/>:admin&&isProductPath(path)?<App user={session.user} onLogout={logout} pathname={path} navigate={navigate} welcome={welcome}/>:admin?loading?<div className="loading-state" role="status">{t("Consultando datos del negocio…")}</div>:error||!data?<div className="artico-panel artico-error-panel" role="alert"><Symbol name="info"/><h2>{t("No se pudo consultar el panel")}</h2><p>{t(error||'No hay información disponible.')}</p><button className="artico-primary" onClick={()=>setRetry(v=>v+1)}>{t("Reintentar")}</button><button className="artico-text-button" onClick={()=>navigate('/productos')}>{t("Ir al catálogo")}</button></div>:<AdminPage path={path} data={data} branch={branch} navigate={navigate}/>:path==='/almacen'&&session.user.role==='ALMACENERO'?<WarehouseHome navigate={navigate}/>:path==='/ventas/nueva'&&session.user.role==='CAJERO'?<SalePreparationPage navigate={navigateFromShell}/>:inventoryPath(path)&&session.user.role==='ALMACENERO'?<InventoryPage path={path} navigate={navigate}/>:isReceiptPath(path)&&session.user.role==='ALMACENERO'?<ReceivingPage path={path} navigate={navigate} branchName={session.user.branchName??''}/>:<PricesPage path={path} navigate={navigate} warehouse={session.user.role==='ALMACENERO'}/>}
+    {content}
   </ArticoShell>
   <OperationDialog operation="discard" open={pendingRoute!==null} onCancel={()=>setPendingRoute(null)}
     onConfirm={()=>{if(!pendingRoute)return;dirtyForm.current?.discard();dirtyForm.current=null;setPendingRoute(null);if(pendingRoute.index!==undefined)window.history.go(pendingRoute.index-historyIndex.current);else navigate(pendingRoute.target)}}/>
