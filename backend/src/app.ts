@@ -1,3 +1,6 @@
+import { CustomerService } from './modules/customers/application/CustomerService.js';
+import { PrismaCustomerRepository } from './modules/customers/infrastructure/PrismaCustomerRepository.js';
+import { createCustomerRouter, customerErrorHandler } from './modules/customers/infrastructure/customerRoutes.js';
 import { createOrganizationRouter, organizationErrorHandler } from './modules/organization/infrastructure/organizationRoutes.js';
 import { PrismaOrganizationRepository } from './modules/organization/infrastructure/PrismaOrganizationRepository.js';
 import { createManagementRouter } from './modules/organization/infrastructure/managementRoutes.js';
@@ -45,7 +48,12 @@ export function createApp(repo?: CatalogRepository, auth?: AuthService, receipts
   // Recepción de mercadería (CU-04): listado, registro, detalle, confirmación y anulación.
   app.use('/api', createStockReceiptRouter(() => receipts ?? stockReceiptService()));
   app.use('/api', createUserAccountRouter(() => users ?? userAccountService()));
+  app.use('/api', createCustomerRouter(() => {
+    if (!usesPrisma()) throw new HttpError(503, 'El registro de clientes requiere PostgreSQL.');
+    return new CustomerService(new PrismaCustomerRepository(getPrismaClient()));
+  }));
   app.use(authErrorHandler);
+  app.use(customerErrorHandler);
   app.use(userAccountErrorHandler);
   app.use(stockReceiptErrorHandler);
   app.use(catalogErrorHandler);
