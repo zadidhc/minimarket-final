@@ -1,3 +1,4 @@
+import {MemorySessionActivityStore} from '../src/modules/auth/infrastructure/persistence/MemorySessionActivityStore.js';
 import { describe, expect, it } from 'vitest';
 import { ROLES, type AuthUser } from '../src/modules/auth/domain/User.js';
 import { ScryptPasswordHasher } from '../src/modules/auth/infrastructure/security/ScryptPasswordHasher.js';
@@ -313,6 +314,7 @@ describe('UserAccountService', () => {
       ]),
       hasher,
       new HmacTokenService('secreto-http-users-con-al-menos-32-caracteres', 3600),
+      new MemorySessionActivityStore(),
     );
     const { service } = setup();
     const app = createApp(new MemoryCatalogRepository(), auth, undefined, service);

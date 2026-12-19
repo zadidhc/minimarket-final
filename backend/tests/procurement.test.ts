@@ -1,3 +1,4 @@
+import {MemorySessionActivityStore} from '../src/modules/auth/infrastructure/persistence/MemorySessionActivityStore.js';
 import type { AddressInfo } from 'node:net';
 import { afterEach, describe, expect, it } from 'vitest';
 import { createApp } from '../src/app.js';
@@ -162,7 +163,7 @@ describe('API HTTP de recepciones', () => {
       { ...base, id: '2', username: 'cajero', fullName: 'Diego Caja', role: ROLES.CAJERO, permissions: ['sales:manage'] },
       { ...base, id: '3', username: 'sinpermiso', fullName: 'Sin Permiso', role: ROLES.ALMACENERO, permissions: ['inventory:read'] },
     ]);
-    const auth = new AuthService(users, hasher, new HmacTokenService('secreto-de-pruebas-con-al-menos-32-caracteres', 3600));
+    const auth = new AuthService(users, hasher, new HmacTokenService('secreto-de-pruebas-con-al-menos-32-caracteres', 3600), new MemorySessionActivityStore());
     const repo = new MemoryStockReceiptRepository();
     const app = createApp(new MemoryCatalogRepository(), auth, new StockReceiptService(repo, new MemoryTransactionManager()));
     const server = await new Promise<ReturnType<typeof app.listen>>((resolve) => { const s = app.listen(0, '127.0.0.1', () => resolve(s)); });

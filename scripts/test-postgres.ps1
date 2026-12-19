@@ -28,7 +28,7 @@ try {
     $created = $true
     Write-Host "Base aislada de pruebas: $testDb"
 
-    foreach ($file in @('01-schema.sql','02-seed.sql','03-seed-dev.sql')) {
+    foreach ($file in (Get-ChildItem -Path './db/init' -Filter '*.sql' | Sort-Object Name | Select-Object -ExpandProperty Name)) {
         Invoke-Compose -Arguments @('exec','-T','db','psql','-v','ON_ERROR_STOP=1','-U',$pgUser,'-d',$testDb,'-f',"/docker-entrypoint-initdb.d/$file")
     }
 

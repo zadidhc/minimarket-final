@@ -1,3 +1,4 @@
+import {MemorySessionActivityStore} from '../src/modules/auth/infrastructure/persistence/MemorySessionActivityStore.js';
 import {describe,expect,it} from 'vitest';
 import {AuthService} from '../src/modules/auth/application/use-cases/AuthService.js';
 import {MemoryUserRepository} from '../src/modules/auth/infrastructure/persistence/MemoryUserRepository.js';
@@ -13,7 +14,7 @@ const seed:UserCredentials={
 const dummy={hash:async()=>seed.passwordHash,verify:async()=>true};
 function fixture() {
   const repo=new MemoryUserRepository([seed]);
-  const service=new AuthService(repo,dummy,new HmacTokenService(TEST_SECRET,60));
+  const service=new AuthService(repo,dummy,new HmacTokenService(TEST_SECRET,60),new MemorySessionActivityStore());
   return {repo,service};
 }
 

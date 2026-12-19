@@ -1,3 +1,4 @@
+import {MemorySessionActivityStore} from '../../src/modules/auth/infrastructure/persistence/MemorySessionActivityStore.js';
 import { AuthService } from '../../src/modules/auth/application/use-cases/AuthService.js';
 import { ROLES } from '../../src/modules/auth/domain/User.js';
 import { MemoryUserRepository } from '../../src/modules/auth/infrastructure/persistence/MemoryUserRepository.js';
@@ -73,5 +74,5 @@ export async function createTestAuth(now: () => number = Date.now) {
       passwordHash,
     },
   ]);
-  return new AuthService(users, hasher, new HmacTokenService(TEST_SECRET, 3600, now));
+  return new AuthService(users, hasher, new HmacTokenService(TEST_SECRET, 3600, now), new MemorySessionActivityStore(now));
 }

@@ -1,16 +1,17 @@
-import { createHmac, timingSafeEqual } from 'node:crypto';
+import { createHmac, randomUUID, timingSafeEqual } from 'node:crypto';
 import type { AuthUser } from '../../domain/User.js';
-import type { IssuedToken, TokenService } from '../../application/ports/TokenService.js';
+import type { IssuedToken, TokenService, VerifiedToken } from '../../application/ports/TokenService.js';
 
 interface TokenPayload extends AuthUser {
   exp: number;
+  sid: string;
 }
 
 const encode = (value: string | Buffer): string => Buffer.from(value).toString('base64url');
 
 /**
  * Token firmado con HMAC-SHA256: <datos en base64url>.<firma en base64url>.
- * No se guarda en el servidor; cerrar sesión consiste en que el cliente descarte el token.
+ * El portador no se persiste; el identificador aleatorio referencia su actividad en el servidor.
  */
 export class HmacTokenService implements TokenService {
   constructor(
@@ -29,6 +30,7 @@ export class HmacTokenService implements TokenService {
 
   issue(user: AuthUser): IssuedToken {
     const exp = Math.floor(this.now() / 1000) + this.ttlSeconds;
+    const sid = randomUUID();
     const payload: TokenPayload = {
       id: user.id,
       username: user.username,
@@ -38,12 +40,13 @@ export class HmacTokenService implements TokenService {
       branchName: user.branchName,
       permissions: [...user.permissions],
       exp,
+      sid,
     };
     const data = encode(JSON.stringify(payload));
-    return { token: `${data}.${this.sign(data)}`, expiresAt: new Date(exp * 1000) };
+    return { token: `${data}.${this.sign(data)}`, expiresAt: new Date(exp * 1000), sessionId: sid };
   }
 
-  verify(token: string): AuthUser | null {
+  verify(token: string): VerifiedToken | null {
     const [data, signature, extra] = token.split('.');
     if (!data || !signature || extra !== undefined) {
       return null;
@@ -55,7 +58,8 @@ export class HmacTokenService implements TokenService {
     }
     try {
       const payload = JSON.parse(Buffer.from(data, 'base64url').toString('utf8')) as Partial<TokenPayload>;
-      if (typeof payload.exp !== 'number' || payload.exp * 1000 <= this.now()) {
+      if (typeof payload.exp !== 'number' || !Number.isSafeInteger(payload.exp) || payload.exp * 1000 <= this.now() ||
+          typeof payload.sid !== 'string' || !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/.test(payload.sid)) {
         return null;
       }
       if (
@@ -67,7 +71,7 @@ export class HmacTokenService implements TokenService {
       ) {
         return null;
       }
-      return {
+      return { sessionId: payload.sid, user: {
         id: payload.id!,
         username: payload.username!,
         fullName: payload.fullName!,
@@ -75,7 +79,7 @@ export class HmacTokenService implements TokenService {
         branchId: payload.branchId!,
         branchName: payload.branchName!,
         permissions: [...payload.permissions],
-      };
+      } };
     } catch {
       return null;
     }

@@ -485,6 +485,7 @@ model users {
   created_by_user_id  BigInt?
   cash_shifts         cash_shifts?
   cash_register_assignments cash_register_assignments[]
+  auth_sessions       auth_sessions[]
   inventory_movements inventory_movements[]
   stock_receipts      stock_receipts[]
   stock_transfers     stock_transfers[]
@@ -506,4 +507,16 @@ model cash_register_assignments {
 
   @@id([user_id, cash_register_id])
   @@index([cash_register_id], map: "idx_cash_register_assignments_register_id")
+}
+
+model auth_sessions {
+  session_id   String   @id @db.Uuid
+  user_id      BigInt
+  last_seen_at DateTime @db.Timestamptz(6)
+  expires_at   DateTime @db.Timestamptz(6)
+  users        users    @relation(fields: [user_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+
+  @@index([expires_at], map: "idx_auth_sessions_expires_at")
+  @@index([last_seen_at], map: "idx_auth_sessions_last_seen_at")
+  @@index([user_id], map: "idx_auth_sessions_user_id")
 }

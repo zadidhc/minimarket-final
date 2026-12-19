@@ -80,8 +80,8 @@ export function createAuthRouter(service: AuthService): Router {
     res.json({ user: res.locals.user as AuthUser });
   });
 
-  // El token no se guarda en el servidor: cerrar sesión es descartarlo en el cliente.
-  router.post('/logout', requireAuth(service), (_req, res) => {
+  router.post('/logout', async (req, res) => {
+    await service.logout(bearerToken(req));
     res.status(204).end();
   });
 

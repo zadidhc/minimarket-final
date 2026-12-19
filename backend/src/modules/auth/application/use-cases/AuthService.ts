@@ -9,6 +9,7 @@ import {
 import type { PasswordHasher } from '../ports/PasswordHasher.js';
 import type { TokenService } from '../ports/TokenService.js';
 import type { UserRepository } from '../ports/UserRepository.js';
+import type { SessionActivityStore } from '../ports/SessionActivityStore.js';
 
 const INVALID_CREDENTIALS = 'Usuario o contraseña incorrectos.';
 const INVALID_SESSION = 'Tu sesión no es válida o expiró. Inicia sesión nuevamente.';
@@ -33,6 +34,7 @@ export class AuthService {
     private readonly users: UserRepository,
     private readonly hasher: PasswordHasher,
     private readonly tokens: TokenService,
+    private readonly sessions: SessionActivityStore,
   ) {}
 
   async login(rawUsername: unknown, rawPassword: unknown): Promise<AuthSession> {
@@ -56,30 +58,30 @@ export class AuthService {
 
     const authUser = publicUser(user);
     const issued = this.tokens.issue(authUser);
+    await this.sessions.start(issued.sessionId, authUser.id, issued.expiresAt);
     return { token: issued.token, expiresAt: issued.expiresAt.toISOString(), user: authUser };
   }
 
-  authenticate(token: string | undefined): AuthUser {
-    const user = token ? this.tokens.verify(token) : null;
-    if (!user) {
+  async authenticateCurrent(token: string | undefined): Promise<AuthUser> {
+    const signed = token ? this.tokens.verify(token) : null;
+    if (!signed) throw new AuthError(INVALID_SESSION);
+    const issued = signed.user;
+    const live = await this.users.findSessionByUsername(issued.username);
+    const current = new Set(live?.permissions ?? []);
+    const previous = new Set(issued.permissions);
+    if (!live || !enabled(live) || live.id !== issued.id ||
+        live.role !== issued.role || live.branchId !== issued.branchId ||
+        current.size !== previous.size || [...previous].some(permission => !current.has(permission))) {
+      await this.sessions.revoke(signed.sessionId, issued.id);
       throw new AuthError(INVALID_SESSION);
     }
-    return user;
+    if (!await this.sessions.touch(signed.sessionId, issued.id)) throw new AuthError(INVALID_SESSION);
+    return publicUser(live);
   }
 
-  /** Signed sessions must still match the live account and its authorization scope. */
-  async authenticateCurrent(token: string | undefined): Promise<AuthUser> {
-    const issued = this.authenticate(token);
-    const live = await this.users.findSessionByUsername(issued.username);
-    if (!live || !enabled(live) || live.id !== issued.id ||
-        live.role !== issued.role || live.branchId !== issued.branchId) {
-      throw new AuthError(INVALID_SESSION);
-    }
-    const current = new Set(live.permissions);
-    const previous = new Set(issued.permissions);
-    if (current.size !== previous.size || [...previous].some(permission => !current.has(permission))) {
-      throw new AuthError(INVALID_SESSION);
-    }
-    return publicUser(live);
+  async logout(token: string | undefined): Promise<void> {
+    const signed = token ? this.tokens.verify(token) : null;
+    if (!signed) throw new AuthError(INVALID_SESSION);
+    await this.sessions.revoke(signed.sessionId, signed.user.id);
   }
 }

@@ -40,7 +40,7 @@ describe('HmacTokenService', () => {
   it('emite tokens verificables y rechaza los alterados', () => {
     const tokens = new HmacTokenService(TEST_SECRET, 60);
     const { token } = tokens.issue(user);
-    expect(tokens.verify(token)).toEqual(user);
+    expect(tokens.verify(token)?.user).toEqual(user);
 
     const [data = '', signature = ''] = token.split('.');
     const forged = Buffer.from(JSON.stringify({ ...user, role: 'OTRO', exp: 9_999_999_999 })).toString('base64url');
@@ -67,7 +67,7 @@ describe('AuthService', () => {
     const auth = await createTestAuth();
     const session = await auth.login('  CAJERO ', TEST_USER.password);
     expect(session.user).toEqual(user);
-    expect(auth.authenticate(session.token)).toEqual(user);
+    await expect(auth.authenticateCurrent(session.token)).resolves.toEqual(user);
   });
 
   it('rechaza contraseña incorrecta, usuario inexistente, usuario inactivo y rol inactivo con el mismo mensaje', async () => {
@@ -89,7 +89,7 @@ describe('AuthService', () => {
   it('pide usuario y contraseña cuando faltan', async () => {
     const auth = await createTestAuth();
     await expect(auth.login('', '')).rejects.toMatchObject({ statusCode: 400 });
-    expect(() => auth.authenticate(undefined)).toThrow(AuthError);
+    await expect(auth.authenticateCurrent(undefined)).rejects.toBeInstanceOf(AuthError);
   });
 });
 
@@ -145,6 +145,7 @@ describe('API HTTP de autenticación', () => {
     expect(products.status).toBe(200);
 
     expect((await post(`${baseUrl}/api/auth/logout`, {}, session.token)).status).toBe(204);
+    expect((await fetch(`${baseUrl}/api/auth/me`, {headers:{Authorization:`Bearer ${session.token}`}})).status).toBe(401);
   });
 
   it('protege mutaciones de catálogo por rol y aplica alcance por sucursal/permiso', async () => {
@@ -190,6 +191,7 @@ describe('API HTTP de autenticación', () => {
     const scopedUrl = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
 
     const almSession = await authSvc.login('almacenero', TEST_USER.password);
+    const scopedCashier = await authSvc.login('vendedor', TEST_USER.password);
     expect(
       (await fetch(`${scopedUrl}/branches/2/stock`, { headers: { Authorization: `Bearer ${almSession.token}` } })).status,
     ).toBe(200);
@@ -197,7 +199,7 @@ describe('API HTTP de autenticación', () => {
       (await fetch(`${scopedUrl}/branches/1/stock`, { headers: { Authorization: `Bearer ${almSession.token}` } })).status,
     ).toBe(403);
     expect(
-      (await fetch(`${scopedUrl}/branches/2/stock`, { headers: { Authorization: `Bearer ${cajeroToken}` } })).status,
+      (await fetch(`${scopedUrl}/branches/2/stock`, { headers: { Authorization: `Bearer ${scopedCashier.token}` } })).status,
     ).toBe(403);
   });
 });

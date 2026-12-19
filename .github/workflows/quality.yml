@@ -43,7 +43,7 @@ jobs:
         env:
           PG_CONTAINER: ${{ job.services.postgres.id }}
         run: |
-          for file in ../db/init/01-schema.sql ../db/init/02-seed.sql ../db/init/03-seed-dev.sql; do
+          for file in ../db/init/*.sql; do
             docker exec -i "$PG_CONTAINER" psql -U minimarket_ci -d minimarket_ci -v ON_ERROR_STOP=1 < "$file" || exit 1
           done
       - name: Crear cuentas ficticias de prueba

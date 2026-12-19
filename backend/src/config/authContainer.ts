@@ -3,6 +3,8 @@ import { randomBytes } from 'node:crypto';
 import { ROLES } from '../modules/auth/domain/User.js';
 import type { UserRepository } from '../modules/auth/application/ports/UserRepository.js';
 import { AuthService } from '../modules/auth/application/use-cases/AuthService.js';
+import { MemorySessionActivityStore } from '../modules/auth/infrastructure/persistence/MemorySessionActivityStore.js';
+import { PrismaSessionActivityStore } from '../modules/auth/infrastructure/persistence/PrismaSessionActivityStore.js';
 import { MemoryUserRepository } from '../modules/auth/infrastructure/persistence/MemoryUserRepository.js';
 import { PrismaUserRepository } from '../modules/auth/infrastructure/persistence/PrismaUserRepository.js';
 import { HmacTokenService } from '../modules/auth/infrastructure/security/HmacTokenService.js';
@@ -66,8 +68,8 @@ export function authService(): AuthService {
   const tokens = new HmacTokenService(signingSecret(), ttlSeconds());
   const mode = persistenceMode();
   if (mode === 'memory') {
-    return (instance = new AuthService(memoryUsers(hasher), hasher, tokens));
+    return (instance = new AuthService(memoryUsers(hasher), hasher, tokens, new MemorySessionActivityStore()));
   }
   const db = getPrismaClient();
-  return (instance = new AuthService(new PrismaUserRepository(db), hasher, tokens));
+  return (instance = new AuthService(new PrismaUserRepository(db), hasher, tokens, new PrismaSessionActivityStore(db)));
 }
