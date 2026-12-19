@@ -1,0 +1,101 @@
+import assert from 'node:assert/strict';
+import { test } from 'node:test';
+import { chromium, firefox, webkit } from 'playwright';
+
+const baseURL=process.env.MINIMARKET_BROWSER_URL;
+const password=process.env.DEV_SEED_PASSWORD;
+const engine=process.env.MINIMARKET_BROWSER_ENGINE||'chromium';
+const engines={chromium,firefox,webkit};
+const paths={
+  admin:['/dashboard','/productos','/productos/nuevo','/usuarios','/roles','/sucursales','/negocio','/cajas','/reportes'],
+  almacenero:['/almacen','/inventario','/entradas','/precios'],
+  cajero:['/ventas/nueva','/precios'],
+};
+const extra=JSON.parse(process.env.MINIMARKET_EXTRA_TEST_ROUTES||'{}');
+const widths=[1440,768,390,320];
+const auditHeight=900;
+const axePath=process.env.MINIMARKET_AXE_PATH;
+const expectFocused=async target=>assert.equal(await target.evaluate(el=>el===document.activeElement),true);
+const layout=async page=>page.evaluate(()=>({
+  viewport:document.documentElement.clientWidth,
+  content:Math.max(document.documentElement.scrollWidth,document.body.scrollWidth),
+  dialogs:[...document.querySelectorAll('[role="dialog"]')].filter(el=>el.getClientRects().length).length,
+}));
+
+test('workspace routes expose a visible, keyboard-operated layout in ES/EN', {skip:!baseURL||!password}, async t=>{
+  assert.ok(engines[engine], 'Unknown Playwright engine: '+engine);
+  const executablePath=engine==='chromium'?process.env.MINIMARKET_CHROMIUM_PATH:undefined;
+  const browser=await engines[engine].launch(executablePath?{executablePath,args:['--no-sandbox','--disable-dev-shm-usage']}:{});
+  try{
+    for(const [role,routes] of Object.entries(paths)){
+      await t.test(role, async()=>{
+        const context=await browser.newContext({baseURL,viewport:{width:1440,height:auditHeight},deviceScaleFactor:2});
+        const page=await context.newPage();
+        try{
+          await page.goto('/login');
+          await page.locator('#login-username').fill(role);
+          await page.locator('#login-password').fill(password);
+          const loggedIn=page.waitForResponse(r=>r.request().method()==='POST'&&new URL(r.url()).pathname==='/api/auth/login');
+          await page.locator('form button[type=submit]').click();
+          assert.ok((await loggedIn).ok(),'Login through the UI must succeed: '+role);
+          await page.locator('#artico-content').waitFor();
+          for(const [lang,label] of [['es-PE','Español'],['en','English']]){
+            const trigger=page.locator('.artico-lang-trigger');
+            await trigger.focus();
+            await page.keyboard.press('Enter');
+            await page.getByRole('option',{name:label,exact:false}).click();
+            assert.equal(await page.locator('html').getAttribute('lang'),lang);
+            for(const route of routes.concat(extra[role]||[])){
+              await page.setViewportSize({width:1440,height:auditHeight});
+              await page.goto(route);
+              await page.locator('#artico-content').waitFor();
+              await page.waitForURL(u=>u.pathname===route);
+              assert.equal(await page.locator('html').getAttribute('lang'),lang);
+              const busy=page.locator('#artico-content .loading-state');
+              await busy.first().waitFor({state:'hidden'});
+              const headingContext=page.locator('.workspace-context');
+              await headingContext.waitFor();
+              const expected=role!=='admin'?'assigned':['/dashboard','/reportes','/cajas','/usuarios'].includes(route)?'filter':'global';
+              assert.equal(await headingContext.getAttribute('data-context'),expected,role+' '+route+' context');
+              assert.equal(await headingContext.getByRole('combobox').count(),expected==='filter'?1:0);
+              if(route==='/productos'){
+                await page.getByRole('columnheader',{name:lang==='en'?'Internal code':'Código interno',exact:true}).waitFor();
+              }
+              if(expected==='filter'&&route!=='/usuarios'){
+                const select=headingContext.getByRole('combobox');
+                const branch=await select.locator('option').nth(1).getAttribute('value');
+                assert.ok(branch,'a live branch must exist in the seeded installation');
+                const refresh=page.waitForResponse(r=>{const url=new URL(r.url());return url.pathname==='/api/admin/overview'&&url.searchParams.get('branchId')===branch});
+                await select.selectOption(branch);
+                assert.ok((await refresh).ok(),'context selection must run the corresponding server query');
+              }
+              for(const width of widths){
+                await page.setViewportSize({width,height:auditHeight});
+                await page.evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve))));
+                const {viewport,content}=await layout(page);
+                assert.equal(viewport,width,role+' '+lang+' '+route);
+                assert.equal(content,width,role+' '+lang+' '+route+' at '+width);
+                const unnamed=await page.locator('#artico-content').evaluate(el=>[...el.querySelectorAll('button')].filter(b=>b.getClientRects().length>0&&!(b.getAttribute('aria-label')||b.getAttribute('aria-labelledby')||b.textContent?.trim()||b.getAttribute('title'))).length);
+                assert.equal(unnamed,0,role+' '+lang+' '+route+' unnamed button');
+                if(axePath&&width===390){
+                  await page.addScriptTag({path:axePath});
+                  const violations=await page.evaluate(async()=>{const out=await window.axe.run({runOnly:{type:'tag',values:['wcag2a','wcag2aa','wcag21a','wcag21aa']}});return out.violations.map(v=>({id:v.id,nodes:v.nodes.map(n=>n.target)}))});
+                  assert.deepEqual(violations,[],role+' '+lang+' '+route+' axe');
+                }
+              }
+            }
+            await page.setViewportSize({width:390,height:auditHeight});
+            const toggle=page.locator('.artico-bottom-nav button[aria-controls="artico-sidebar"]');
+            await toggle.focus();await page.keyboard.press('Enter');
+            const dialogue=page.getByRole('dialog').filter({has:page.locator('.artico-mobile-close')});
+            await dialogue.waitFor();
+            await page.keyboard.press('Escape');
+            await dialogue.waitFor({state:'hidden'});
+            await expectFocused(toggle);
+            assert.equal((await layout(page)).dialogs,0);
+          }
+        }finally{await context.close()}
+      });
+    }
+  }finally{await browser.close()}
+});

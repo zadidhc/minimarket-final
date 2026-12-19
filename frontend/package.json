@@ -11,7 +11,8 @@
     "test:forms": "node --test tests/form-validation.test.mjs tests/dialog-templates.test.mjs tests/form-standard.test.mjs",
     "test:sale-selection": "node --test tests/sale-selection.test.mjs",
     "test:quote": "npm run test:sale-selection",
-    "test:browser": "node --test tests/language-picker.browser.mjs"
+    "test:browser": "node --test tests/language-picker.browser.mjs",
+    "test:workspace": "node --test tests/workspace.browser.mjs"
   },
   "dependencies": {
     "react": "^19.2.0",
