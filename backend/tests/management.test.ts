@@ -6,14 +6,14 @@ import { errorHandler } from '../src/shared/http/error-handler.js';
 import type { Server } from 'node:http';
 import type { AddressInfo } from 'node:net';
 
-const overview = vi.fn(async () => ({ metrics: {} }));
+const overview = vi.fn(async () => ({ metrics: {}, users: [{id:'7'}], roles: [{id:'3'}] }));
 const inventory = vi.fn(async () => []);
 let server:Server;
 let base:string;
 beforeAll(async()=>{
   const app=express();
   // Simulated authenticated context, used only in this isolated route test.
-  app.use((req,res,next)=>{const role=req.get('x-test-role');if(role)res.locals.user={id:'1',branchId:'7',role,permissions:[]};next()});
+  app.use((req,res,next)=>{const role=req.get('x-test-role');if(role)res.locals.user={id:'1',branchId:'7',role,permissions:(req.get('x-test-permissions') ?? (role==='ADMINISTRADOR'?'dashboard:view,users:manage':role==='ALMACENERO'?'inventory:read':'')).split(',').filter(Boolean)};next()});
   app.use('/api',createManagementRouter(()=>({overview,inventory})));
   app.use(authErrorHandler);app.use(errorHandler);
   await new Promise<void>(r=>{server=app.listen(0,'127.0.0.1',()=>r())});
@@ -24,6 +24,14 @@ describe('management read routes',()=>{
   it('requires admin for overview',async()=>{
     expect((await fetch(base+'/api/admin/overview')).status).toBe(401);
     expect((await fetch(base+'/api/admin/overview',{headers:{'x-test-role':'CAJERO'}})).status).toBe(403);
+  });
+  it('evaluates the matching feature permission and masks the account directory',async()=>{
+    const restricted=await fetch(base+'/api/admin/overview',{headers:{'x-test-role':'ADMINISTRADOR','x-test-permissions':'catalog:read'}});
+    expect(restricted.status).toBe(403);
+    const dashboard=await fetch(base+'/api/admin/overview',{headers:{'x-test-role':'ADMINISTRADOR','x-test-permissions':'dashboard:view'}});
+    expect(dashboard.status).toBe(200);
+    await expect(dashboard.json()).resolves.toMatchObject({users:[],roles:[]});
+    expect((await fetch(base+'/api/workspace/inventory',{headers:{'x-test-role':'ALMACENERO','x-test-permissions':'catalog:read'}})).status).toBe(403);
   });
   it('forwards authenticated scope and optional branch filter',async()=>{
     expect((await fetch(base+'/api/admin/overview?branchId=9',{headers:{'x-test-role':'ADMINISTRADOR'}})).status).toBe(200);

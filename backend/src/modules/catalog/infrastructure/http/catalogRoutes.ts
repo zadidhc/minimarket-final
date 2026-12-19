@@ -1,6 +1,6 @@
 import { type ErrorRequestHandler, Router } from 'express';
 import { ROLES } from '../../../auth/domain/User.js';
-import { requireRole } from '../../../auth/infrastructure/http/authRoutes.js';
+import { requirePermission, requireRole } from '../../../auth/infrastructure/http/authRoutes.js';
 import { domainErrorHandler, parsePagination } from '../../../../shared/http/routeHelpers.js';
 import { CatalogService } from '../../application/use-cases/CatalogService.js';
 import { DomainError } from '../../domain/Product.js';
@@ -11,12 +11,13 @@ import type { CatalogRepository } from '../../application/ports/CatalogRepositor
 export function createCatalogRouter(repo: CatalogRepository): Router {
   const router = Router();
   const service = new CatalogService(repo);
-  const adminOnly = requireRole(ROLES.ADMINISTRADOR);
+  const read = requirePermission('catalog:read');
+  const write = [requireRole(ROLES.ADMINISTRADOR), requirePermission('catalog:write')];
 
-  router.get('/categories', async (_req, res) => {
+  router.get('/categories', read, async (_req, res) => {
     res.json(await service.categories());
   });
-  router.get('/products', async (req, res) => {
+  router.get('/products', read, async (req, res) => {
     const text = (key: string) => String(req.query[key] ?? '');
     res.json(await service.list({
       q: text('q'),
@@ -25,19 +26,19 @@ export function createCatalogRouter(repo: CatalogRepository): Router {
       ...parsePagination(text),
     }));
   });
-  router.get('/products/:id', async (req, res) => {
+  router.get('/products/:id', read, async (req, res) => {
     res.json(await service.get(String(req.params.id)));
   });
-  router.post('/products', adminOnly, async (req, res) => {
+  router.post('/products', ...write, async (req, res) => {
     res.status(201).json(await service.create(req.body));
   });
-  router.put('/products/:id', adminOnly, async (req, res) => {
+  router.put('/products/:id', ...write, async (req, res) => {
     res.json(await service.update(String(req.params.id), req.body));
   });
-  router.delete('/products/:id', adminOnly, async (req, res) => {
+  router.delete('/products/:id', ...write, async (req, res) => {
     res.json(await service.delete(String(req.params.id)));
   });
-  router.patch('/products/:id/status', adminOnly, async (req, res) => {
+  router.patch('/products/:id/status', ...write, async (req, res) => {
     res.json(await service.setStatus(String(req.params.id), req.body?.status));
   });
   return router;

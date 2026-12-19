@@ -35,7 +35,7 @@ export class PrismaManagementReadRepository implements ManagementReadPort {
         SELECT
           COALESCE((SELECT SUM(v.total) FROM v_sale_totals v JOIN completed s ON s.id=v.sale_id),0)::text AS sales,
           (SELECT COUNT(*)::int FROM completed) AS sales_count,
-          (SELECT COUNT(*)::int FROM inventories i WHERE i.branch_id IN (SELECT id FROM scoped) AND i.quantity_on_hand<i.minimum_stock) AS low_stock,
+          (SELECT COUNT(*)::int FROM inventories i WHERE i.branch_id IN (SELECT id FROM scoped) AND i.quantity_on_hand<=i.minimum_stock) AS low_stock,
           (SELECT COUNT(*)::int FROM batches l JOIN inventories i ON i.id=l.inventory_id WHERE i.branch_id IN (SELECT id FROM scoped) AND l.quantity_available>0 AND l.expiration_date BETWEEN ${localDate} AND ${localDate}+7) AS expiring,
           (SELECT COUNT(*)::int FROM batches l JOIN inventories i ON i.id=l.inventory_id WHERE i.branch_id IN (SELECT id FROM scoped) AND l.quantity_available>0 AND l.expiration_date<${localDate}) AS expired,
           (SELECT COUNT(*)::int FROM cash_shifts sh JOIN cash_registers c ON c.id=sh.cash_register_id WHERE c.branch_id IN (SELECT id FROM scoped) AND sh.closed_at IS NULL) AS open_shifts,
@@ -57,7 +57,7 @@ export class PrismaManagementReadRepository implements ManagementReadPort {
       this.db.$queryRaw<Row[]>`
         SELECT b.name AS branch, 'Stock' AS type, p.name || ' — ' || i.quantity_on_hand::text || ' disponibles' AS detail, 'ALERTA' AS state
         FROM inventories i JOIN products p ON p.id=i.product_id JOIN branches b ON b.id=i.branch_id
-        WHERE b.id IN (${scope}) AND i.quantity_on_hand<i.minimum_stock
+        WHERE b.id IN (${scope}) AND i.quantity_on_hand<=i.minimum_stock
         UNION ALL
         SELECT b.name, 'Vencimiento', p.name || ' · ' || l.batch_code || ' · ' || l.expiration_date::text,
           CASE WHEN l.expiration_date<${localDate} THEN 'VENCIDO' ELSE 'POR VENCER' END

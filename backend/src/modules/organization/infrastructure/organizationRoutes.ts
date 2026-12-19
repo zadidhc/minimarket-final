@@ -1,6 +1,6 @@
 import { Router, type ErrorRequestHandler } from 'express';
 import { ROLES } from '../../auth/domain/User.js';
-import { currentAuthUser, requireRole } from '../../auth/infrastructure/http/authRoutes.js';
+import { currentAuthUser, requirePermission, requireRole } from '../../auth/infrastructure/http/authRoutes.js';
 import { OrganizationService, type OrganizationRepository } from '../application/OrganizationService.js';
 import { OrganizationError, type OrganizationErrorKind } from '../domain/OrganizationError.js';
 
@@ -21,31 +21,37 @@ export const organizationErrorHandler: ErrorRequestHandler = (error: unknown, _r
 
 export function createOrganizationRouter(getRepo: () => OrganizationRepository): Router {
   const router = Router();
-  const admin = requireRole(ROLES.ADMINISTRADOR);
+  const admin = [requireRole(ROLES.ADMINISTRADOR), requirePermission('organization:manage')];
   const service = () => new OrganizationService(getRepo());
 
   router.get('/workspace/business', async (_req, res) => {
-    res.set('Cache-Control', 'no-store').json(await service().business(currentAuthUser(res)));
+    const actor = currentAuthUser(res);
+    const business = await service().business(actor);
+    const canManage = actor.role === ROLES.ADMINISTRADOR && actor.permissions.includes('organization:manage');
+    res.set('Cache-Control', 'no-store').json(canManage ? business : {
+      trade_name: business.trade_name,
+      logo_url: business.logo_url,
+    });
   });
-  router.put('/admin/business', admin, async (req, res) => {
+  router.put('/admin/business', ...admin, async (req, res) => {
     res.json(await service().updateBusiness(currentAuthUser(res), req.body));
   });
-  router.get('/admin/branches', admin, async (_req, res) => {
+  router.get('/admin/branches', ...admin, async (_req, res) => {
     res.json(await service().branches(currentAuthUser(res)));
   });
-  router.get('/admin/geography', admin, async (_req, res) => {
+  router.get('/admin/geography', ...admin, async (_req, res) => {
     res.json(await service().geography(currentAuthUser(res)));
   });
-  router.post('/admin/branches', admin, async (req, res) => {
+  router.post('/admin/branches', ...admin, async (req, res) => {
     res.status(201).json(await service().saveBranch(currentAuthUser(res), null, req.body));
   });
-  router.put('/admin/branches/:id', admin, async (req, res) => {
+  router.put('/admin/branches/:id', ...admin, async (req, res) => {
     res.json(await service().saveBranch(currentAuthUser(res), String(req.params.id), req.body));
   });
-  router.delete('/admin/branches/:id', admin, async (req, res) => {
+  router.delete('/admin/branches/:id', ...admin, async (req, res) => {
     res.json(await service().deleteBranch(currentAuthUser(res), String(req.params.id)));
   });
-  router.patch('/admin/branches/:id/status', admin, async (req, res) => {
+  router.patch('/admin/branches/:id/status', ...admin, async (req, res) => {
     res.json(await service().setBranchStatus(currentAuthUser(res), String(req.params.id), req.body));
   });
   return router;
