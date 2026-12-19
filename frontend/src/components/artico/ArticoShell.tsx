@@ -61,7 +61,7 @@ export function ArticoShell({user,path,navigate,onLogout,children,branchControl,
   },[mobileOpen,logout]);
   const initials=user.fullName.split(' ').filter(Boolean).slice(0,2).map(v=>v[0]).join('').toUpperCase();
   const nav=navFor(user.role);
-  const quickNav=user.role==='ADMINISTRADOR'?nav.filter(item=>['/dashboard','/usuarios','/reportes'].includes(item.path)):user.role==='ALMACENERO'?nav.filter(item=>['/almacen','/inventario','/entradas'].includes(item.path)):nav;
+  const quickNav=user.role==='ADMINISTRADOR'?nav.filter(item=>['/dashboard','/productos','/usuarios','/reportes'].includes(item.path)):user.role==='ALMACENERO'?nav.filter(item=>['/almacen','/inventario','/entradas'].includes(item.path)):nav;
   useEffect(()=>{if(mobileOpen)document.querySelector<HTMLButtonElement>('#artico-sidebar .artico-mobile-close')?.focus()},[mobileOpen]);
   const isActive=(route:string)=>route===path||(['/productos','/entradas','/usuarios','/sucursales','/precios','/inventario'].includes(route)&&path.startsWith(route+'/'));
   return <div className={`workspace-shell ${collapsed?'sidebar-collapsed':''} ${mobileOpen?'mobile-nav-open':''}`}>

@@ -1,6 +1,6 @@
 .users-page {min-width:0}
 .users-filters {display:grid;grid-template-columns:minmax(220px,2fr) repeat(3,minmax(140px,1fr));gap:12px;align-items:end;margin:18px 0}
-.users-filters label {display:flex;flex-direction:column;gap:6px;color:var(--slate);font-size:13px;font-weight:600;min-width:0}
+.users-filters label {display:flex;flex-direction:column;gap:6px;color:var(--slate);min-width:0}
 .users-filters input,.users-filters select {width:100%;min-width:0;min-height:44px;padding:8px 12px;border:1px solid #cbd5e1;border-radius:8px;background:#fff;color:var(--ink);font:inherit}
 .users-desktop-table {min-width:0}
 .users-mobile-list {display:none}
@@ -11,10 +11,10 @@
 .users-dialog-header p {margin:0;color:var(--muted);font-size:14px}
 .users-dialog-body {display:flex;flex-direction:column;gap:20px;padding:20px 24px}
 .users-form-grid {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px}
-.users-field {display:flex;flex-direction:column;gap:6px;min-width:0;color:var(--ink);font-size:14px;font-weight:600}
+.users-field {display:flex;flex-direction:column;gap:6px;min-width:0;color:var(--ink);}
 .users-field input,.users-field select {width:100%;min-width:0;min-height:44px;padding:8px 10px;border:1px solid #cbd5e1;border-radius:8px;background:#fff;color:var(--ink);font:inherit;font-weight:400}
 .users-field input[aria-invalid="true"],.users-field select[aria-invalid="true"] {border-color:#b91c1c}
-.users-field small {color:var(--muted);font-size:12px;font-weight:400}
+.users-field small {color:var(--muted);}
 .users-field .users-field-error {color:#b91c1c}
 .users-full {grid-column:1/-1}
 .users-form-footer {display:flex;justify-content:flex-end;gap:8px;padding-top:16px;border-top:1px solid var(--line)}

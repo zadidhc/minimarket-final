@@ -1,4 +1,4 @@
-:root{font:16px/1.5 system-ui,-apple-system,"Segoe UI",sans-serif;color:#192826;background:#f6f8f7}
+:root{color:#192826;background:#f6f8f7}
 *{box-sizing:border-box}
 body{margin:0}
 button,input,select,textarea{font:inherit}
@@ -17,14 +17,14 @@ button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-vis
 h1,h2,h3,p{margin-top:0}
 h1{font-size:1.8rem;letter-spacing:-.035em;line-height:1.2;margin-bottom:6px}
 .eyebrow{color:#236a3e;text-transform:uppercase;font-weight:750;letter-spacing:.11em;font-size:.7rem;margin:0 0 7px}
-.subtitle{color:#53645d;margin-bottom:0;font-size:.94rem}
+.subtitle{color:#53645d;margin-bottom:0;}
 .top{display:flex;justify-content:space-between;align-items:center;gap:22px;margin-bottom:22px}
 .primary{padding:10px 18px;background:#18572e;color:white;border:1px solid #18572e;border-radius:8px;font-weight:700;box-shadow:0 2px 5px #153a2319;transition:background .15s ease}
 .primary:hover{background:#104522}
 .btn-add{font-size:.93rem}
 .filters{display:grid;grid-template-columns:minmax(280px,2fr) minmax(185px,1fr) minmax(150px,.8fr);gap:14px;padding:18px 20px;background:#fff;border:1px solid #dce7e0;border-radius:12px;box-shadow:0 2px 9px #172b2110}
 .filter-group,.field{display:flex;flex-direction:column;gap:6px;min-width:0}
-.filter-group label,.field>label{font-size:.85rem;font-weight:700;color:#263d32}
+.filter-group label,.field>label{;color:#263d32}
 input,select,textarea{width:100%;max-width:100%;background:#fff;border:1px solid #a9bcb1;border-radius:7px;padding:10px 12px;min-height:45px;color:#1c2e27}
 input::placeholder,textarea::placeholder{color:#697973}
 textarea{resize:vertical;min-height:92px}
@@ -33,18 +33,18 @@ input:disabled{background:#eef2ef;color:#5f6d67}
 .searchbox>svg{position:absolute;left:14px;top:50%;transform:translateY(-50%);color:#4b7460;pointer-events:none}
 .searchbox input{padding-left:43px}
 .result-row{display:flex;justify-content:space-between;gap:16px;align-items:center;min-height:58px}
-.result{font-size:.91rem;color:#53645d;margin:0}
+.result{;color:#53645d;margin:0}
 .btn-link{background:none;border:0;color:#16572d;text-decoration:underline;font-size:.87rem;font-weight:650;min-height:32px}
 .table-view{overflow-x:auto;background:#fff;border:1px solid #dce7e0;border-radius:12px;box-shadow:0 2px 9px #172b2110}
 table{width:100%;border-collapse:collapse;text-align:left}
 th,td{padding:15px 13px;border-bottom:1px solid #e6eee8;vertical-align:middle}
 tr:last-child td{border-bottom:0}
-th{background:#edf3ef;font-size:.79rem;color:#394e42;font-weight:750}
+th{background:#edf3ef;color:#394e42;}
 tbody tr:hover{background:#f8fbf9}
-td{font-size:.88rem}
-.code-text{font-size:.8rem;color:#4d6458;white-space:nowrap}
-.product-name{font-size:.9rem;color:#1d2e26}
-.muted,.barcode-label{color:#66766e;font-size:.77rem}
+td{}
+.code-text{;color:#4d6458;white-space:nowrap}
+.product-name{;color:#1d2e26}
+.muted,.barcode-label{color:#66766e;}
 .numeric{text-align:right;white-space:nowrap}
 .old-price{color:#7d8a84;text-decoration:line-through;font-weight:450}
 .offer-price{color:#136f36;font-size:.86rem;font-weight:800;display:flex;align-items:center;gap:5px;justify-content:flex-end}
@@ -119,19 +119,19 @@ legend{font-weight:800;font-size:.97rem;color:#203e2c;padding:0 9px;letter-spaci
 
 /* MINIMARKET_RESPONSIVE_V3 */
 /* Contenedor fluido para diferentes pantallas, sin transformar el layout con zoom artificial. */
-:root { font-size: clamp(16px, 0.95vw, 18px); }
+/* Root typography is defined by the Ártico design system. */
 .container { width: min(1440px, calc(100% - 48px)); }
 .product-form { width: 100%; max-width: 100%; }
 .table-view { max-width: 100%; }
 .table-view table { min-width: 720px; }
 .table-actions { gap: 9px; }
 .table-actions button { min-height: 42px; }
-.filter-group label, .field > label { font-size: 0.9rem; }
-.result, .subtitle { font-size: 0.95rem; }
-.product-name { font-size: 0.95rem; }
-.barcode-label, .field-hint, .field-feedback { font-size: 0.82rem; }
-th { font-size: 0.84rem; }
-td { font-size: 0.92rem; }
+.filter-group label, .field > label {}
+.result, .subtitle {}
+.product-name {}
+.barcode-label, .field-hint, .field-feedback {}
+th {}
+td {}
 .btn-edit, .btn-disable, .btn-reactivate { font-size: 0.87rem; }
 @media (min-width: 1024px) {
   .filters { grid-template-columns: minmax(280px, 2fr) minmax(180px, 1fr) minmax(165px, .85fr); }

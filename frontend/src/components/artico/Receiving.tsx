@@ -68,9 +68,9 @@ function Notice({text,onClose}:{text:string;onClose:()=>void}){
 }
 function Stepper({step}:{step:1|2}){
   return <ol className="entry-stepper" aria-label={t("Pasos de la entrada")}>
-    <li className={step===1?'current':'done'} aria-current={step===1?'step':undefined}><span>{step===1?'1':<Symbol name="check"/>}</span>{t("Proveedor y productos")}</li>
+    <li className={step===1?'current':'done'} aria-current={step===1?'step':undefined}><span className="entry-step-marker" aria-hidden="true">{step===1?'1':<Symbol name="check"/>}</span><span className="entry-step-label">{t("Proveedor y productos")}</span></li>
     <li className="entry-step-line" aria-hidden="true"/>
-    <li className={step===2?'current':''} aria-current={step===2?'step':undefined}><span>2</span>{t("Revisión y confirmación")}</li>
+    <li className={step===2?'current':''} aria-current={step===2?'step':undefined}><span className="entry-step-marker" aria-hidden="true">2</span><span className="entry-step-label">{t("Revisión y confirmación")}</span></li>
   </ol>;
 }
 function StepHeader({step,title}:{step:1|2;title:string}){
@@ -80,6 +80,7 @@ function SummaryCard({items}:{items:{label:string;value:ReactNode;big?:boolean}[
   return <section className="artico-panel entry-summary">{items.map(i=><div key={i.label}><span>{t(i.label)}</span><strong className={i.big?'entry-big':''}>{i.value}</strong></div>)}</section>;
 }
 const docText=(r:{documentType:string|null;documentNumber:string|null})=>r.documentNumber?<span className="entry-mono">{r.documentNumber}</span>:<span>{t("Sin documento")}</span>;
+const BatchCell=({code,expirationDate}:{code:string|null;expirationDate:string|null})=>code?<div className="entry-batch-summary"><strong>{code}</strong><small className="entry-muted">{formatCalendarDate(expirationDate)}</small></div>:<span className="entry-muted">{t("No aplica")}</span>;
 const ProductCell=({name,code}:{name:string;code:string})=><><strong>{name}</strong><small className="entry-mono entry-code">{code}</small></>;
 
 /* ---------------------------- Listado (Figura 43) ---------------------------- */
@@ -312,7 +313,7 @@ function EntryDetail({id,navigate,flash,clearFlash}:{id:string;navigate:(p:strin
       <div className="artico-table entry-table entry-flat"><table>
         <thead><tr><th scope="col">{t("Producto")}</th><th scope="col">{t("Lote / vencimiento")}</th><th scope="col" className="entry-num">{t("Cant. ingreso")}</th><th scope="col" className="entry-num">{t("Costo ingreso")}</th><th scope="col" className="entry-num">{t("Stock resultante")}</th><th scope="col" className="entry-num">{t("Nuevo costo prom.")}</th></tr></thead>
         <tbody>{data.items.map(i=><tr key={i.id}>
-          <td><ProductCell name={i.productName} code={i.productCode}/></td><td>{i.batchCode?<><strong>{i.batchCode}</strong><small className="entry-muted">{formatCalendarDate(i.expirationDate)}</small></>:<span className="entry-muted">{t("No aplica")}</span>}</td>
+          <td><ProductCell name={i.productName} code={i.productCode}/></td><td><BatchCell code={i.batchCode} expirationDate={i.expirationDate}/></td>
           <td className="entry-num entry-mono"><strong>+{qty(i.quantity,i.unitOfMeasure)}</strong></td><td className="entry-num entry-mono">{cost(i.unitCost)}</td>
           <td className="entry-num entry-mono entry-up">{i.impact?<>{formatNumber(i.impact.stockBefore)} <span aria-label={t("pasa a")}>→</span> <strong>{qty(i.impact.stockAfter,i.unitOfMeasure)}</strong></>:'—'}</td>
           <td className="entry-num entry-mono">{i.impact?<>{cost(i.impact.costBefore)} <span aria-label={t("pasa a")}>→</span> <strong>{cost(i.impact.costAfter)}</strong></>:'—'}</td>
@@ -340,7 +341,7 @@ function EntryDetail({id,navigate,flash,clearFlash}:{id:string;navigate:(p:strin
       <div className="entry-section-head"><h2 id="entry-items">{t("Productos recibidos y lotes")}</h2></div>
       <div className="artico-table entry-table entry-flat"><table>
         <thead><tr><th scope="col">{t("Producto")}</th><th scope="col">{t("Lote / vencimiento")}</th><th scope="col" className="entry-num">{t("Cantidad")}</th><th scope="col" className="entry-num">{t("Costo unit.")}</th><th scope="col" className="entry-num">{t("Subtotal")}</th></tr></thead>
-        <tbody>{data.items.map(i=><tr key={i.id}><td><ProductCell name={i.productName} code={i.productCode}/></td><td>{i.batchCode?<><strong>{i.batchCode}</strong><small className="entry-muted">{formatCalendarDate(i.expirationDate)}</small></>:<span className="entry-muted">{t("No aplica")}</span>}</td><td className="entry-num entry-mono">{qty(i.quantity,i.unitOfMeasure)}</td><td className="entry-num entry-mono">{cost(i.unitCost)}</td><td className="entry-num entry-mono"><strong>{money(i.subtotal)}</strong></td></tr>)}</tbody>
+        <tbody>{data.items.map(i=><tr key={i.id}><td><ProductCell name={i.productName} code={i.productCode}/></td><td><BatchCell code={i.batchCode} expirationDate={i.expirationDate}/></td><td className="entry-num entry-mono">{qty(i.quantity,i.unitOfMeasure)}</td><td className="entry-num entry-mono">{cost(i.unitCost)}</td><td className="entry-num entry-mono"><strong>{money(i.subtotal)}</strong></td></tr>)}</tbody>
       </table></div>
     </section>
     {received&&<section className="artico-panel entry-section" aria-labelledby="entry-moves">
