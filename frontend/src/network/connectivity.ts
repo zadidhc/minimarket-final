@@ -30,6 +30,9 @@ function target(url:string):string {
   return url.split(/[?#]/)[0]!;
 }
 function moduleOf(path:string):string {
+  if(/^\/api\/workspace\/inventory(?:\/|$)/.test(path))return 'inventory';
+  if(/^\/api\/admin\/cash-registers(?:\/|$)/.test(path))return 'cash-registers';
+  if(/^\/api\/admin\/role-access(?:\/|$)/.test(path))return 'role-access';
   const name = /^\/api\/([a-z-]+)(?:\/|$)/.exec(path)?.[1] ?? '';
   return permitted.has(name) ? name : 'other';
 }
@@ -151,7 +154,12 @@ export class ConnectivityGate {
   };
   async request(url:string,init:RequestInit={}):Promise<Response>{
     const method=(init.method??'GET').toUpperCase();
-    const writing=!['GET','HEAD','OPTIONS'].includes(method);
+    const preview=method==='POST'&&target(url)==='/api/workspace/inventory/movements/preview';
+    // This single POST only calculates a projection; it does not write or reserve stock.
+    if(preview&&(!this.port.online()||!this.state.online)){
+      this.markLost();throw new ConnectivityError('offline');
+    }
+    const writing=!preview&&!['GET','HEAD','OPTIONS'].includes(method);
     let g:Guard|undefined;
     if(writing){
       if(!this.port.online())this.markLost();
@@ -182,7 +190,7 @@ export class ConnectivityGate {
           if(!object(content)&&!Array.isArray(content))throw new ConnectivityError('uncertain');
         }
         this.clear(g);
-      }else if(response.ok&&method==='GET'&&response.status!==204){
+      }else if(response.ok&&(method==='GET'||preview)&&response.status!==204){
         if(!response.headers.get('content-type')?.toLowerCase().includes('json'))throw new ConnectivityError('offline');
         const candidates=this.activeGuards().flatMap(guard=>{
           const plan=terminalVerification(guard.path);

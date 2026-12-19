@@ -6,7 +6,7 @@ import './connection.css';
 
 const labels:Record<string,string>={
   sales:'Punto de venta','cash-shifts':'Turno de caja','stock-receipts':'Entradas de mercadería',
-  'stock-transfers':'Transferencias',customers:'Clientes',suppliers:'Proveedores',products:'Catálogo',categories:'Categorías',inventory:'Existencias',
+  'stock-transfers':'Transferencias',customers:'Clientes',suppliers:'Proveedores',products:'Catálogo',categories:'Categorías',inventory:'Existencias','cash-registers':'Cajas','role-access':'Roles y permisos',
   admin:'Administración',organization:'Negocio',branches:'Sucursales',business:'Negocio',other:'Operaciones',
 };
 export function ConnectionNotice(){

@@ -1,4 +1,4 @@
-import {useWriteSuspended} from '../../network/browserConnection';
+import {connection,useConnection} from '../../network/browserConnection';
 import {cloneElement,isValidElement,useEffect,useRef,type ReactElement,type ReactNode} from 'react';
 import {t} from '../../i18n';
 import {ArticoButton,FieldHelp} from '../artico/Controls';
@@ -34,12 +34,15 @@ export function FormPage({title,description,back,onBack,backLabel='Volver al lis
     {children}
   </section>;
 }
-export function FormActions({onCancel,cancelLabel='Cancelar',submitLabel='Guardar cambios',busy=false,disabled=false,submitDisabled=false,children,className=''}:{
-  onCancel?:()=>void;cancelLabel?:string;submitLabel?:string;busy?:boolean;disabled?:boolean;submitDisabled?:boolean;children?:ReactNode;className?:string;
+export function FormActions({onCancel,cancelLabel='Cancelar',submitLabel='Guardar cambios',busy=false,disabled=false,submitDisabled=false,readOnlySubmit=false,children,className=''}:{
+  onCancel?:()=>void;cancelLabel?:string;submitLabel?:string;busy?:boolean;disabled?:boolean;submitDisabled?:boolean;readOnlySubmit?:boolean;children?:ReactNode;className?:string;
 }){
   const route=typeof window==='undefined'?'':window.location.pathname.split('/')[1];
-  const family:Record<string,string>={productos:'products',categorias:'categories',inventario:'inventory',usuarios:'admin',sucursales:'admin',negocio:'admin',clientes:'customers',proveedores:'suppliers',entradas:'stock-receipts',transferencias:'stock-transfers',ventas:'sales','turnos-caja':'cash-shifts'};
-  const suspended=useWriteSuspended('/api/'+(family[route??'']??'other'));
+  const paths:Record<string,string>={productos:'/api/products',categorias:'/api/categories',inventario:'/api/workspace/inventory',
+    usuarios:'/api/admin/users',sucursales:'/api/admin/branches',negocio:'/api/admin/business',cajas:'/api/admin/cash-registers',roles:'/api/admin/role-access',
+    clientes:'/api/customers',proveedores:'/api/suppliers',entradas:'/api/stock-receipts',transferencias:'/api/stock-transfers',ventas:'/api/sales','turnos-caja':'/api/cash-shifts'};
+  const {online}=useConnection();
+  const suspended=readOnlySubmit?!online:connection.isSuspended(paths[route??'']??'/api/other');
   return <div className={'standard-form-actions '+className}>
     {children??<>
       {onCancel&&<ArticoButton onClick={onCancel} disabled={busy||disabled}>{t(cancelLabel)}</ArticoButton>}

@@ -1,3 +1,4 @@
+import {apiFetch, useWriteSuspended, useConnection} from '../../network/browserConnection';
 import {useEffect,useRef,useState,type FormEvent} from 'react';
 import {authHeader,loadSession,notifySessionExpired} from '../../auth/session';
 import {formatBusinessTimestamp,formatCalendarDate,formatCurrency,formatNumber,t,useLocale} from '../../i18n';
@@ -57,7 +58,7 @@ const datePlus=(day:string,days:number)=>{
 const actions=['initial','count','expired','damaged'] as const;
 
 async function api<T>(path:string,json?:unknown):Promise<T>{
-  const r=await fetch(endpoint+path,{headers:{...authHeader(),...(json?{'Content-Type':'application/json'}:{})},
+  const r=await apiFetch(endpoint+path,{headers:{...authHeader(),...(json?{'Content-Type':'application/json'}:{})},
     ...(json?{method:'POST',body:JSON.stringify(json)}:{})});
   if(r.status===401)notifySessionExpired();
   const result=await r.json().catch(()=>null);
@@ -115,6 +116,8 @@ export function InventoryHistory({productId}:{productId:string}){
 }
 
 export function InventoryMovementPage({navigate}:{navigate:(path:string)=>void}){
+  const suspended=useWriteSuspended(endpoint);
+  const {online}=useConnection();
   const locale=useLocale(),l=translations[locale];
   const [query,setQuery]=useState(''),[catalog,setCatalog]=useState<Product[]|null>(null),[product,setProduct]=useState<Product|null>(null);
   const [snapshot,setSnapshot]=useState<Snapshot|null>(null),[operation,setOperation]=useState<Operation|''>('');
@@ -146,7 +149,7 @@ export function InventoryMovementPage({navigate}:{navigate:(path:string)=>void})
   const back=()=>dirty?setDiscard(true):leave();
   const openPreview=async(event:FormEvent)=>{
     event.preventDefault();
-    if(mutating.current||!snapshot||!operation||!product)return;
+    if(!online||mutating.current||!snapshot||!operation||!product)return;
     const errors:typeof fieldErrors={};
     for(const line of lines){
       const q=normalize(line.qty), n=Number(q);
@@ -164,7 +167,7 @@ export function InventoryMovementPage({navigate}:{navigate:(path:string)=>void})
     finally{mutating.current=false;setBusy(false);}
   };
   const apply=async()=>{
-    if(!pending||mutating.current)return;
+    if(!pending||suspended||mutating.current)return;
     mutating.current=true;setBusy(true);setError(null);
     try{
       const outcome=await api<{plan:Preview}>('/movements',{...pending.input,expected:pending.plan.expected});
@@ -227,11 +230,11 @@ export function InventoryMovementPage({navigate}:{navigate:(path:string)=>void})
           onClick={()=>{const key=++sequence.current;setLines(rows=>[...rows,{key,...emptyLine}]);setDirty(true);
             requestAnimationFrame(()=>document.getElementById((operation==='initial'?'inventory-lot-code-':'inventory-lot-id-')+key)?.focus());}}>{l.add}</ArticoButton>}
       </>}
-      <FormActions onCancel={back} submitLabel={l.preview} busy={busy} submitDisabled={!operation||!snapshot||blocked}/>
+      <FormActions onCancel={back} submitLabel={l.preview} readOnlySubmit busy={busy} submitDisabled={!operation||!snapshot||blocked}/>
     </form>
     <ConfirmDialog open={discard} title={t('Descartar cambios')} message={l.leave} confirmLabel={t('Descartar')} variant="warning"
       onConfirm={leave} onCancel={()=>setDiscard(false)}/>
-    <ConfirmDialog open={pending!==null} title={l.confirm} confirmLabel={l.confirm} loading={busy} variant="warning"
+    <ConfirmDialog open={pending!==null} title={l.confirm} confirmLabel={l.confirm} loading={busy} confirmDisabled={suspended} variant="warning"
       message={pending&&<>{l[pending.plan.operation]}. {l.before}: {qtyFormat(pending.plan.before)}. {l.after}: {qtyFormat(pending.plan.after)}.
         {' '}{l.cost}: {formatCurrency(pending.plan.costAfter,4)}.
         <ul className="inventory-preview-list">{pending.plan.lines.map((row,index)=>{

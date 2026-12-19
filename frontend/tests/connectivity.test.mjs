@@ -111,3 +111,24 @@ test('terminal evidence requires same identity and financial outcome details',()
  assert.equal(dispatch.matches({id:'6',status:'RECIBIDA'}),true);
  assert.equal(terminalVerification('/api/cash-shifts/open'),null);
 });
+
+test('inventory preview carries no write guard and does not reopen a blocked inventory mutation',async()=>{
+ const movement='/api/workspace/inventory/movements';
+ const preview=movement+'/preview';
+ const f=fixture(url=>{
+  if(url===movement)throw new TypeError('response dropped');
+  return json({quantity:'4'});
+ });
+ const c=f.create();
+ await assert.rejects(c.request(movement,init),kind('uncertain'));
+ assert.deepEqual(c.snapshot().guards.map(x=>x.module),['inventory']);
+ await assert.rejects(c.request(preview,init),kind('offline'));
+ await c.checkHealth();
+ assert.equal(c.isSuspended(movement),true);
+ assert.equal((await c.request(preview,init)).ok,true);
+ await assert.rejects(c.request(movement,init),kind('blocked'));
+ assert.deepEqual(c.snapshot().guards.map(x=>x.path),[movement]);
+ await c.request('/api/admin/cash-registers',init);
+ await c.request('/api/admin/role-access/2',init);
+ assert.deepEqual(f.calls,[[movement,'POST'],[health,'GET'],[preview,'POST'],['/api/admin/cash-registers','POST'],['/api/admin/role-access/2','POST']]);
+});

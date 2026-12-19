@@ -1,3 +1,4 @@
+import {apiFetch, useWriteSuspended} from '../../network/browserConnection';
 import {useEffect,useRef,useState,type FormEvent} from 'react';
 import {authHeader,notifySessionExpired} from '../../auth/session';
 import {formatCount,t,useLocale} from '../../i18n';
@@ -72,7 +73,7 @@ class RequestError extends Error {
  constructor(readonly code:string,readonly status:number){super(code);}
 }
 async function request<T>(url:string,init?:RequestInit){
- const res=await fetch(url,{...init,cache:'no-store',headers:{...authHeader(),...(init?.body?{'Content-Type':'application/json'}:{})}});
+ const res=await apiFetch(url,{...init,cache:'no-store',headers:{...authHeader(),...(init?.body?{'Content-Type':'application/json'}:{})}});
  if(res.status===401)notifySessionExpired();
  const body=await res.json().catch(()=>null);
  if(!res.ok||!body)throw new RequestError(typeof body?.error==='string'?body.error:'',res.status);
@@ -84,6 +85,7 @@ const changed=(next:Draft,current:Profile)=>next.description.trim()!==(current.d
 
 
 export function RoleAccessPage(){
+ const suspended=useWriteSuspended(api);
  const locale=useLocale(), l=copy[locale];
  const [view,setView]=useState<View|null>(null),[selected,setSelected]=useState(''),[draft,setDraft]=useState<Draft|null>(null);
  const [loading,setLoading]=useState(true),[saving,setSaving]=useState(false),[error,setError]=useState<string|null>(null),[notice,setNotice]=useState(false);
@@ -112,9 +114,9 @@ export function RoleAccessPage(){
   chosen.current=id;setSelected(id);setDraft(draftFor(p));setError(null);setNotice(false);
   requestAnimationFrame(()=>heading.current?.focus());
  };
- function revise(e:FormEvent){e.preventDefault();if(dirty&&canEdit&&!saving)setConfirm(true);}
+ function revise(e:FormEvent){e.preventDefault();if(dirty&&canEdit&&!saving&&!suspended)setConfirm(true);}
  async function save(){
-  if(!profile||!draft||!canEdit||submitting.current)return;
+  if(!profile||!draft||!canEdit||suspended||submitting.current)return;
   submitting.current=true;setSaving(true);setError(null);setNotice(false);
   try{
    const p=await request<Profile>(api+'/'+profile.id,{method:'PUT',body:JSON.stringify({...draft,revision:profile.revision})});
@@ -160,7 +162,7 @@ export function RoleAccessPage(){
     </fieldset>
     {canEdit&&<div className="standard-form-actions">
       {error==='ROLE_ACCESS_STALE'&&<ArticoButton disabled={saving||loading} onClick={()=>{setNotice(false);setReload(i=>i+1);}}>{l.reloadConflict}</ArticoButton>}
-      <ArticoButton variant="primary" type="submit" disabled={!dirty||saving||loading||error==='ROLE_ACCESS_STALE'}>{l.review}</ArticoButton>
+      <ArticoButton variant="primary" type="submit" disabled={!dirty||saving||loading||suspended||error==='ROLE_ACCESS_STALE'}>{l.review}</ArticoButton>
      </div>}
    </form>
   </div>}
@@ -170,7 +172,7 @@ export function RoleAccessPage(){
     {revoked.length>0&&<p>{l.no}: {revoked.map(label).join(', ')}.</p>}
     {!added.length&&!revoked.length&&<p>{l.noGrants}</p>}
     {draft&&profile&&draft.description.trim()!==(profile.description??'').trim()&&<p>{l.editDescription}</p>}
-   </>} confirmLabel={l.confirm} loading={saving} onCancel={()=>setConfirm(false)} onConfirm={()=>void save()}/>
+   </>} confirmLabel={l.confirm} loading={saving} confirmDisabled={suspended} onCancel={()=>setConfirm(false)} onConfirm={()=>void save()}/>
   <OperationDialog open={nextProfile!==null} operation="discard" onCancel={()=>setNextProfile(null)} onConfirm={()=>{if(nextProfile)select(nextProfile);setNextProfile(null);}}/>
  </>;
 }

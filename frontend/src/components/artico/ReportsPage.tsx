@@ -1,3 +1,4 @@
+import {apiFetch} from '../../network/browserConnection';
 import {useEffect,useMemo,useState,type FormEvent} from 'react';
 import {authHeader,notifySessionExpired} from '../../auth/session';
 import {t,useLocale,formatNumber} from '../../i18n';
@@ -22,8 +23,8 @@ type Result={title:string;columns:Column[];rows:Row[];page:number;hasMore:boolea
 const blank:Filters={from:'',to:'',product:'',segment:''};
 
 function toMessage(e:unknown){return e instanceof Error?e.message:'No se pudo consultar el reporte.'}
-async function getReport(url:string,signal?:AbortSignal){
- const resp=await fetch(url,{headers:authHeader(),signal});
+async function getReport(url:string,signal?:AbortSignal,binary=false){
+ const resp=await (binary?fetch:apiFetch)(url,{headers:authHeader(),signal});
  if(resp.status===401)notifySessionExpired();
  if(!resp.ok){
   const error=await resp.json().catch(()=>null) as {error?:string}|null;
@@ -84,7 +85,7 @@ export function ReportsPage({branch}:{branch:string}){
  async function download(format:'pdf'|'xlsx'){
   setExporting(format);setExportFeedback({});
   try{
-   const result=await getReport('/api/admin/reports/export?'+query+'&format='+format);
+   const result=await getReport('/api/admin/reports/export?'+query+'&format='+format,undefined,true);
    const blob=await result.blob();
    const url=URL.createObjectURL(blob);
    const anchor=document.createElement('a');

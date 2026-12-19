@@ -11,6 +11,7 @@ export interface ConfirmDialogProps {
   cancelLabel?: string | null;
   variant?: ConfirmDialogVariant;
   loading?: boolean;
+  confirmDisabled?: boolean;
   onConfirm: () => void;
   onCancel: () => void;
 }
@@ -27,6 +28,7 @@ export function ConfirmDialog({
   cancelLabel = 'Cancelar',
   variant = 'default',
   loading = false,
+  confirmDisabled = false,
   onConfirm,
   onCancel,
 }: ConfirmDialogProps) {
@@ -112,6 +114,7 @@ export function ConfirmDialog({
         </h2>
         <div id={messageId} className="confirm-dialog-message">
           {typeof message==='string'?t(message):message}
+          {confirmDisabled&&<p role="status">{t('El envío no está disponible. Revisa el estado de conexión y vuelve al formulario.')}</p>}
         </div>
         <div className="confirm-dialog-actions">
           {cancelLabel !== null && <button
@@ -127,7 +130,7 @@ export function ConfirmDialog({
             ref={confirmButtonRef}
             type="button"
             className={confirmClassName}
-            disabled={loading}
+            disabled={loading||confirmDisabled}
             onClick={onConfirm}
           >
             {t(loading ? 'Procesando…' : confirmLabel)}
