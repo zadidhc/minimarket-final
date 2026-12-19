@@ -32,13 +32,21 @@ export class PrismaTransfers implements TransferPort {
     return head;
   }
   async detail(scope: Scope, id: string, db: DB = this.db) {
-    const head = await this.head(db, scope, id);
-    const items = await db.$queryRaw<TransferDetail['items']>`
-      SELECT i.id::text, p.id::text AS "productId", p.code AS "productCode", p.name AS "productName",
-        i.quantity::text, b.id::text AS "batchId", b.batch_code AS "batchCode", to_char(b.expiration_date,'YYYY-MM-DD') AS "expirationDate"
-      FROM stock_transfer_items i JOIN products p ON p.id=i.product_id
-      LEFT JOIN batches b ON b.id=i.batch_id WHERE i.stock_transfer_id=${id}::bigint ORDER BY i.id`;
-    return {...head, items};
+    // Leer cabecera, alcance y líneas en el mismo snapshot. Un borrador puede cambiar
+    // sus sucursales y reemplazar todas sus líneas entre dos consultas READ COMMITTED.
+    const [result] = await db.$queryRaw<TransferDetail[]>`
+      SELECT h.*, COALESCE(details.items, '[]'::jsonb) AS items
+      FROM (${heads(scope)} AND t.id=${id}::bigint) h
+      LEFT JOIN LATERAL (
+        SELECT jsonb_agg(jsonb_build_object(
+          'id',i.id::text,'productId',p.id::text,'productCode',p.code,'productName',p.name,
+          'quantity',i.quantity::text,'batchId',b.id::text,'batchCode',b.batch_code,
+          'expirationDate',to_char(b.expiration_date,'YYYY-MM-DD')) ORDER BY i.id) AS items
+        FROM stock_transfer_items i JOIN products p ON p.id=i.product_id
+        LEFT JOIN batches b ON b.id=i.batch_id WHERE i.stock_transfer_id=h.id::bigint
+      ) details ON true`;
+    if (!result) throw new TransferError('TRANSFER_NOT_FOUND', 404);
+    return result;
   }
   async options(scope: Scope, origin?: string): Promise<TransferOptions> {
     const branches = await this.db.$queryRaw<TransferOptions['branches']>`

@@ -42,11 +42,12 @@ export type ReceiptDetail = ReceiptSummary & {
   movements?: Array<{ productCode: string; productName: string; reason: string; quantity: string } & StockImpact>;
 };
 
-/** Movimiento del historial de un inventario, en orden cronológico. */
+/** Movimiento del historial de un inventario, en el orden de aplicación. */
 export type InventoryHistoryRow = {
   inventoryId: string;
   productId: string;
   receiptItemId: string | null;
+  transferId?: string | null;
   movementType: string;
   quantity: string;
   unitCost: string;

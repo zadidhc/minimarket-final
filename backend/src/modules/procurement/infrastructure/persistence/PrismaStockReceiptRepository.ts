@@ -228,15 +228,23 @@ export class PrismaStockReceiptRepository implements StockReceiptRepository {
   }
 
   history(branchId: string, receiptId: string) {
+    // La identidad se asigna tras adquirir el bloqueo del inventario en todos los
+    // productores del diario. occurred_at por defecto es el inicio de la transacción:
+    // puede preceder a un ingreso/egreso que se aplicó primero mientras esta esperaba.
     return this.db().$queryRaw<InventoryHistoryRow[]>`
+      WITH relevant AS (
+        SELECT m2.inventory_id, MAX(m2.id) AS last_movement
+        FROM inventory_movements m2 JOIN stock_receipt_items i ON i.id = m2.stock_receipt_item_id
+        WHERE i.stock_receipt_id = ${receiptId}::bigint GROUP BY m2.inventory_id
+      )
       SELECT m.inventory_id::text AS "inventoryId", inv.product_id::text AS "productId",
-        m.stock_receipt_item_id::text AS "receiptItemId", m.movement_type AS "movementType",
-        m.quantity::text AS quantity, m.unit_cost::text AS "unitCost", m.reason
-      FROM inventory_movements m JOIN inventories inv ON inv.id = m.inventory_id
-      WHERE inv.branch_id = ${branchId}::bigint AND m.inventory_id IN (
-        SELECT m2.inventory_id FROM inventory_movements m2
-        JOIN stock_receipt_items i ON i.id = m2.stock_receipt_item_id
-        WHERE i.stock_receipt_id = ${receiptId}::bigint)
-      ORDER BY m.inventory_id, m.occurred_at, m.id`;
+        m.stock_receipt_item_id::text AS "receiptItemId", transfer.stock_transfer_id::text AS "transferId",
+        m.movement_type AS "movementType", m.quantity::text AS quantity, m.unit_cost::text AS "unitCost", m.reason
+      FROM inventory_movements m
+      JOIN relevant r ON r.inventory_id = m.inventory_id AND m.id <= r.last_movement
+      JOIN inventories inv ON inv.id = m.inventory_id
+      LEFT JOIN stock_transfer_items transfer ON transfer.id = m.stock_transfer_item_id
+      WHERE inv.branch_id = ${branchId}::bigint
+      ORDER BY m.inventory_id, m.id`;
   }
 }
