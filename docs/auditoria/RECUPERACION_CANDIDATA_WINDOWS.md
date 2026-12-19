@@ -1,6 +1,24 @@
 # Recuperar y probar Minimarket en Windows sin perder datos
 
-Candidata: `726a551f8514697e9af960236254c9f380dee452`. Paquete: `Minimarket_cierre_726a551.zip`. Esta guía no publica, fusiona ni congela la candidata. Abre PowerShell y ejecuta cada bloque por separado. **Si un comando Git/Docker devuelve error, no sigas con el siguiente.** Usa Git y Docker Desktop encendido con contenedores Linux. Node.js 24 en Windows sólo se necesita para las pruebas opcionales de navegador.
+La candidata inicial es `726a551f8514697e9af960236254c9f380dee452` (`Minimarket_cierre_726a551.zip`). La revisión posterior, `fix/validacion-candidata`, se entrega con un bundle **autocontenido** y `RECUPERAR_VALIDACION.ps1`. Para recuperar la última revisión, usa el bloque de «Paquete nuevo»; la sección 1 conserva el procedimiento para el bundle inicial delgado. Esta guía no publica, fusiona ni congela la candidata. Abre PowerShell y ejecuta cada bloque por separado. **Si un comando Git/Docker devuelve error, no sigas con el siguiente.** Usa Git y Docker Desktop encendido con contenedores Linux. Node.js 24 en Windows sólo se necesita para las pruebas opcionales de navegador.
+
+## Paquete nuevo: recuperar la última revisión
+
+Desde Descargas, descomprime el ZIP **en una carpeta nueva**, abre y revisa el archivo `RECUPERAR_VALIDACION.ps1`. El ZIP original debe permanecer en Descargas. Ejecuta lo siguiente en PowerShell. El patrón admite el sufijo «(1)» si solo está una copia:
+
+```powershell
+$Downloads = Join-Path $env:USERPROFILE 'Downloads'
+$Packages = @(Get-ChildItem -LiteralPath $Downloads -File -Filter 'Minimarket_validacion_*.zip')
+if ($Packages.Count -ne 1) { throw 'Deja solo el ZIP de la última validación en Descargas o selecciona su ruta exacta en $Zip.' }
+$Zip = $Packages[0].FullName
+$Folder = Join-Path $Downloads ('mm-ayuda-' + [guid]::NewGuid().ToString('N').Substring(0,8))
+Expand-Archive -LiteralPath $Zip -DestinationPath $Folder
+$Recover = Join-Path $Folder 'RECUPERAR_VALIDACION.ps1'
+powershell.exe -NoProfile -ExecutionPolicy Bypass -File $Recover -ZipPath $Zip
+if ($LASTEXITCODE -ne 0) { throw 'Falló la recuperación. No continúes.' }
+```
+
+El modo de ejecución anterior solo se aplica a ese proceso, tras revisar el script. Si no había repositorio, el script recupera directamente en `C:\PROYECTOS\minimarket-mini`. Si ya existía, prueba en la carpeta hermana `C:\PROYECTOS\minimarket-mini-candidata-validacion` y no cambia el checkout original. Usa la ruta exacta que imprime el script en **cada** bloque de las secciones 2 y 3 sustituyendo el valor de `$Candidate`. Usa los pasos de la sección 1 solo si vas a recuperar el bundle inicial.
 
 ## 1. Descargar, verificar e importar los cuatro refs
 
@@ -70,7 +88,7 @@ El bundle es **delgado**: necesita `094ad763…`. Si tu clon es superficial (`gi
 Abre una **consola exclusiva de QA**, sin copiar el `.env` real. Los puertos de revisión son `127.0.0.1:13000` (API) y `127.0.0.1:15173` (web); PostgreSQL no se publica. Si otro proceso usa esos puertos, identifica qué servicio es antes de continuar. El override monta sólo `backend/tests` porque la imagen de revisión no los copia. Las rutas relativas se resuelven desde el primer Compose, dentro de la candidata.
 
 ```powershell
-$Candidate = 'C:\PROYECTOS\minimarket-mini-candidata-726a551'
+$Candidate = 'C:\PROYECTOS\minimarket-mini-candidata-validacion' # Usa la ruta que imprimió la recuperación.
 Set-Location -LiteralPath $Candidate
 git rev-parse HEAD
 docker version
@@ -89,8 +107,36 @@ $env:COMPOSE_PROJECT_NAME = "minimarket_qa_$QaId"
 $env:MM_REVISION_AUTH_SECRET = [guid]::NewGuid().ToString('N') + [guid]::NewGuid().ToString('N')
 $DemoPassword = 'qa-' + [guid]::NewGuid().ToString('N')
 
-docker compose config --quiet
+$ConfigText = docker compose config --format json
 if ($LASTEXITCODE -ne 0) { throw 'Compose de QA inválido.' }
+$Config = ($ConfigText -join "`n") | ConvertFrom-Json
+if ($Config.name -ne $env:COMPOSE_PROJECT_NAME) { throw 'El proyecto resuelto no es QA.' }
+$DbService = $Config.services.db
+if ($DbService.ports -or $DbService.container_name -or $Config.services.backend.container_name -or $Config.services.frontend.container_name) {
+    throw 'QA no puede publicar PostgreSQL ni usar nombres de contenedor fijos.'
+}
+$DbVolume = @($DbService.volumes | Where-Object { $_.type -eq 'volume' -and $_.target -eq '/var/lib/postgresql' })
+if ($DbVolume.Count -ne 1 -or $DbVolume[0].source -ne 'revision_pg' -or $Config.volumes.revision_pg.name -ne ("${env:COMPOSE_PROJECT_NAME}_revision_pg")) {
+    throw 'El volumen PostgreSQL de QA no está aislado.'
+}
+$ApiPorts = @($Config.services.backend.ports)
+$WebPorts = @($Config.services.frontend.ports)
+if ($ApiPorts.Count -ne 1 -or $WebPorts.Count -ne 1 -or
+    $ApiPorts[0].host_ip -ne '127.0.0.1' -or [string]$ApiPorts[0].published -ne '13000' -or
+    $WebPorts[0].host_ip -ne '127.0.0.1' -or [string]$WebPorts[0].published -ne '15173') {
+    throw 'Las publicaciones no corresponden a los puertos exclusivos de QA.'
+}
+function Require-QABind($Service,[string]$Target,[string]$Source) {
+    $Mount = @($Service.volumes | Where-Object { $_.type -eq 'bind' -and $_.target -eq $Target })
+    if ($Mount.Count -ne 1 -or -not $Mount[0].read_only -or
+        (Resolve-Path -LiteralPath $Mount[0].source).Path -ne (Resolve-Path -LiteralPath $Source).Path) {
+        throw "Montaje de QA inesperado: $Target"
+    }
+}
+Require-QABind $DbService '/docker-entrypoint-initdb.d' (Join-Path $Candidate 'db\init')
+Require-QABind $Config.services.backend '/app/tests' (Join-Path $Candidate 'backend\tests')
+Write-Host ("QA verificada: " + $Config.name + " / " + $Config.volumes.revision_pg.name + " / localhost 13000 y 15173")
+Remove-Variable ConfigText,Config,DbService,DbVolume,ApiPorts,WebPorts
 docker compose up -d --build --wait
 if ($LASTEXITCODE -ne 0) { throw 'No arrancó QA.' }
 docker compose exec -T -e "DEV_SEED_PASSWORD=$DemoPassword" backend npx tsx src/scripts-seed-dev.ts
@@ -122,7 +168,7 @@ Push-Location frontend
 try {
     npm ci
     if ($LASTEXITCODE -ne 0) { throw 'Falló npm ci en Windows.' }
-    npx playwright install chromium firefox
+    npx playwright install chromium firefox webkit
     if ($LASTEXITCODE -ne 0) { throw 'No se instalaron los navegadores de Playwright.' }
     $env:MINIMARKET_BROWSER_URL = 'http://127.0.0.1:15173'
     $env:DEV_SEED_PASSWORD = $DemoPassword
@@ -148,7 +194,7 @@ Usa otra consola, sin las variables COMPOSE de QA, y una ventana de mantenimient
 
 ```powershell
 $Repo = 'C:\PROYECTOS\minimarket-mini'
-$Candidate = 'C:\PROYECTOS\minimarket-mini-candidata-726a551'
+$Candidate = 'C:\PROYECTOS\minimarket-mini-candidata-validacion' # Usa la ruta que imprimió la recuperación.
 $ExistingEnv = Join-Path $Repo '.env'
 if (-not (Test-Path -LiteralPath $ExistingEnv -PathType Leaf)) { throw 'Falta el .env original. No lo sustituyas.' }
 $DbContainer = 'minimarket-db'

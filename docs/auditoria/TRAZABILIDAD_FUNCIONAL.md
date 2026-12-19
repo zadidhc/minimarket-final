@@ -174,3 +174,11 @@ Las tablas anteriores son históricas. Esta actualización registra el comportam
 | **RN-26** | IGV según afectación implementada; Amazonía no activa una exoneración automática. No se inventaron supuestos tributarios regionales. |
 | **RN-27** | Solo cierra con efectivo exacto, sin ventas pendientes; no cuenta tarjeta ni vuelto. |
 | **RN-28** | Acceso por rol y permiso, ámbito de negocio/sucursal, revocación efectiva y reglas de concesión. No se promete seguridad absoluta. |
+
+## Delta de la validación de candidata
+
+- **RF-04/CU-02:** las acciones y rutas de escritura del Catálogo corresponden a `catalog:write`; lectura y estado no interactivo permanecen con `catalog:read`. El rol de Almacenero no se amplió. Véase el caso Firefox de solo lectura y la diferencia de alcance del CU en `VALIDACION_CANDIDATA.md`.
+- **RF-06/CU-03:** se retira el límite de 500 del visor dedicado; búsqueda por nombre/código/categoría y paginación cubren el ámbito de la sucursal asignada. Detalle/directo ya no depende de la página. En Reportes permanece el filtro de sucursal autorizada en la empresa. Inicio de Almacén conserva su muestra, no el visor completo.
+- **RF-21/CU-10:** consultar/editar negocio provisionado, sin alta inicial operativa. Requiere decisión de alcance si el verbo «registrar» del informe exige esa alta en la interfaz.
+- **RF-15, RF-20 y RN vinculadas:** el conflicto concurrente de código de caja devuelve 409 y no duplica; reportes ajusta la paginación a 320 en ambas lenguas. No se alteran las restricciones SQL ni las cardinalidades.
+- **RF-22/RF-23:** no se acredita DNI/RUC externo ni SUNAT a partir de registros locales. Los estados del resto de RF, CU y RN se conservan en las matrices y su evidencia anterior.
