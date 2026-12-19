@@ -18,7 +18,7 @@ button:focus-visible,input:focus-visible,select:focus-visible,a:focus-visible,te
 .artico-logo strong,.artico-login-logo strong{display:block;font:700 17px "Wix Madefor Display",system-ui,sans-serif;line-height:1.25;white-space:nowrap}
 .artico-logo small,.artico-login-logo small{display:block;font-size:12px;color:#94a3b8;white-space:nowrap}
 .artico-nav{display:flex;flex-direction:column;gap:4px;margin-top:22px;overflow:auto;flex:1}
-.artico-nav button{border:0;background:transparent;color:#cbd5e1;border-radius:8px;display:flex;align-items:center;justify-content:flex-start;padding:12px;gap:12px;text-align:left;font-size:14px;min-height:46px;font-weight:600}
+.artico-nav button{border:0;background:transparent;color:#cbd5e1;border-radius:8px;display:flex;align-items:center;justify-content:flex-start;padding:12px;gap:12px;text-align:left;min-height:46px;}
 .artico-nav button .material-symbols-outlined{font-size:22px;flex:none}
 .artico-nav button.selected{background:#38bdf8;color:#0f172a;font-weight:700}
 .artico-nav button:not(.selected):hover{background:#1e293b;color:#fff}
@@ -46,8 +46,8 @@ button:focus-visible,input:focus-visible,select:focus-visible,a:focus-visible,te
 .artico-top-user{max-width:155px;min-width:0}.artico-top-user small{color:var(--muted)}
 .artico-content{padding:28px 28px 40px;max-width:1800px;width:100%;margin:0 auto;min-width:0}
 .artico-page-title{display:flex;justify-content:space-between;align-items:center;gap:16px;margin:0 0 24px}
-.artico-page-title h1{font-weight:700;font-size:28px;letter-spacing:-.35px;line-height:1.22;margin:0 0 6px}
-.artico-page-title p{margin:0;color:var(--slate);font-size:14px}
+.artico-page-title h1{;margin:0 0 6px}
+.artico-page-title p{margin:0;color:var(--slate);}
 .artico-primary,.workspace-shell .primary,.artico-login-layout .primary{background:var(--cyan);border:1px solid var(--cyan);color:var(--ink);font-weight:700;border-radius:8px;box-shadow:none;padding:10px 16px}
 .artico-primary:hover,.workspace-shell .primary:hover,.artico-login-layout .primary:hover{background:#0ea5e9;border-color:#0ea5e9;color:var(--ink)}
 .artico-text-button{border:0;background:transparent;color:#0369a1;border-radius:5px;padding:7px 9px;font-weight:600;font-size:13px;min-height:36px;white-space:normal}
@@ -69,12 +69,12 @@ button:focus-visible,input:focus-visible,select:focus-visible,a:focus-visible,te
 .artico-donut-layout{display:flex;align-items:center;gap:20px}.artico-donut{width:130px;height:130px;border-radius:50%;display:grid;place-items:center;flex:none}.artico-donut>div{width:94px;height:94px;background:#fff;border-radius:50%;display:grid;align-content:center;text-align:center}.artico-donut strong{font-size:24px}.artico-donut small{font-size:12px;color:var(--muted)}.artico-legend{flex:1;min-width:0}.artico-legend>div{display:flex;align-items:center;gap:6px;font-size:12px;margin:10px 0}.artico-legend>div>span{width:9px;height:9px;border-radius:2px;flex:none}.artico-legend small{margin-left:auto;white-space:nowrap}
 .artico-table{overflow:auto;background:#fff;border:1px solid var(--line);border-radius:10px}
 .artico-table table{border-collapse:collapse;width:100%;min-width:500px}
-.artico-table th{background:#f8fafc;color:var(--slate);font-size:12px;white-space:nowrap;font-weight:700;text-transform:uppercase;letter-spacing:.025em}
-.artico-table td{font-size:14px;color:var(--ink)}.artico-table th,.artico-table td{padding:13px 14px;border-bottom:1px solid #e2e8f0}
+.artico-table th{background:#f8fafc;color:var(--slate);white-space:nowrap;text-transform:uppercase;}
+.artico-table td{;color:var(--ink)}.artico-table th,.artico-table td{padding:13px 14px;border-bottom:1px solid #e2e8f0}
 .artico-table tr:last-child td{border-bottom:0}.artico-table tbody tr:hover{background:#f8fafc}
 .artico-empty{text-align:center;color:var(--muted);padding:27px 12px}.artico-empty .material-symbols-outlined{font-size:32px;color:#94a3b8}.artico-empty p{margin:8px 0 0;font-size:14px}
-.artico-status{display:inline-flex;border-radius:6px;padding:4px 8px;white-space:nowrap;font-size:11px;font-weight:700}.artico-status.good{background:#dcfce7;color:#14532d}.artico-status.warn{background:#fef3c7;color:#78350f}.artico-status.bad{background:#fee2e2;color:#7f1d1d}.artico-status.neutral{background:#e2e8f0;color:#334155}
-.artico-filters{display:flex;flex-wrap:wrap;gap:16px;padding:16px;border:1px solid var(--line);background:#fff;border-radius:10px;margin-bottom:20px}.artico-filters>label{display:flex;flex-direction:column;gap:6px;min-width:140px;flex:1;font-size:13px;font-weight:600;color:var(--slate)}.artico-filters>label:first-child{flex:2}
+.artico-status{display:inline-flex;border-radius:6px;padding:4px 8px;white-space:nowrap;}.artico-status.good{background:#dcfce7;color:#14532d}.artico-status.warn{background:#fef3c7;color:#78350f}.artico-status.bad{background:#fee2e2;color:#7f1d1d}.artico-status.neutral{background:#e2e8f0;color:#334155}
+.artico-filters{display:flex;flex-wrap:wrap;gap:16px;padding:16px;border:1px solid var(--line);background:#fff;border-radius:10px;margin-bottom:20px}.artico-filters>label{display:flex;flex-direction:column;gap:6px;min-width:140px;flex:1;color:var(--slate)}.artico-filters>label:first-child{flex:2}
 .artico-filters input,.artico-filters select,.artico-login-layout input,.workspace-shell input,.workspace-shell select,.workspace-shell textarea{border-color:#94a3b8;color:var(--ink);background:#fff;border-radius:8px}
 .artico-roles{display:grid;grid-template-columns:300px minmax(0,1fr);gap:20px;align-items:start}.artico-role-card{white-space:normal;width:100%;margin:0 0 12px;text-align:left;justify-content:space-between;border:1px solid var(--line);border-radius:10px;background:#fff;padding:16px;gap:12px}.artico-role-card.selected{border:2px solid #0284c7;background:#f0f9ff}.artico-role-card strong,.artico-role-card small{display:block}.artico-role-card small{margin-top:5px;color:var(--muted);font-size:12px}
 .artico-detail-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:18px}.artico-detail-grid>div{padding:12px;background:#f8fafc;border-radius:7px}.artico-detail-grid dt{font-size:12px;color:var(--muted);font-weight:600}.artico-detail-grid dd{margin:4px 0 0;font-size:15px;font-weight:600;overflow-wrap:anywhere}
@@ -82,12 +82,12 @@ button:focus-visible,input:focus-visible,select:focus-visible,a:focus-visible,te
 .artico-error-panel{text-align:center;padding:36px 20px}.artico-error-panel>.material-symbols-outlined{font-size:32px;color:#0369a1}.artico-error-panel p{color:var(--muted)}
 /* Existing catalog and its dialogs retain all validation and handlers, only its skin changes. */
 .workspace-shell .container.main-content{width:100%;max-width:none;margin:0;padding:0}
-.workspace-shell .top h1,.workspace-shell .form-title h1{font-size:28px}
+.workspace-shell .top h1,.workspace-shell .form-title h1{}
 .workspace-shell .eyebrow{color:#0369a1}.workspace-shell .subtitle,.workspace-shell .muted,.workspace-shell .result,.workspace-shell .field-hint,.workspace-shell .single-page{color:#64748b}
 .workspace-shell .filters,.workspace-shell .table-view,.workspace-shell .card,.workspace-shell .loading-state,.workspace-shell .empty,.workspace-shell .product-form fieldset{border-color:#cbd5e1;box-shadow:0 1px 2px #0f172a12;background:#fff}
 .workspace-shell .table-view th{background:#f8fafc;color:#334155}.workspace-shell .table-view td{border-color:#e2e8f0;color:#0f172a}.workspace-shell .table-view tbody tr:hover{background:#f8fafc}
 .workspace-shell .product-name,.workspace-shell .code-text,.workspace-shell .product-form legend,.workspace-shell .field>label,.workspace-shell .filter-group label{color:#0f172a}
-.workspace-shell .code-text{font-family:"Red Hat Mono",monospace}
+.workspace-shell .code-text{}
 .workspace-shell .btn-edit,.workspace-shell .btn-cancel,.workspace-shell .page-btn,.workspace-shell .back{border-color:#94a3b8;color:#334155;background:white}
 .workspace-shell .btn-edit:hover,.workspace-shell .btn-cancel:hover,.workspace-shell .page-btn:hover,.workspace-shell .back:hover{background:#e0f2fe;color:#0c4a6e}
 .workspace-shell .btn-link,.artico-login-layout .btn-link{color:#0369a1}
@@ -107,15 +107,15 @@ button:focus-visible,input:focus-visible,select:focus-visible,a:focus-visible,te
 .artico-login-layout .login-card{width:min(448px,100%);padding:30px 32px;border:1px solid var(--line);border-radius:12px;box-shadow:0 2px 5px #0f172a11;gap:18px}
 .artico-login-layout .login-brand{justify-content:center;margin:0}
 .artico-login-layout .login-brand .brand-mark{background:#0f172a;color:#38bdf8;border-radius:999px;width:65px;height:65px;font-size:33px}
-.artico-login-layout .login-card h1{text-align:center;color:#0f172a;font-size:28px;font-weight:700}
-.artico-login-layout .login-card .subtitle{text-align:center;color:#334155;margin-bottom:5px;font-size:15px}
+.artico-login-layout .login-card h1{text-align:center;color:#0f172a;}
+.artico-login-layout .login-card .subtitle{text-align:center;color:#334155;margin-bottom:5px;}
 .artico-login-layout .field>label{color:#334155}.artico-login-layout .field-hint,.artico-login-layout .login-help{color:#64748b}
 .artico-login-layout .login-help{padding-top:13px;border-top:1px solid #e2e8f0}
 .artico-login-footer{padding:15px;text-align:center;color:var(--muted);font-size:12px}
 .mobile-menu,.artico-overlay{display:none}
 @media(max-width:1200px){.workspace-shell{grid-template-columns:220px minmax(0,1fr)}.artico-content{padding:24px 20px}.artico-top-user,.artico-divider{display:none}.artico-kpi{padding:15px}.artico-kpi strong{font-size:26px}.artico-kpi-icon{width:34px;height:34px}.artico-donut-layout{gap:10px}.artico-donut{width:105px;height:105px}.artico-donut>div{width:73px;height:73px}}
 @media(max-width:1000px){.artico-kpis{grid-template-columns:repeat(2,minmax(0,1fr))}.artico-charts{grid-template-columns:1fr}.artico-roles{grid-template-columns:1fr}.artico-language{display:none}.artico-login-header .artico-language{display:flex}.artico-location select{max-width:220px}.artico-topbar{gap:10px;padding:10px 16px}}
-@media(max-width:820px){.workspace-shell,.workspace-shell.sidebar-collapsed{display:block}.artico-sidebar{position:fixed;left:0;top:0;width:248px;transform:translateX(-105%);transition:transform .2s ease;visibility:hidden;z-index:40}.mobile-nav-open .artico-sidebar{transform:none;visibility:visible}.sidebar-collapsed .artico-nav-text,.sidebar-collapsed .artico-account .artico-exit{display:block}.sidebar-collapsed .artico-nav button{justify-content:flex-start}.artico-overlay{display:block;position:fixed;inset:0;width:100%;height:100%;background:#0f172a80;border:0;z-index:39}.desktop-menu{display:none}.mobile-menu{display:inline-flex}.artico-topbar{padding:8px 10px;min-height:56px}.artico-content{padding:18px 12px 28px}.artico-topright{gap:5px}.artico-topright>.artico-avatar{display:none}.location-label{display:none}.artico-location{font-size:13px;gap:4px}.artico-location select{max-width:185px;font-size:12px;min-width:0}.artico-page-title{align-items:flex-start;flex-direction:column;gap:12px;margin-bottom:18px}.artico-page-title h1{font-size:25px}.artico-kpis{gap:10px;margin-bottom:16px}.artico-kpi{padding:12px;gap:8px}.artico-kpi strong{font-size:22px}.artico-kpi p{font-size:12px;line-height:1.3}.artico-kpi-icon{width:28px;height:28px;font-size:17px}.artico-kpi small{font-size:11px}.artico-panel{padding:14px}.artico-panel-heading h2{font-size:17px}.artico-table td{font-size:13px}.artico-detail-grid{grid-template-columns:1fr}.artico-login-header{padding:14px 12px}.artico-login-header .artico-language{font-size:11px}.artico-login-logo strong{font-size:15px}.artico-login-logo small{font-size:11px}.artico-login-logo .artico-logo-icon{width:35px;height:35px}.artico-login-layout .login-card{padding:25px 20px}.artico-login-layout .login-page{padding:24px 12px}.workspace-shell .top h1,.workspace-shell .form-title h1{font-size:25px}}
+@media(max-width:820px){.workspace-shell,.workspace-shell.sidebar-collapsed{display:block}.artico-sidebar{position:fixed;left:0;top:0;width:248px;transform:translateX(-105%);transition:transform .2s ease;visibility:hidden;z-index:40}.mobile-nav-open .artico-sidebar{transform:none;visibility:visible}.sidebar-collapsed .artico-nav-text,.sidebar-collapsed .artico-account .artico-exit{display:block}.sidebar-collapsed .artico-nav button{justify-content:flex-start}.artico-overlay{display:block;position:fixed;inset:0;width:100%;height:100%;background:#0f172a80;border:0;z-index:39}.desktop-menu{display:none}.mobile-menu{display:inline-flex}.artico-topbar{padding:8px 10px;min-height:56px}.artico-content{padding:18px 12px 28px}.artico-topright{gap:5px}.artico-topright>.artico-avatar{display:none}.location-label{display:none}.artico-location{font-size:13px;gap:4px}.artico-location select{max-width:185px;font-size:12px;min-width:0}.artico-page-title{align-items:flex-start;flex-direction:column;gap:12px;margin-bottom:18px}.artico-page-title h1{}.artico-kpis{gap:10px;margin-bottom:16px}.artico-kpi{padding:12px;gap:8px}.artico-kpi strong{font-size:22px}.artico-kpi p{font-size:12px;line-height:1.3}.artico-kpi-icon{width:28px;height:28px;font-size:17px}.artico-kpi small{font-size:11px}.artico-panel{padding:14px}.artico-panel-heading h2{font-size:17px}.artico-table td{}.artico-detail-grid{grid-template-columns:1fr}.artico-login-header{padding:14px 12px}.artico-login-header .artico-language{font-size:11px}.artico-login-logo strong{font-size:15px}.artico-login-logo small{font-size:11px}.artico-login-logo .artico-logo-icon{width:35px;height:35px}.artico-login-layout .login-card{padding:25px 20px}.artico-login-layout .login-page{padding:24px 12px}.workspace-shell .top h1,.workspace-shell .form-title h1{}}
 @media(prefers-reduced-motion:reduce){*{scroll-behavior:auto!important;transition:none!important}}
 
 /* Canonical Stitch controls: palette, icon size and spacing taken from DESIGN.md and
@@ -136,11 +136,11 @@ button:focus-visible,input:focus-visible,select:focus-visible,a:focus-visible,te
 .artico-btn--danger:hover:enabled {background:#fee2e2}
 .artico-btn--success {background:#fff;color:#15803d;border-color:#15803d}
 .artico-btn--success:hover:enabled {background:#dcfce7}
-.artico-btn--compact {min-height:28px;padding:4px 8px;gap:4px;font-size:14px;line-height:18px}
+.artico-btn--compact {min-height:28px;padding:4px 8px;gap:4px;}
 .artico-btn--compact .material-symbols-outlined {font-size:16px}
 .workspace-shell .table-actions {gap:4px;flex-wrap:nowrap}
 .workspace-shell .table-actions .artico-btn--compact {min-height:28px}
-.artico-status {display:inline-flex;align-items:center;gap:4px;padding:4px 8px;border:0;border-radius:9999px;white-space:nowrap;font-family:"Instrument Sans",system-ui,sans-serif;font-size:12px;line-height:16px;font-weight:600;letter-spacing:.2px}
+.artico-status {display:inline-flex;align-items:center;gap:4px;padding:4px 8px;border:0;border-radius:9999px;white-space:nowrap;}
 .artico-status .material-symbols-outlined {font-size:16px;flex:none}
 .artico-status.good {background:#dcfce7;color:#14532d}
 .artico-status.neutral {background:#e2e8f0;color:#334155}
@@ -269,15 +269,15 @@ button:focus-visible,input:focus-visible,select:focus-visible,a:focus-visible,te
 }
 /* Stitch language selector: globe, current language, arrow and selection check. */
 .artico-lang-picker {position:relative;flex:none;z-index:32}
-.artico-lang-trigger {display:inline-flex;align-items:center;justify-content:center;gap:4px;min-height:40px;border:1px solid #cbd5e1;border-radius:8px;background:#fff;padding:4px 8px;color:#0f172a;font-size:14px;font-weight:600;white-space:nowrap}
+.artico-lang-trigger {display:inline-flex;align-items:center;justify-content:center;gap:4px;min-height:40px;border:1px solid #cbd5e1;border-radius:8px;background:#fff;padding:4px 8px;color:#0f172a;white-space:nowrap}
 .artico-lang-trigger:hover,.artico-lang-trigger[aria-expanded="true"] {background:#f8fafc}
 .artico-lang-trigger .material-symbols-outlined {font-size:18px;color:#334155;flex:none}
 .artico-lang-menu {position:absolute;right:0;top:calc(100% + 4px);width:192px;padding:4px;background:#fff;border:1px solid #cbd5e1;border-radius:10px;box-shadow:0 6px 20px #0f172a1c;display:flex;flex-direction:column;gap:4px;z-index:40}
-.artico-lang-menu button {width:100%;min-height:38px;display:flex;align-items:center;justify-content:space-between;padding:4px 8px;border:0;border-radius:6px;background:#fff;color:#0f172a;font-size:14px;font-weight:600}
+.artico-lang-menu button {width:100%;min-height:38px;display:flex;align-items:center;justify-content:space-between;padding:4px 8px;border:0;border-radius:6px;background:#fff;color:#0f172a;}
 .artico-lang-menu button:hover,.artico-lang-menu button:focus-visible {background:#f8fafc}
 .artico-lang-menu button .material-symbols-outlined {font-size:18px;color:#0284c7}
 .lang-short {display:none}
-@media(max-width:1000px){.artico-topbar .lang-full{display:none}.artico-topbar .lang-short{display:inline}.artico-topbar .artico-lang-trigger{font-size:13px;padding:4px 7px}}
+@media(max-width:1000px){.artico-topbar .lang-full{display:none}.artico-topbar .lang-short{display:inline}.artico-topbar .artico-lang-trigger{;padding:4px 7px}}
 @media(max-width:820px){
  .artico-topbar .artico-lang-picker{z-index:36}
  .artico-lang-trigger,.artico-lang-menu button{min-height:44px}

@@ -39,15 +39,15 @@
 .artico-topbar .artico-avatar {background:var(--artico-navy);color:#7dd3fc}
 .artico-top-user {max-width:176px}
 .artico-content {padding:24px 24px 40px}
-.artico-page-title h1,.workspace-shell .top h1,.workspace-shell .form-title h1 {font-size:28px;line-height:1.22;font-weight:700}
-.artico-page-title p,.workspace-shell .subtitle {font-size:14px;color:var(--artico-secondary)}
+.artico-page-title h1,.workspace-shell .top h1,.workspace-shell .form-title h1 {;}
+.artico-page-title p,.workspace-shell .subtitle {;color:var(--artico-secondary)}
 .artico-panel,.artico-table,.workspace-shell .table-view,.workspace-shell .card,.artico-filters,.workspace-shell .filters {
   background:var(--artico-surface);border:1px solid var(--artico-line);border-radius:var(--artico-card-radius);box-shadow:var(--artico-elevation)
 }
 .artico-filters,.workspace-shell .filters {padding:16px;gap:16px;align-items:end;margin:0 0 20px}
 .artico-filters>label,.artico-search-field,.filter-group,.artico-status-filter {min-width:0}
 .artico-search-field {flex:2 1 240px}
-.artico-search-field label,.artico-filters>label,.artico-status-filter>span,.filter-group label {font-size:13px;font-weight:600;color:var(--artico-secondary)}
+.artico-search-field label,.artico-filters>label,.artico-status-filter>span,.filter-group label {;color:var(--artico-secondary)}
 .artico-search-input {position:relative;min-width:0}
 .artico-search-input>.material-symbols-outlined {position:absolute;left:12px;top:50%;transform:translateY(-50%);font-size:20px;color:var(--artico-muted);pointer-events:none}
 .workspace-shell .artico-search-input input {padding-left:40px;min-width:0;width:100%;font-weight:400}
@@ -64,13 +64,13 @@
 .workspace-shell .filters {grid-template-columns:minmax(180px,1.6fr) minmax(140px,1fr) minmax(240px,1fr)}
 .entry-filters {display:flex;align-items:end}
 .entry-filters>label {flex:0 1 210px}
-.artico-table th,.workspace-shell .table-view th {text-transform:none;letter-spacing:0;font-size:13px;font-weight:700;background:#f8fafc;color:var(--artico-secondary)}
+.artico-table th,.workspace-shell .table-view th {text-transform:none;background:#f8fafc;color:var(--artico-secondary)}
 .artico-table th,.artico-table td,.workspace-shell .table-view th,.workspace-shell .table-view td {padding:13px 14px;vertical-align:middle}
 .artico-table td[data-column=actions] {text-align:right}
-.artico-table td[data-column=code],.artico-table td[data-column=username],.artico-table td[data-column=series] {font-family:"Red Hat Mono",monospace;font-size:13px;overflow-wrap:anywhere}
+.artico-table td[data-column=code],.artico-table td[data-column=username],.artico-table td[data-column=series] {;overflow-wrap:anywhere}
 .artico-table td[data-column=quantity],.artico-table td[data-column=minimum],.artico-table td[data-column=average_cost],.artico-table td[data-column=total] {font-variant-numeric:tabular-nums}
 .artico-status {border-radius:9999px;gap:4px}
-.artico-btn--compact {min-height:32px;line-height:18px;padding:5px 9px}
+.artico-btn--compact {min-height:32px;padding:5px 9px}
 .artico-btn--compact .material-symbols-outlined {font-size:16px}
 .workspace-shell .table-actions .artico-btn--compact {min-height:32px}
 .entry-icon-btn {width:40px;min-height:40px;height:40px;border-radius:8px;margin-left:4px;color:var(--artico-navy);border:1px solid var(--artico-control);background:white;padding:0}
@@ -124,7 +124,7 @@
   .artico-topbar {padding:7px 10px;min-height:56px}
   .artico-content {padding:16px 12px calc(88px + env(safe-area-inset-bottom))}
   .artico-page-title,.workspace-shell .top {gap:12px}
-  .artico-page-title h1,.workspace-shell .top h1,.workspace-shell .form-title h1 {font-size:25px}
+  .artico-page-title h1,.workspace-shell .top h1,.workspace-shell .form-title h1 {}
   .artico-page-title>.artico-btn,.workspace-shell .top>.artico-btn {width:100%}
   .artico-btn--compact,.workspace-shell .table-actions .artico-btn--compact {min-height:44px}
   .artico-filter-sheet .users-filters,.artico-filter-sheet .filters {display:flex;align-items:stretch}
@@ -136,8 +136,8 @@
   .artico-responsive-table table,.artico-responsive-table tbody {display:block;min-width:0;width:100%}
   .artico-responsive-table thead {position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
   .artico-responsive-table tr {display:grid;gap:8px;margin-bottom:10px;padding:14px;background:#fff;border:1px solid var(--artico-line);border-radius:12px;box-shadow:var(--artico-elevation)}
-  .artico-responsive-table td {display:grid;grid-template-columns:minmax(90px,.85fr) minmax(0,1.15fr);align-items:start;gap:12px;border:0;padding:0;overflow-wrap:anywhere;font-size:14px}
-  .artico-responsive-table td::before {content:attr(data-label);color:var(--artico-secondary);font-size:13px;font-weight:600;font-family:"Instrument Sans",sans-serif}
+  .artico-responsive-table td {display:grid;grid-template-columns:minmax(90px,.85fr) minmax(0,1.15fr);align-items:start;gap:12px;border:0;padding:0;overflow-wrap:anywhere;}
+  .artico-responsive-table td::before {content:attr(data-label);color:var(--artico-secondary);}
   .artico-responsive-table td[data-column=actions] {text-align:left}
   .artico-responsive-table .org-branch-identity {min-width:0}
   .artico-responsive-table .org-row-actions {justify-content:flex-start}
@@ -225,14 +225,14 @@
 .standard-form-page{width:100%;max-width:1040px;min-width:0;margin:0 auto}
 .standard-form-page.standard-form-wide{max-width:none}
 .standard-form-heading{margin:0 0 24px}
-.standard-form-heading h1{font-size:28px;line-height:1.2;margin:0 0 8px;color:var(--artico-navy)}
-.standard-form-heading p{margin:0;font-size:14px;color:var(--artico-muted)}
+.standard-form-heading h1{;margin:0 0 8px;color:var(--artico-navy)}
+.standard-form-heading p{margin:0;color:var(--artico-muted)}
 .standard-form-back{margin:0 0 16px}
 .workspace-shell .standard-form-surface{display:flex;flex-direction:column;gap:24px;padding:24px;min-width:0;margin:0}
 .standard-form-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:18px 16px}
 .standard-field{display:flex;flex-direction:column;gap:6px;min-width:0}
 .standard-field-full{grid-column:1/-1}
-.standard-field .artico-field-label{font-size:14px;font-weight:600}
+.standard-field .artico-field-label{;}
 .standard-field .artico-field-label label{margin:0}
 .standard-field :is(input:not([type=checkbox]):not([type=radio]),select,textarea){min-width:0;width:100%;min-height:44px;border:1px solid #64748b;border-radius:8px;padding:10px 12px;font:inherit;font-size:14px;font-weight:400;background:#fff;color:#0f172a}
 .standard-field :is(input,select,textarea):disabled,.standard-field input[readonly]{background:#f1f5f9;color:#475569}
@@ -242,7 +242,7 @@
 .standard-feedback-error{color:#b91c1c;font-weight:600}
 .standard-feedback-hint{color:#475569;font-weight:400}
 .standard-form-actions{display:flex;flex-wrap:wrap;align-items:center;justify-content:flex-end;gap:10px;padding-top:20px;border-top:1px solid #e2e8f0}
-.standard-form-actions .artico-btn{min-height:44px;font-size:14px}
+.standard-form-actions .artico-btn{min-height:44px;}
 .standard-form-actions.entry-buttons{padding:0;border:0}
 .standard-form-surface .org-geo{grid-column:1/-1}
 .standard-form-surface.product-form .field-placeholder{display:block}
@@ -250,7 +250,7 @@
 .artico-login-layout .standard-field .password-box input{padding-right:85px}
 @media(max-width:600px){
   .standard-form-heading{margin-bottom:18px}
-  .standard-form-heading h1{font-size:25px}
+  .standard-form-heading h1{}
   .workspace-shell .standard-form-surface{padding:16px;gap:18px}
   .standard-form-grid{grid-template-columns:minmax(0,1fr);gap:16px}
   .standard-form-actions{flex-direction:column;align-items:stretch}

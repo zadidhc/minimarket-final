@@ -1,0 +1,58 @@
+/* Shared typography contract: rem respects browser font preferences and zoom.
+   Layout and color remain in the workspace and feature stylesheets. */
+:root {
+  font-family: var(--font-body);
+  font-size: 100%;
+  line-height: 1.5;
+  font-weight: 400;
+  letter-spacing: normal;
+}
+h1,h2,h3 { font-family: var(--font-headline); }
+.artico-page-title h1,.workspace-shell .top h1,.workspace-shell .form-title h1,
+.standard-form-heading h1,.artico-login-layout .login-card h1 {
+  font-size: var(--text-headline-lg);
+  line-height: var(--text-headline-lg--line-height);
+  font-weight: var(--text-headline-lg--font-weight);
+  letter-spacing: var(--text-headline-lg--letter-spacing);
+}
+.artico-page-title p,.workspace-shell .subtitle,.standard-form-heading p,
+.artico-login-layout .login-card .subtitle {
+  font-size: var(--text-body-md);line-height: var(--text-body-md--line-height);font-weight: 400;letter-spacing: normal;
+}
+.artico-table td,.workspace-shell .table-view td,.workspace-shell .cards .card-title,
+.workspace-shell .product-name {
+  font-size: var(--text-body-md);line-height: var(--text-body-md--line-height);letter-spacing: normal;
+}
+.artico-table th,.workspace-shell .table-view th,
+.artico-search-field label,.artico-filters>label,.artico-status-filter>span,
+.workspace-shell .filter-group label,.workspace-shell .field>label,.users-filters label,
+.users-field,.artico-field-label,.standard-field .artico-field-label,.artico-responsive-table td::before {
+  font-family: var(--font-label);font-size: var(--text-label-md);
+  line-height: var(--text-label-md--line-height);font-weight: var(--text-label-md--font-weight);
+  letter-spacing: var(--text-label-md--letter-spacing);
+}
+.artico-table th,.workspace-shell .table-view th {font-weight: 700;letter-spacing: normal;text-transform: none;}
+.workspace-shell .code-text,.artico-table td[data-column=code],
+.artico-table td[data-column=username],.artico-table td[data-column=series] {
+  font-family: var(--font-mono);font-size: var(--text-mono-md);
+  line-height: var(--text-mono-md--line-height);font-weight: var(--text-mono-md--font-weight);letter-spacing: normal;
+}
+.workspace-shell .muted,.workspace-shell .barcode-label,.workspace-shell .result,
+.workspace-shell .single-page,.users-field small,.workspace-shell .field-hint {
+  font-size: var(--text-body-sm);line-height: var(--text-body-sm--line-height);font-weight: 400;letter-spacing: normal;
+}
+.artico-nav button,.artico-lang-trigger,.artico-lang-menu button,.artico-btn--compact,
+.standard-form-actions .artico-btn {
+  font-family: var(--font-label);font-size: var(--text-label-md);line-height: var(--text-label-md--line-height);
+  font-weight: var(--text-label-md--font-weight);letter-spacing: var(--text-label-md--letter-spacing);
+}
+.artico-nav button.selected {font-weight:700}
+.artico-status {
+  font-family: var(--font-label);font-size: var(--text-label-sm);line-height: var(--text-label-sm--line-height);
+  font-weight: var(--text-label-sm--font-weight);letter-spacing: var(--text-label-sm--letter-spacing);
+}
+@media(max-width:820px) {
+  .artico-page-title h1,.workspace-shell .top h1,.workspace-shell .form-title h1,.standard-form-heading h1 {
+    font-size:var(--text-headline-md);line-height:var(--text-headline-md--line-height);
+  }
+}
