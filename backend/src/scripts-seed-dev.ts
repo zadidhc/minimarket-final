@@ -81,6 +81,15 @@ try {
       console.log(`Clave inicial de ${spec.username}: ${password}`);
     }
   }
+  // Provision only the known demo cashier and demo box; other cashiers require explicit assignment.
+  await db.$executeRaw`
+    INSERT INTO cash_register_assignments (user_id, cash_register_id)
+    SELECT u.id, cr.id FROM users u JOIN roles r ON r.id = u.role_id
+    JOIN cash_registers cr ON cr.branch_id = u.branch_id
+    WHERE u.username = 'cajero' AND u.branch_id = ${branch.id} AND u.status = 'ACTIVO'
+      AND r.name = 'CAJERO' AND r.status = 'ACTIVO' AND cr.code = 'CAJA-01' AND cr.status = 'ACTIVA'
+    ON CONFLICT DO NOTHING
+  `;
 } finally {
   await disconnectPrismaClient();
 }

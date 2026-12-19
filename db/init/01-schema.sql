@@ -2611,3 +2611,11 @@ ALTER TABLE ONLY public.users
 
 \unrestrict 5jElnEADk8R5bvXjWmUuACgg9dKamjnVkfh5SJIUrYuGxuaBTURZUqVaLBBQV7f
 
+-- CU-06: explicit assignment to a physical cash register.
+CREATE TABLE IF NOT EXISTS public.cash_register_assignments (
+    user_id bigint NOT NULL REFERENCES public.users(id) ON DELETE CASCADE,
+    cash_register_id bigint NOT NULL REFERENCES public.cash_registers(id) ON DELETE CASCADE,
+    PRIMARY KEY (user_id, cash_register_id)
+);
+CREATE INDEX IF NOT EXISTS idx_cash_register_assignments_register_id
+    ON public.cash_register_assignments(cash_register_id);

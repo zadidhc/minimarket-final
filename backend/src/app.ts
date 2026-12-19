@@ -19,6 +19,9 @@ import { userAccountService } from './config/usersContainer.js';
 import type { UserAccountService } from './modules/users/application/use-cases/UserAccountService.js';
 import { createUserAccountRouter, userAccountErrorHandler } from './modules/users/infrastructure/http/userAccountRoutes.js';
 
+import { createCashShiftRouter, cashShiftErrorHandler } from './modules/cash/infrastructure/cashShiftRoutes.js';
+import { PrismaCashShiftService } from './modules/cash/infrastructure/PrismaCashShiftService.js';
+
 export function createApp(repo?: CatalogRepository, auth?: AuthService, receipts?: StockReceiptService, users?: UserAccountService): Express {
   const app = express();
   app.disable('x-powered-by');
@@ -45,6 +48,11 @@ export function createApp(repo?: CatalogRepository, auth?: AuthService, receipts
   // Recepción de mercadería (CU-04): listado, registro, detalle, confirmación y anulación.
   app.use('/api', createStockReceiptRouter(() => receipts ?? stockReceiptService()));
   app.use('/api', createUserAccountRouter(() => users ?? userAccountService()));
+  app.use('/api', createCashShiftRouter(() => {
+    if (!usesPrisma()) throw new HttpError(503, 'Los turnos de caja requieren PostgreSQL.');
+    return new PrismaCashShiftService(getPrismaClient());
+  }));
+  app.use(cashShiftErrorHandler);
   app.use(authErrorHandler);
   app.use(userAccountErrorHandler);
   app.use(stockReceiptErrorHandler);
