@@ -169,6 +169,7 @@ test('mobile fixed navigation does not conceal the focused business address', {s
     await page.goto('/negocio');
     const field=page.locator('#business-tax-address');
     await field.waitFor();
+    await expectFocused(page.getByRole('heading',{name:'Negocio',exact:true}));
     // Move an unfocused field behind the bar, just like advancing through fields near a scroll boundary.
     await field.evaluate(el=>window.scrollBy(0,el.getBoundingClientRect().bottom-830));
     await field.focus();
