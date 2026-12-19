@@ -313,7 +313,7 @@ export function Users({ currentUser, branchId, onBranchChange,path,navigate }: {
       <ul className="users-mobile-list" aria-label={t('Usuarios')}>
         {rows.map(user => <li key={user.id} className="users-mobile-card">
           <div className="users-mobile-head"><strong>{user.name} {user.lastName}</strong></div>
-          <p>@{user.username}</p><p>{user.branch} · {t(roleLabel(user.role))}</p>
+          <p className="users-mobile-username">@{user.username}</p><p>{user.branch} · {t(roleLabel(user.role))}</p>
           <small>{t('Registrado por')}: {user.createdBy || '—'}</small>
           <div className="users-mobile-actions"><StatusSwitch value={user.status} label={t('Estado de ' + user.username)} disabled={saving} onToggle={() => setConfirm(user)}/><ArticoButton compact icon="edit" onClick={() => open(user)}>{t('Editar')}</ArticoButton><ArticoButton compact variant="danger" icon="delete" disabled={saving} onClick={() => requestDelete(user)}>{t('Eliminar')}</ArticoButton></div>
         </li>)}

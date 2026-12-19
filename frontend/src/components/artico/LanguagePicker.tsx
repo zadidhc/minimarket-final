@@ -13,8 +13,13 @@ export function LanguagePicker(){
  },[open]);
  const close=()=>{setOpen(false);trigger.current?.focus()};
  const choose=(value:Locale)=>{setLocale(value);close()};
- return <div className="artico-lang-picker" ref={root} onKeyDown={e=>{
+ return <div className="artico-lang-picker" ref={root} onBlur={e=>{
+  if(!e.currentTarget.contains(e.relatedTarget))setOpen(false);
+ }} onKeyDown={e=>{
   if(e.key==='Escape'&&open){e.preventDefault();close()}
+  // The trigger is the only tab stop in the picker. Shift+Tab returns to it;
+  // forward Tab follows the page order and the blur handler dismisses the list.
+  if(e.key==='Tab'&&e.shiftKey&&open&&e.target!==trigger.current){e.preventDefault();close();return}
   if(['ArrowDown','ArrowUp','Home','End'].includes(e.key)){
    e.preventDefault();if(!open){setOpen(true);return}
    const i=items.current.findIndex(n=>n===document.activeElement);const next=e.key==='Home'?0:e.key==='End'?options.length-1:(i+(e.key==='ArrowDown'?1:-1)+options.length)%options.length;
@@ -25,7 +30,7 @@ export function LanguagePicker(){
    <Icon name="language"/><span className="lang-full">{current.label}</span><span className="lang-short" aria-hidden="true">{current.short}</span><Icon name="keyboard_arrow_down"/>
   </button>
   {open&&<div className="artico-lang-menu" id={id} role="listbox" aria-label={t('Opciones de idioma')}>
-   {options.map((option,i)=><button key={option.id} type="button" role="option" aria-selected={locale===option.id} ref={el=>{items.current[i]=el}} onClick={()=>choose(option.id)}><span lang={option.id}>{option.label}</span>{locale===option.id&&<Icon name="check"/>}</button>)}
+   {options.map((option,i)=><button key={option.id} type="button" role="option" tabIndex={-1} aria-selected={locale===option.id} ref={el=>{items.current[i]=el}} onClick={()=>choose(option.id)}><span lang={option.id}>{option.label}</span>{locale===option.id&&<Icon name="check"/>}</button>)}
   </div>}
  </div>
 }

@@ -49,6 +49,15 @@ docker compose exec backend npx tsx src/scripts-seed-dev.ts
 
 Este último comando es solo para desarrollo. Genera una contraseña aleatoria diferente para cada cuenta nueva y la muestra una sola vez en una terminal interactiva. Si la cuenta ya existe, la conserva sin cambiar su contraseña ni su estado. Guarda las claves solo de forma local; no las compartas en capturas ni commits. Para automatización se admite `DEV_SEED_PASSWORD` mediante el entorno. No se versionan `.env`, contraseñas reales, hashes de usuarios reales ni respaldos de bases de datos. El sistema bloquea la desactivación de la cuenta propia y conserva al menos un administrador activo por negocio (reglas validadas en el backend).
 
+### Comprobar el selector de idioma en Chromium
+
+Desde `frontend/`, instala las dependencias y el navegador una vez con `npm ci` y
+`npx playwright install chromium`. Arranca `npm run dev` y, en otra terminal
+desde la misma carpeta, ejecuta `npm run test:browser`. La prueba abre el login
+real en 1440, 768 y 390 px e interactúa con teclado y clic; no necesita PostgreSQL
+ni credenciales. Usa `MINIMARKET_BROWSER_URL` si Vite no está en
+`http://127.0.0.1:5173`.
+
 ## Tecnologías empleadas
 
 - **Arquitectura:** Monolito modular con arquitectura hexagonal (Puertos y Adaptadores).

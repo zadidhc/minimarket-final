@@ -258,3 +258,37 @@
   .standard-form-actions.entry-buttons{width:100%}
   .standard-form-grid .field-placeholder{display:none}
 }
+
+/* Stitch directory typography, scoped to Usuarios and the Catálogo list.
+   Relative sizes respect the browser's preferred text size. */
+.workspace-shell .users-page .artico-page-title h1,
+.workspace-shell .catalog-page .top h1 {
+  font-size:1.75rem;line-height:2.125rem;font-weight:700;letter-spacing:-.015625rem;
+}
+.workspace-shell .users-page .artico-page-title p,
+.workspace-shell .catalog-page .top .subtitle,
+.workspace-shell .users-page .artico-table td,
+.workspace-shell .catalog-page .table-view td,
+.workspace-shell .catalog-page .product-name,
+.workspace-shell .catalog-page .card-title strong,
+.workspace-shell .users-mobile-card :is(.users-mobile-head,p) {
+  font-size:1rem;line-height:1.5;letter-spacing:normal;
+}
+.workspace-shell .users-page .artico-table th,
+.workspace-shell .catalog-page .table-view th {
+  font-size:.875rem;line-height:1.125rem;font-weight:600;letter-spacing:.00625rem;
+}
+.workspace-shell :is(.users-page,.catalog-page) :is(.artico-search-field label,.filter-group label,.artico-status-filter>span),
+.workspace-shell .users-page .users-filters>label,
+.workspace-shell .users-mobile-card small,
+.workspace-shell .catalog-page :is(.barcode-label,.result,.single-page,.card .muted) {
+  font-size:.875rem;line-height:1.25rem;
+}
+.workspace-shell .users-page .artico-table td[data-column=username],
+.workspace-shell .users-mobile-card .users-mobile-username,
+.workspace-shell .catalog-page :is(.table-view .code-text,.cards .code-text) {
+  font-family:"Red Hat Mono",monospace;font-size:.875rem;line-height:1.25rem;font-weight:500;overflow-wrap:anywhere;
+}
+.workspace-shell .catalog-page :is(.barcode-label,.result,.single-page,.card .muted) {
+  color:var(--artico-muted);
+}
