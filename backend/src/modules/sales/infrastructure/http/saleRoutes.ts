@@ -1,7 +1,6 @@
 import { Router, type ErrorRequestHandler } from 'express';
 import { ROLES } from '../../../auth/domain/User.js';
 import { currentAuthUser, requirePermission, requireRole } from '../../../auth/infrastructure/http/authRoutes.js';
-import { domainErrorHandler } from '../../../../shared/http/routeHelpers.js';
 import { SaleError } from '../../domain/Sale.js';
 import type { SaleService } from '../../application/use-cases/SaleService.js';
 
@@ -31,4 +30,7 @@ export function createSaleRouter(getService: () => SaleService) {
   });
   return router;
 }
-export const salesErrorHandler: ErrorRequestHandler = domainErrorHandler(SaleError);
+export const salesErrorHandler: ErrorRequestHandler = (error: unknown, _req, res, next) => {
+  if (!(error instanceof SaleError)) return next(error);
+  res.status(error.statusCode).json({ error: error.message, ...(error.code ? { code: error.code } : {}) });
+};

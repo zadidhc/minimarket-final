@@ -1,5 +1,5 @@
 import type { TransactionPort } from '../../../../shared/application/ports/TransactionPort.js';
-import { SaleError, parseConfirm, parseDraft, saleId, validatePaymentTotal, type Actor } from '../../domain/Sale.js';
+import { SaleError, parseConfirm, parseDraft, saleId, validatePaymentTotal, validateReviewedItems, type Actor } from '../../domain/Sale.js';
 import type { SaleRepository } from '../ports/SaleRepository.js';
 
 export class SaleService {
@@ -35,6 +35,7 @@ export class SaleService {
       if (await this.repo.lockSale(shiftId, id, tx) !== 'PENDIENTE')
         throw new SaleError('Solo se puede confirmar una venta pendiente.', 409);
       const sale = (await this.repo.get(actor, id, tx))!;
+      validateReviewedItems(input, sale.items);
       validatePaymentTotal(input, sale.total, sale.customer);
       await this.repo.close(actor, sale, input, tx);
       return (await this.repo.get(actor, id, tx))!;

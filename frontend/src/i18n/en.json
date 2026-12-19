@@ -974,5 +974,9 @@
   "Las ventas requieren PostgreSQL.": "Sales require PostgreSQL.",
   "Transferencias": "Transfers",
   "Efectivo": "Cash",
-  "Tarjeta": "Card"
+  "Tarjeta": "Card",
+  "Carga el borrador antes de confirmar sus productos.": "Load the draft before confirming its products.",
+  "La revisión contiene líneas repetidas.": "The review contains duplicate lines.",
+  "El borrador cambió. Vuelve a cargarlo y verifica los pagos antes de confirmar.": "The draft changed. Reload it and verify the payments before confirming.",
+  "Volver a cargar el borrador": "Reload draft"
 }

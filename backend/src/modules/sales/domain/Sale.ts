@@ -1,6 +1,6 @@
 /** Las cantidades se expresan en milésimas y los importes en céntimos; nunca en coma flotante. */
 export class SaleError extends Error {
-  constructor(message: string, readonly statusCode = 400) {
+  constructor(message: string, readonly statusCode = 400, readonly code?: 'SALE_DRAFT_CHANGED') {
     super(message);
     this.name = 'SaleError';
   }
@@ -11,7 +11,7 @@ export type Draft = { customerId: string | null; items: SaleLineInput[] };
 export type PaymentMethod = 'EFECTIVO' | 'YAPE' | 'PLIN' | 'TARJETA';
 export type Payment = { method: PaymentMethod; amount: number; cashReceived: number | null };
 export type ReceiptType = 'BOLETA' | 'FACTURA';
-export type ConfirmInput = { receiptType: ReceiptType; payments: Payment[] };
+export type ConfirmInput = { receiptType: ReceiptType; itemIds: string[]; payments: Payment[] };
 export type Customer = { id: string; type: string; number: string; name: string };
 export type SaleHead = {
   id: string; number: string; status: SaleStatus; customer: Customer | null;
@@ -62,6 +62,10 @@ export function parseDraft(raw: unknown): Draft {
 export function parseConfirm(raw: unknown): ConfirmInput {
   const data = record(raw);
   if (data.receiptType !== 'BOLETA' && data.receiptType !== 'FACTURA') return fail('Selecciona el tipo de comprobante.');
+  if (!Array.isArray(data.itemIds) || data.itemIds.length < 1 || data.itemIds.length > 50)
+    return fail('Carga el borrador antes de confirmar sus productos.');
+  const itemIds = data.itemIds.map(saleId);
+  if (new Set(itemIds).size !== itemIds.length) return fail('La revisión contiene líneas repetidas.');
   if (!Array.isArray(data.payments) || data.payments.length < 1 || data.payments.length > 12) return fail('Registra entre 1 y 12 pagos.');
   const payments = data.payments.map((value): Payment => {
     const p = record(value);
@@ -76,7 +80,15 @@ export function parseConfirm(raw: unknown): ConfirmInput {
     if (p.cashReceived != null || p.verified !== true) return fail('Confirma el cobro electrónico en el medio de pago antes de registrarlo.');
     return { method: p.method, amount, cashReceived: null };
   });
-  return { receiptType: data.receiptType, payments };
+  return { receiptType: data.receiptType, itemIds, payments };
+}
+/** Editar un borrador vuelve a crear sus líneas en la misma transacción.
+ * Comparar IDs antes de registrar efectos distingue incluso cambios con el mismo total. */
+export function validateReviewedItems(input: ConfirmInput, lines: readonly Pick<SaleLine, 'id'>[]) {
+  const reviewed = new Set(input.itemIds);
+  if (reviewed.size !== lines.length || lines.some(line => !reviewed.has(line.id))) {
+    throw new SaleError('El borrador cambió. Vuelve a cargarlo y verifica los pagos antes de confirmar.', 409, 'SALE_DRAFT_CHANGED');
+  }
 }
 export function validatePaymentTotal(input: ConfirmInput, total: string, customer: Customer | null) {
   const totalCents = cents(total);

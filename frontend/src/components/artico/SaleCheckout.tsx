@@ -13,11 +13,14 @@ export type SaleDetail=SaleHead&{
  payments:{method:string;amount:string;cashReceived:string|null;change:string|null}[];
 };
 export type CashTurn={shift:null|{id:string;registerId:string;branchId:string;status:string}};
+export class SaleRequestError extends Error{
+ constructor(message:string,readonly code?:string){super(message);}
+}
 export async function sendSale<T>(url:string,method:string,body?:unknown):Promise<T>{
  const r=await fetch(url,{method,headers:{...authHeader(),'Content-Type':'application/json'},body:body===undefined?undefined:JSON.stringify(body)});
  if(r.status===401)notifySessionExpired();
  const data=await r.json();
- if(!r.ok)throw new Error(data.error||'No se pudo completar la operación.');
+ if(!r.ok)throw new SaleRequestError(data.error||'No se pudo completar la operación.',data.code);
  return data as T;
 }
 
@@ -38,13 +41,14 @@ function draftPayment(id:number,amount=''):PaymentDraft{
  return {id,method:'EFECTIVO',amount,cashReceived:amount,verified:false};
 }
 
-export function SaleCheckout({sale,busy,onEdit,onCancel,onConfirm,error}:{sale:SaleDetail;busy:boolean;onEdit:()=>void;onCancel:()=>void;
+export function SaleCheckout({sale,busy,needsReview,onReload,onEdit,onCancel,onConfirm,error}:{sale:SaleDetail;busy:boolean;needsReview:boolean;onReload:()=>void;onEdit:()=>void;onCancel:()=>void;
  onConfirm:(input:unknown)=>Promise<void>;error:string}){
  const [receipt,setReceipt]=useState<'BOLETA'|'FACTURA'>('BOLETA');
  const [payments,setPayments]=useState<PaymentDraft[]>(()=>[draftPayment(1,sale.total)]);
  const [confirm,setConfirm]=useState(false),[message,setMessage]=useState(''),[attempted,setAttempted]=useState(false);
  const lastId=useRef(1),heading=useRef<HTMLHeadingElement>(null);
  useEffect(()=>heading.current?.focus(),[]);
+ useEffect(()=>{if(needsReview&&!busy)document.getElementById('sale-reload-draft')?.focus()},[needsReview,busy]);
  const patch=(id:number,fields:Partial<PaymentDraft>)=>{
   setMessage('');
   setPayments(rows=>rows.map(row=>row.id===id?{...row,...fields}:row));
@@ -74,11 +78,11 @@ export function SaleCheckout({sale,busy,onEdit,onCancel,onConfirm,error}:{sale:S
   <ul className="sale-checkout-items">{sale.items.map(item=><li key={item.id}><span>{item.name} × {formatNumber(item.quantity,{maximumFractionDigits:3})}</span><strong>{pen(item.total)}</strong></li>)}</ul>
   <dl className="sale-checkout-totals"><div><dt>{t('Subtotal sin IGV')}</dt><dd>{pen(sale.subtotal)}</dd></div><div><dt>{t('IGV')}</dt><dd>{pen(sale.vat)}</dd></div><div><dt>{t('Total')}</dt><dd><strong>{pen(sale.total)}</strong></dd></div></dl>
   <p>{t('Cliente')}: {sale.customer?<>{sale.customer.name} · {sale.customer.type} {sale.customer.number}</>:t('Sin identificar')}</p>
-  <FormField id="sale-receipt-type" label="Tipo de comprobante" required>{props=><select {...props} value={receipt} disabled={busy} onChange={e=>{setMessage('');setReceipt(e.target.value as typeof receipt)}}><option value="BOLETA">{t('Boleta')}</option><option value="FACTURA">{t('Factura')}</option></select>}</FormField>
+  <FormField id="sale-receipt-type" label="Tipo de comprobante" required>{props=><select {...props} value={receipt} disabled={busy||needsReview} onChange={e=>{setMessage('');setReceipt(e.target.value as typeof receipt)}}><option value="BOLETA">{t('Boleta')}</option><option value="FACTURA">{t('Factura')}</option></select>}</FormField>
   <p className="sale-checkout-note">{t('Se registrará un comprobante interno pendiente, no una emisión electrónica.')}</p>
   <h3>{t('Pagos')}</h3>
   <p>{t('Registra pagos que ya verificaste fuera del sistema. El sistema no procesa cobros electrónicos.')}</p>
-  {payments.map((p,i)=><fieldset key={p.id} className="sale-payment" disabled={busy}>
+  {payments.map((p,i)=><fieldset key={p.id} className="sale-payment" disabled={busy||needsReview}>
    <legend>{t('Pago')} {i+1}</legend>
    <div className="sale-payment-fields">
     <FormField id={'sale-method-'+p.id} label="Medio de pago" required>{props=><select {...props} value={p.method} onChange={e=>patch(p.id,{method:e.target.value as Method,verified:false,cashReceived:''})}>{methods.map(v=><option key={v} value={v}>{t(methodLabels[v]!)}</option>)}</select>}</FormField>
@@ -90,14 +94,15 @@ export function SaleCheckout({sale,busy,onEdit,onCancel,onConfirm,error}:{sale:S
    {payments.length>1&&<ArticoButton compact icon="delete" onClick={()=>setPayments(rows=>rows.filter(row=>row.id!==p.id))}>{t('Quitar pago')} {i+1}</ArticoButton>}
   </fieldset>)}
   <div className="sale-checkout-actions">
-   <ArticoButton compact icon="add" disabled={busy||payments.length>=12} onClick={addPayment}>{t('Agregar pago')}</ArticoButton>
+   <ArticoButton compact icon="add" disabled={busy||needsReview||payments.length>=12} onClick={addPayment}>{t('Agregar pago')}</ArticoButton>
    <span role="status">{applied>total?t('Exceso aplicado'):t('Pendiente por cubrir')}: {pen(Math.abs(total-applied)/100)}</span>
   </div>
   {message&&<p role="alert" className="alert">{t(message)}</p>}{error&&<p role="alert" className="alert">{t(error)}</p>}
   <div className="sale-checkout-actions">
-   <ArticoButton disabled={busy} icon="edit" onClick={onEdit}>{t('Editar borrador')}</ArticoButton>
-   <ArticoButton disabled={busy} icon="delete" variant="danger" onClick={onCancel}>{t('Cancelar venta')}</ArticoButton>
-   <ArticoButton disabled={busy} icon="check" variant="primary" onClick={()=>{
+   {needsReview&&<ArticoButton id="sale-reload-draft" disabled={busy} icon="refresh" onClick={onReload}>{t('Volver a cargar el borrador')}</ArticoButton>}
+   <ArticoButton disabled={busy||needsReview} icon="edit" onClick={onEdit}>{t('Editar borrador')}</ArticoButton>
+   <ArticoButton disabled={busy||needsReview} icon="delete" variant="danger" onClick={onCancel}>{t('Cancelar venta')}</ArticoButton>
+   <ArticoButton disabled={busy||needsReview} icon="check" variant="primary" onClick={()=>{
     setAttempted(true);
     const issue=validate();setMessage(issue);
     if(!issue){setConfirm(true);return}
@@ -107,7 +112,7 @@ export function SaleCheckout({sale,busy,onEdit,onCancel,onConfirm,error}:{sale:S
    }}>{t('Confirmar venta')}</ArticoButton>
   </div>
   <ConfirmDialog open={confirm} title="Confirmar venta" message={t('Se registrarán los pagos, se descontará el inventario y se guardará el comprobante interno. Esta acción no se puede deshacer.')}
-    loading={busy} onCancel={()=>setConfirm(false)} onConfirm={()=>{setConfirm(false);void onConfirm({receiptType:receipt,payments:payments.map(row=>row.method==='EFECTIVO'?
+    loading={busy} onCancel={()=>setConfirm(false)} onConfirm={()=>{setConfirm(false);void onConfirm({receiptType:receipt,itemIds:sale.items.map(item=>item.id),payments:payments.map(row=>row.method==='EFECTIVO'?
       {method:row.method,amount:normalize(row.amount),cashReceived:normalize(row.cashReceived)}:{method:row.method,amount:normalize(row.amount),verified:row.verified})})}}/>
  </section>;
 }

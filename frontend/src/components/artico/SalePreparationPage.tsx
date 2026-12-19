@@ -11,7 +11,7 @@ import {OperationDialog} from '../ui/OperationDialog';
 import {effectivePriceCents,quantityMilli,lineCents,cartReducer,cartSummary,cartIncreaseBlockReason,initialCart,type SaleCatalogProduct} from './saleSelectionPolicy';
 import {CustomerSelector,type CustomerRecord} from './Customers';
 import {ConfirmDialog} from '../ui/ConfirmDialog';
-import {SaleCheckout,SaleOutcome,sendSale,pen,type SaleDetail,type SaleHead,type CashTurn} from './SaleCheckout';
+import {SaleCheckout,SaleOutcome,SaleRequestError,sendSale,pen,type SaleDetail,type SaleHead,type CashTurn} from './SaleCheckout';
 import './operational-workspace.css';
 import './sale-preparation.css';
 
@@ -30,6 +30,7 @@ export function SalePreparationPage({navigate}:{navigate?:(path:string)=>void}={
  const [sales,setSales]=useState<SaleHead[]>([]),[turn,setTurn]=useState<CashTurn['shift']>(null);
  const [turnLoading,setTurnLoading]=useState(true),[turnError,setTurnError]=useState('');
  const [historyError,setHistoryError]=useState(''),[retry,setRetry]=useState(0);
+ const [needsReview,setNeedsReview]=useState(false);
  const [busy,setBusy]=useState(false),[operationError,setOperationError]=useState(''),[notice,setNotice]=useState('');
  const [recover,setRecover]=useState<string|null>(null),[cancelOpen,setCancelOpen]=useState(false);
  const [customer,setCustomer]=useState<CustomerRecord|null>(null);
@@ -69,7 +70,7 @@ export function SalePreparationPage({navigate}:{navigate?:(path:string)=>void}={
   setDirty(draftId!==null);
  }
  function newSale(){
-  setDetail(null);setDraftId(null);setCustomer(null);setDirty(false);setOperationError('');
+  setDetail(null);setDraftId(null);setCustomer(null);setDirty(false);setOperationError('');setNeedsReview(false);
   setLastAdded(null);dispatch({type:'clear'});
   requestAnimationFrame(()=>newSaleHeading.current?.focus());
  }
@@ -80,6 +81,7 @@ export function SalePreparationPage({navigate}:{navigate?:(path:string)=>void}={
   catch(e){setOperationError((e as Error).message)}finally{setBusy(false)}
  }
  function loadItems(value:SaleDetail){
+  setNeedsReview(false);
   dispatch({type:'restore',items:value.items.map(i=>({
    product:{id:i.productId,name:i.name,code:i.code,unitOfMeasure:i.unitOfMeasure,categoryName:'',status:'ACTIVO',salePrice:Number(i.unitPrice)},
    quantity:String(Number(i.quantity)),cents:itemPrice(i.unitPrice)-itemPrice(i.unitDiscount),regularCents:itemPrice(i.unitPrice),
@@ -103,7 +105,10 @@ export function SalePreparationPage({navigate}:{navigate?:(path:string)=>void}={
   try{
    const value=await sendSale<SaleDetail>('/api/sales/'+detail.id+(cancel?'/cancel':'/confirm'),'POST',input);
    setDetail(value);setDirty(false);setSales(rows=>rows.map(row=>row.id===detail.id?value:row));setRetry(v=>v+1);
-  }catch(e){setOperationError((e as Error).message)}finally{setBusy(false);setCancelOpen(false)}
+  }catch(e){
+   if(e instanceof SaleRequestError&&e.code==='SALE_DRAFT_CHANGED')setNeedsReview(true);
+   setOperationError((e as Error).message);
+  }finally{setBusy(false);setCancelOpen(false)}
  }
  async function moreSales(){
   if(!sales.length)return;
@@ -128,7 +133,7 @@ export function SalePreparationPage({navigate}:{navigate?:(path:string)=>void}={
  if(detail?.status==='PENDIENTE'&&turnLoading)return <p role="status">{t('Consultando turno de caja…')}</p>;
  if(detail?.status==='PENDIENTE'&&turn)return <section className="sale-page">
   <Title title="Punto de venta" text="Registra ventas del turno abierto."/>
-  <SaleCheckout key={detail.id} sale={detail} busy={busy} error={operationError} onConfirm={input=>settle(false,input)} onCancel={()=>setCancelOpen(true)} onEdit={()=>{setDetail(null);setOperationError('');requestAnimationFrame(()=>cartHeading.current?.focus())}}/>
+  <SaleCheckout key={detail.id+':'+detail.items.map(item=>item.id).join(',')} sale={detail} busy={busy} needsReview={needsReview} onReload={()=>{void showSale(detail.id)}} error={operationError} onConfirm={input=>settle(false,input)} onCancel={()=>setCancelOpen(true)} onEdit={()=>{setDetail(null);setOperationError('');requestAnimationFrame(()=>cartHeading.current?.focus())}}/>
   <ConfirmDialog open={cancelOpen} title="Cancelar venta" message={t('El borrador se cancelará. No se registrarán pagos ni movimientos de inventario.')} variant="danger" loading={busy} onCancel={()=>setCancelOpen(false)} onConfirm={()=>{void settle(true)}}/>
  </section>;
  if(detail&&detail.status!=='PENDIENTE')return <section className="sale-page"><Title title="Punto de venta" text="Registra ventas del turno abierto."/><SaleOutcome key={detail.id} sale={detail} onBack={newSale}/></section>;
