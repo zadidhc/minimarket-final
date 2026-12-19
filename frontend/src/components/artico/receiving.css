@@ -146,3 +146,12 @@
 .entry-batch-fields label{font-size:.875rem;line-height:1.5;font-weight:600;color:var(--slate,#334155)}
 .entry-batch-fields input{min-width:0;width:100%}
 @media(max-width:820px){.artico-table.receipt-lines td:has(.entry-batch-fields){grid-column:1/-1}}
+
+.entry-actions-heading{text-align:right}
+.entry-actions>div{display:flex;gap:6px;justify-content:flex-end;flex-wrap:wrap}
+.entry-filters .artico-btn{flex:0 0 auto}
+@media(max-width:820px){
+ .artico-table.entry-cards td.entry-actions{grid-column:1/-1;white-space:normal;padding-top:6px}
+ .entry-actions>div{justify-content:flex-start}
+ .entry-actions .artico-btn{min-height:44px}
+}

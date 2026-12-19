@@ -1,0 +1,81 @@
+// Use only a disposable PostgreSQL-backed development stack with seed users and catalog.
+import assert from 'node:assert/strict';
+import {randomInt,randomUUID} from 'node:crypto';
+import {test} from 'node:test';
+import {chromium,firefox,webkit} from 'playwright';
+
+const baseURL=process.env.MINIMARKET_BROWSER_URL,password=process.env.DEV_SEED_PASSWORD;
+const engine=process.env.MINIMARKET_BROWSER_ENGINE||'chromium';
+test('warehouse supplier + receipt: preserve filters, return to edit or list, then confirm on keyboard',{skip:!baseURL||!password,timeout:70000},async()=>{
+ const browser=await {chromium,firefox,webkit}[engine].launch({
+   ...(engine==='chromium'&&process.env.MINIMARKET_CHROMIUM_PATH?{executablePath:process.env.MINIMARKET_CHROMIUM_PATH,args:['--no-sandbox']}:{}),
+ });
+ try {
+  const page=await browser.newPage({baseURL,viewport:{width:1440,height:1000}});
+  page.setDefaultTimeout(10000);
+  const button=(name,area=page)=>area.getByRole('button',{name,exact:typeof name==='string'});
+  const title=(name)=>page.getByRole('heading',{name,exact:typeof name==='string'});
+  const tag='QA-'+randomUUID().slice(0,8).toUpperCase();
+  const ruc='20'+String(randomInt(100000000,999999999));
+  const business='Proveedor '+tag;
+  await page.goto('/login');
+  await page.locator('#login-username').fill('almacenero');
+  await page.locator('#login-password').fill(password);
+  await page.locator('button[type=submit]').click();
+  await title('Inicio de almacén').waitFor();
+  const session=await page.evaluate(()=>JSON.parse(sessionStorage.getItem('minimarket.session')));
+  assert.equal(session.user.role,'ALMACENERO');
+  assert.ok(session.user.permissions.includes('procurement:manage'));
+  await button('Proveedores',page.getByRole('navigation',{name:'Menú principal'})).press('Enter');
+  await title('Proveedores').waitFor();
+  await button('Nuevo proveedor').press('Enter');
+  await page.locator('#supplier-ruc').fill(ruc);
+  await page.locator('#supplier-legalName').fill(business);
+  await page.locator('#supplier-representativeName').fill('Contacto de prueba');
+  await button('Guardar proveedor').press('Enter');
+  await title(business).waitFor();
+  const supplierId=new URL(page.url()).pathname.split('/').pop();
+  await button('Editar proveedor').press('Enter');
+  await page.locator('#supplier-phone').fill('999000123');
+  await button('Guardar cambios').press('Enter');
+  await page.getByText('999000123',{exact:true}).waitFor();
+  await button('Entradas de mercadería',page.getByRole('navigation',{name:'Menú principal'})).press('Enter');
+  await title('Entradas de mercadería').waitFor();
+  await button('Nueva entrada').press('Enter');
+  await page.locator('#entry-supplier').selectOption(supplierId);
+  await page.locator('#entry-doc').fill(tag);
+  const options=await page.request.get('/api/stock-receipts/options',{headers:{Authorization:'Bearer '+session.token}});
+  assert.ok(options.ok());
+  const product=(await options.json()).products.find(p=>!p.tracksExpiration);
+  assert.ok(product);
+  await page.locator('#entry-picker').selectOption(product.id);
+  await button('Agregar producto').press('Enter');
+  await page.locator('#line-qty-0').fill('1');
+  await page.locator('#line-cost-0').fill('2');
+  await button('Guardar borrador').press('Enter');
+  await title('Entradas de mercadería').waitFor();
+  const filter=page.getByRole('searchbox',{name:'Buscar entrada'});
+  await filter.fill(tag);
+  const selection=page.getByRole('row').filter({hasText:tag});
+  await button(/Revisar y confirmar ENT/,selection).press('Enter');
+  await page.getByText('El borrador ya está guardado. El stock no cambia hasta confirmar la entrada.',{exact:true}).waitFor();
+  await button('Volver a editar').press('Enter');
+  assert.equal(await page.locator('#entry-doc').inputValue(),tag);
+  await button('Revisar y confirmar').press('Enter');
+  await button('Volver al listado').press('Enter');
+  assert.equal(await filter.inputValue(),tag);
+  await button(/Revisar y confirmar ENT/,selection).press('Enter');
+  await button('Confirmar entrada').press('Enter');
+  await button('Confirmar entrada',page.getByRole('dialog')).press('Enter');
+  await page.getByText('Recepción confirmada',{exact:true}).waitFor();
+  await page.reload();
+  await title('Movimientos de inventario generados').waitFor();
+  const receipt=await page.request.get('/api/stock-receipts/'+new URL(page.url()).pathname.split('/').pop(),{headers:{Authorization:'Bearer '+session.token}});
+  assert.ok(receipt.ok());
+  const saved=await receipt.json();
+  assert.equal(saved.status,'RECIBIDA');
+  assert.equal(saved.movements.length,1);
+  await page.setViewportSize({width:320,height:844});
+  assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth),320);
+ }finally{await browser.close();}
+});

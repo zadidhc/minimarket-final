@@ -58,12 +58,14 @@ async function sendApi<T>(url:string,method:'POST'|'PUT',body?:unknown):Promise<
 export function ReceivingPage({path,navigate,branchName}:{path:string;navigate:(path:string)=>void;branchName:string}){
   useLocale();
   const [flash,setFlash]=useState('');
+  const [query,setQuery]=useState(''),[status,setStatus]=useState(''),[page,setPage]=useState(1);
   const go=(target:string,notice='')=>{setFlash(notice);navigate(target)};
   const edit=/^\/entradas\/(\d+)\/editar$/.exec(path)?.[1];
   if(path===ENTRIES_PATH+'/nueva'||edit)return <EntryForm key={edit??'new'} id={edit} navigate={go} branchName={branchName}/>;
   const id=/^\/entradas\/(\d+)$/.exec(path)?.[1];
   if(id)return <EntryDetail id={id} navigate={go} flash={flash} clearFlash={()=>setFlash('')}/>;
-  return <EntryList navigate={go} flash={flash} clearFlash={()=>setFlash('')}/>;
+  return <EntryList navigate={go} flash={flash} clearFlash={()=>setFlash('')}
+    filters={{query,status,page,setQuery,setStatus,setPage}}/>;
 }
 
 function ChangeArrow(){
@@ -93,8 +95,12 @@ const BatchCell=({code,expirationDate}:{code:string|null;expirationDate:string|n
 const ProductCell=({name,code}:{name:string;code:string})=><><strong>{name}</strong><ProductIdentifiers code={code}/></>;
 
 /* ---------------------------- Listado (Figura 43) ---------------------------- */
-function EntryList({navigate,flash,clearFlash}:{navigate:(p:string,n?:string)=>void;flash:string;clearFlash:()=>void}){
-  const [query,setQuery]=useState('');const [status,setStatus]=useState('');const [page,setPage]=useState(1);
+type EntryFilters={query:string;status:string;page:number;setQuery:(value:string)=>void;setStatus:(value:string)=>void;setPage:(value:number)=>void};
+function EntryList({navigate,flash,clearFlash,filters}:{navigate:(p:string,n?:string)=>void;flash:string;clearFlash:()=>void;filters:EntryFilters}){
+  const {query,status,page,setQuery,setStatus,setPage}=filters;
+  const filtered=Boolean(query.trim()||status);
+  const clearFilters=()=>{setQuery('');setStatus('');setPage(1)};
+  const reviewPath=(id:string)=>ENTRIES_PATH+'/'+id;
   const [data,setData]=useState<{items:Summary[];total:number}>({items:[],total:0});
   const [loading,setLoading]=useState(true);const [error,setError]=useState('');const [retry,setRetry]=useState(0);
   useEffect(()=>{
@@ -109,28 +115,34 @@ function EntryList({navigate,flash,clearFlash}:{navigate:(p:string,n?:string)=>v
   return <>
     <Title title="Entradas de mercadería" text="Historial de ingresos por compra, entradas pendientes y recepción confirmada." action={<ArticoButton variant="primary" icon="add" onClick={()=>navigate(ENTRIES_PATH+'/nueva')}>{t("Nueva entrada")}</ArticoButton>}/>
     <Notice text={flash} onClose={clearFlash}/>
-    <ResponsiveFilters className="artico-filters entry-filters" active={Boolean(query||status)}>
+    <ResponsiveFilters className="artico-filters entry-filters" active={filtered}>
       <SearchField label="Buscar entrada" value={query} onChange={v=>{setQuery(v);setPage(1)}} placeholder="Buscar por N.° entrada, proveedor o documento…"/>
       <label><span className="sr-only">{t("Estado")}</span><select value={status} onChange={e=>{setStatus(e.target.value);setPage(1)}} aria-label={t("Filtrar por estado")}><option value="">{t("Estado: Todos")}</option><option value="PENDIENTE">{t("PENDIENTE")}</option><option value="RECIBIDA">{t("RECIBIDA")}</option><option value="ANULADA">{t("ANULADA")}</option></select></label>
+      {filtered&&<ArticoButton compact onClick={clearFilters}>{t('Limpiar filtros')}</ArticoButton>}
     </ResponsiveFilters>
     {error?<Feedback tone="error" title="Consulta de entradas interrumpida" detail={error} actions={<ArticoButton onClick={()=>setRetry(v=>v+1)}>{t("Reintentar")}</ArticoButton>}/>
     :loading?<div className="loading-state" role="status">{t("Consultando entradas…")}</div>
-    :!data.items.length?<div className="artico-table artico-empty" role="status"><Symbol name="inbox"/>
-      <p>{t(query||status?'Sin resultados para estos filtros.':'Aún no hay entradas registradas en tu sucursal.')}</p>
-      <p>{t(query||status?'Prueba con otros términos o limpia los filtros.':'Usa Nueva entrada para empezar a registrar mercadería.')}</p>
-    </div>:<div className="artico-table entry-table entry-cards"><table>
-      <thead><tr><th scope="col">{t("N.° entrada")}</th><th scope="col">{t("Proveedor")}</th><th scope="col">{t("Sucursal")}</th><th scope="col">{t("Fecha")}</th><th scope="col">{t("Documento")}</th><th scope="col" className="entry-num">{t("Total")}</th><th scope="col">{t("Estado")}</th><th scope="col"><span className="sr-only">{t("Acciones")}</span></th></tr></thead>
+    :!data.items.length?<Feedback tone="info"
+      title={filtered?'Sin resultados para estos filtros.':'Aún no hay entradas registradas en tu sucursal.'}
+      detail={filtered?'Prueba con otros términos o limpia los filtros.':'Usa Nueva entrada para empezar a registrar mercadería.'}
+      actions={filtered
+        ?<ArticoButton onClick={clearFilters}>{t('Limpiar filtros')}</ArticoButton>
+        :undefined}/>
+    :<div className="artico-table entry-table entry-cards"><table>
+      <thead><tr><th scope="col">{t("N.° entrada")}</th><th scope="col">{t("Proveedor")}</th><th scope="col">{t("Sucursal")}</th><th scope="col">{t("Fecha")}</th><th scope="col">{t("Documento")}</th><th scope="col" className="entry-num">{t("Total")}</th><th scope="col">{t("Estado")}</th><th scope="col" className="entry-actions-heading">{t("Acciones")}</th></tr></thead>
       <tbody>{data.items.map(r=>{const code=entryCode(r.id,r.receivedAt);const pending=r.status==='PENDIENTE';return <tr key={r.id}>
         <td><strong className="entry-mono">{code}</strong></td><td data-label={t("Proveedor")}><strong>{r.supplierName}</strong></td><td data-label={t("Sucursal")}>{r.branchName}</td>
         <td data-label={t("Fecha")} className="entry-mono">{stamp(r.receivedAt)}</td><td data-label={t("Documento")}>{docText(r)}</td><td data-label={t("Total")} className="entry-num entry-mono"><strong>{money(r.total)}</strong></td>
         <td><StatusBadge value={r.status}/></td>
-        <td className="entry-actions">{pending
-          ?<button type="button" className="entry-icon-btn primary" onClick={()=>navigate(ENTRIES_PATH+'/'+r.id+'/editar')} aria-label={t("Editar entrada")+' '+code} title={t("Editar entrada")}><Symbol name="edit"/></button>
-          :<button type="button" className="entry-icon-btn" onClick={()=>navigate(ENTRIES_PATH+'/'+r.id)} aria-label={t("Ver detalle")+' '+code} title={t("Ver detalle")}><Symbol name="visibility"/></button>}
-          {pending&&<button type="button" className="entry-icon-btn" onClick={()=>navigate(ENTRIES_PATH+'/'+r.id)} aria-label={t("Revisar y confirmar")+' '+code} title={t("Revisar y confirmar")}><Symbol name="fact_check"/></button>}
+        <td className="entry-actions"><div>
+          {pending&&<ArticoButton compact icon="edit" aria-label={t("Editar entrada")+' '+code} onClick={()=>navigate(reviewPath(r.id)+'/editar')}>{t('Editar')}</ArticoButton>}
+          <ArticoButton compact icon={pending?'fact_check':'visibility'}
+            aria-label={t(pending?'Revisar y confirmar':'Ver detalle')+' '+code}
+            onClick={()=>navigate(reviewPath(r.id))}>{t(pending?'Revisar':'Ver detalle')}</ArticoButton>
+        </div>
         </td></tr>})}</tbody>
     </table></div>}
-    {!loading&&!error&&data.total>10&&<div className="artico-pagination"><button disabled={page<=1} onClick={()=>setPage(v=>v-1)}>{t("Anterior")}</button><span>{t("Página")} {page} / {pages}</span><button disabled={page>=pages} onClick={()=>setPage(v=>v+1)}>{t("Siguiente")}</button></div>}
+    {!loading&&!error&&data.total>10&&<nav className="artico-pagination" aria-label={t('Páginas de entradas')}><ArticoButton compact disabled={page<=1} onClick={()=>setPage(page-1)}>{t("Anterior")}</ArticoButton><span>{t("Página")} {formatNumber(page)} / {formatNumber(pages)}</span><ArticoButton compact disabled={page>=pages} onClick={()=>setPage(page+1)}>{t("Siguiente")}</ArticoButton></nav>}
     {!loading&&!error&&data.total>0&&<p className="report-result-count" role="status">{formatNumber(data.total)} {t("registros")}</p>}
   </>;
 }
@@ -163,7 +175,7 @@ function EntryForm({id,navigate,branchName}:{id?:string;navigate:(p:string,n?:st
   const [supplierId,setSupplierId]=useState('');const [documentType,setDocumentType]=useState('GUIA_REMISION');const [documentNumber,setDocumentNumber]=useState('');
   const [picker,setPicker]=useState('');const [lines,setLines]=useState<Draft[]>([]);
   const [busy,setBusy]=useState<''|'draft'|'review'>('');const [error,setError]=useState('');
-  const [leave,setLeave]=useState(false);const [initial,setInitial]=useState('');const [code,setCode]=useState(id?entryCode(id):'');const [branch,setBranch]=useState(branchName);
+  const [leave,setLeave]=useState<string|null>(null);const [initial,setInitial]=useState('');const [code,setCode]=useState(id?entryCode(id):'');const [branch,setBranch]=useState(branchName);
   useEffect(()=>{
     let active=true;setLoadError('');
     Promise.all([readApi<{suppliers:Supplier[];products:Product[]}>('/api/stock-receipts/options'),id?readApi<Detail>('/api/stock-receipts/'+id):Promise.resolve(null)]).then(([o,d])=>{
@@ -222,14 +234,18 @@ function EntryForm({id,navigate,branchName}:{id?:string;navigate:(p:string,n?:st
       else navigate(ENTRIES_PATH+'/'+saved.id);
     }catch(err){setError(message(err));setBusy('')}
   }
-  const exit=()=>dirty?setLeave(true):navigate(ENTRIES_PATH);
-  if(!options)return <FormPage title={id?"Editar entrada":"Nueva entrada"} back onBack={()=>navigate(ENTRIES_PATH)} className="standard-form-wide">{loadError?<div className="alert" role="alert"><span>{t(loadError)}</span><ArticoButton onClick={()=>setRetry(v=>v+1)}>{t("Reintentar")}</ArticoButton></div>:<div className="loading-state" role="status">{t("Cargando proveedores y productos…")}</div>}</FormPage>;
-  return <FormPage title={(id?t("Editar entrada"):t("Nueva entrada"))+(code?" · "+code:"")} back onBack={exit} busy={Boolean(busy)} className="standard-form-wide"><form className="entry-form" onSubmit={e=>{e.preventDefault();void save('review')}} noValidate>
+  const exit=(target:string)=>dirty?setLeave(target):navigate(target);
+  const hasSuppliers=Boolean(options?.suppliers.length),hasProducts=Boolean(options?.products.length);
+  if(!options)return <FormPage title={id?"Editar entrada":"Nueva entrada"} back onBack={()=>navigate(ENTRIES_PATH)} className="standard-form-wide">{loadError?<Feedback tone="error" title="Consulta de entradas interrumpida" detail={loadError} actions={<ArticoButton onClick={()=>setRetry(v=>v+1)}>{t("Reintentar")}</ArticoButton>}/>:<div className="loading-state" role="status">{t("Cargando proveedores y productos…")}</div>}</FormPage>;
+  return <FormPage title={(id?t("Editar entrada"):t("Nueva entrada"))+(code?" · "+code:"")} back onBack={()=>exit(ENTRIES_PATH)} busy={Boolean(busy)} className="standard-form-wide"><form className="entry-form" onSubmit={e=>{e.preventDefault();void save('review')}} noValidate>
     <StepHeader step={1} title="Paso 1: Registro de mercadería"/>
     {error&&<Feedback tone="error" title="Revisa los datos de la entrada" detail={error}/>}
+    {!hasSuppliers&&<Feedback tone="warning" title="No hay proveedores disponibles" detail="Registra un proveedor antes de crear la entrada."
+      actions={<ArticoButton icon="local_shipping" onClick={()=>exit('/proveedores')}>{t('Ir a Proveedores')}</ArticoButton>}/>}
+    {!hasProducts&&<Feedback tone="warning" title="No hay productos disponibles para la entrada" detail="Se requiere un producto activo en el catálogo. Pide a administración que lo registre o lo reactive."/>}
     <section className="artico-panel entry-head-grid" aria-label={t("Proveedor y documento")}>
-      <Field id="entry-supplier" label="Proveedor" required error={show("supplierId")} help="Empresa que entrega la mercadería. Si no aparece, pide al administrador que la registre.">
-        <div className="entry-supplier-select"><select id="entry-supplier" required onBlur={()=>validation.mark("supplierId")} value={supplierId} onChange={e=>setSupplierId(e.target.value)} aria-invalid={Boolean(show("supplierId"))} aria-describedby={show("supplierId")?"entry-supplier-error":undefined} autoFocus={!id}>
+      <Field id="entry-supplier" label="Proveedor" required error={show("supplierId")} help="Empresa que entrega la mercadería. Si no aparece, revisa el directorio de Proveedores.">
+        <div className="entry-supplier-select"><select id="entry-supplier" required disabled={!hasSuppliers} onBlur={()=>validation.mark("supplierId")} value={supplierId} onChange={e=>setSupplierId(e.target.value)} aria-invalid={Boolean(show("supplierId"))} aria-describedby={show("supplierId")?"entry-supplier-error":undefined} autoFocus={!id}>
           <option value="">{t("Selecciona un proveedor")}</option>
           {options.suppliers.map(s=><option key={s.id} value={s.id}>{s.legalName} ({s.ruc})</option>)}
         </select><Symbol name="expand_more"/></div>
@@ -251,7 +267,7 @@ function EntryForm({id,navigate,branchName}:{id?:string;navigate:(p:string,n?:st
       <div className="entry-picker">
         <div className="artico-field-label"><label htmlFor="entry-picker">{t("Agregar producto del catálogo")}</label>{picked&&<span className="entry-chip">{t("Categoría")}: {picked.categoryName}</span>}</div>
         <div className="entry-picker-row">
-          <select id="entry-picker" aria-invalid={Boolean(show("lines"))} value={picker} onChange={e=>setPicker(e.target.value)} aria-describedby="entry-picker-help" onBlur={()=>validation.mark('lines')}>
+          <select id="entry-picker" disabled={!hasProducts} aria-invalid={Boolean(show("lines"))} value={picker} onChange={e=>setPicker(e.target.value)} aria-describedby="entry-picker-help" onBlur={()=>validation.mark('lines')}>
             <option value="">{t("Selecciona un producto")}</option>
             {options.products.map(o=><option key={o.id} value={o.id}>{o.code} · {o.name}{o.tracksExpiration?' ('+t('Controla vencimiento — requiere lote')+')':''}</option>)}
           </select>
@@ -290,12 +306,12 @@ function EntryForm({id,navigate,branchName}:{id?:string;navigate:(p:string,n?:st
       <footer className="entry-footer">
         <p className="entry-total"><span>{t("Total de la entrada")}:</span><strong className="entry-big">{money(total)}</strong></p>
         <FormActions className="entry-buttons">
-          <ArticoButton icon="save" onClick={()=>void save('draft')} disabled={Boolean(busy)||suspended}>{t(busy==='draft'?'Guardando…':'Guardar borrador')}</ArticoButton>
-          <ArticoButton variant="primary" type="submit" disabled={Boolean(busy)||suspended}>{t(busy==='review'?'Guardando…':'Revisar y confirmar')}<Symbol name="arrow_forward"/></ArticoButton>
+          <ArticoButton icon="save" onClick={()=>void save('draft')} disabled={Boolean(busy)||suspended||!hasSuppliers||!hasProducts}>{t(busy==='draft'?'Guardando…':'Guardar borrador')}</ArticoButton>
+          <ArticoButton variant="primary" type="submit" disabled={Boolean(busy)||suspended||!hasSuppliers||!hasProducts}>{t(busy==='review'?'Guardando…':'Revisar y confirmar')}<Symbol name="arrow_forward"/></ArticoButton>
         </FormActions>
       </footer>
     </section>
-    <OperationDialog operation="discard" open={leave} onCancel={()=>setLeave(false)} onConfirm={()=>{setLeave(false);navigate(ENTRIES_PATH)}}/>
+    <OperationDialog operation="discard" open={leave!==null} onCancel={()=>setLeave(null)} onConfirm={()=>{if(leave){setLeave(null);navigate(leave)}}}/>
   </form></FormPage>;
 }
 
@@ -320,8 +336,9 @@ function EntryDetail({id,navigate,flash,clearFlash}:{id:string;navigate:(p:strin
   const fallbackCode=entryCode(id);
   if(!data)return <FormPage title={t("Detalle de entrada")+" · "+fallbackCode} back onBack={()=>navigate(ENTRIES_PATH)} className="standard-form-wide">{error?<Feedback tone="error" title="Consulta de entradas interrumpida" detail={error} actions={<ArticoButton onClick={()=>setRetry(v=>v+1)}>{t("Reintentar")}</ArticoButton>}/>:<div className="loading-state" role="status">{t("Consultando entrada…")}</div>}</FormPage>;
   const code=entryCode(data.id,data.receivedAt);
-  if(data.status==='PENDIENTE')return <FormPage title={t('Revisión')+' · '+code} back backLabel="Volver a editar" onBack={()=>navigate(ENTRIES_PATH+'/'+data.id+'/editar')} busy={busy} className="standard-form-wide">
+  if(data.status==='PENDIENTE')return <FormPage title={t('Revisión')+' · '+code} back onBack={()=>navigate(ENTRIES_PATH)} busy={busy} className="standard-form-wide">
     <StepHeader step={2} title="Paso 2: Revisión y confirmación"/>
+    <Feedback tone="info" title="Entrada pendiente" detail="El borrador ya está guardado. El stock no cambia hasta confirmar la entrada." announce={false}/>
     <Notice text={notice} onClose={()=>{setNotice('');clearFlash()}}/>
     {actionError&&<Feedback tone="error" title="Revisa el resultado de la entrada" detail={actionError}/>}
     <SummaryCard items={[{label:'Proveedor',value:data.supplierName},{label:'Sucursal destino',value:data.branchName},{label:'Documento',value:docText(data)},{label:'Total de entrada',value:money(data.total),big:true}]}/>

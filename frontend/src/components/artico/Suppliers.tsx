@@ -1,5 +1,5 @@
 import {Feedback} from '../ui/Feedback';
-import {apiFetch} from '../../network/browserConnection';
+import {apiFetch,useWriteSuspended} from '../../network/browserConnection';
 import {useEffect,useState,type FormEvent} from 'react';
 import {authHeader,notifySessionExpired} from '../../auth/session';
 import {formatNumber,t} from '../../i18n';
@@ -53,6 +53,7 @@ async function saveSupplier(draft:Fields,id?:string):Promise<Supplier>{
 
 export function SuppliersPage({path,navigate}:Props){
   const [notice,setNotice]=useState('');
+  const [query,setQuery]=useState(''),[page,setPage]=useState(1);
   const route=crudRoute(SUPPLIERS,path);
   const detail=detailRouteId(SUPPLIERS,path);
   const go=(target:string)=>{setNotice('');navigate(target)};
@@ -63,11 +64,14 @@ export function SuppliersPage({path,navigate}:Props){
   if(route.kind==='new')return <SupplierForm key="new" navigate={go} onSaved={saved}/>;
   if(route.kind==='edit')return <SupplierRecord key={'edit-'+route.id} id={route.id} mode="edit" navigate={go} notice="" onSaved={saved}/>;
   if(detail)return <SupplierRecord key={'detail-'+detail} id={detail} mode="detail" navigate={go} notice={notice} onSaved={saved}/>;
-  return <SuppliersList navigate={go}/>;
+  return <SuppliersList navigate={go} filters={{query,page,setQuery,setPage}}/>;
 }
 
-function SuppliersList({navigate}:{navigate:Props['navigate']}){
-  const [query,setQuery]=useState(''),[page,setPage]=useState(1),[data,setData]=useState<Result>({items:[],total:0});
+type SupplierFilters={query:string;page:number;setQuery:(value:string)=>void;setPage:(value:number)=>void};
+function SuppliersList({navigate,filters}:{navigate:Props['navigate'];filters:SupplierFilters}){
+  const {query,page,setQuery,setPage}=filters;
+  const filtered=Boolean(query.trim());
+  const [data,setData]=useState<Result>({items:[],total:0});
   const [status,setStatus]=useState<'loading'|'ready'|'error'>('loading'),[error,setError]=useState(''),[retry,setRetry]=useState(0);
   useEffect(()=>{
     let active=true;
@@ -84,15 +88,20 @@ function SuppliersList({navigate}:{navigate:Props['navigate']}){
   return <section className="supplier-page">
     <Title title="Proveedores" text="Consulta y administra los datos comerciales y de contacto de los proveedores."
       action={<ArticoButton variant="primary" icon="add" onClick={()=>navigate(createPath(SUPPLIERS))}>{t('Nuevo proveedor')}</ArticoButton>}/>
-    <ResponsiveFilters active={Boolean(query.trim())}>
+    <ResponsiveFilters active={filtered}>
       <SearchField label="Buscar proveedor" placeholder="RUC, razón social o representante" value={query}
         onChange={value=>{setPage(1);setQuery(value.slice(0,100))}}/>
-      {query&&<ArticoButton compact onClick={clear}>{t('Limpiar')}</ArticoButton>}
+      {filtered&&<ArticoButton compact onClick={clear}>{t('Limpiar filtros')}</ArticoButton>}
     </ResponsiveFilters>
     {status==='loading'?<div className="loading-state" role="status">{t('Consultando proveedores…')}</div>
       :status==='error'?<Feedback tone="error" title="Consulta de proveedores interrumpida" detail={error} actions={<ArticoButton compact onClick={()=>setRetry(n=>n+1)}>{t('Reintentar')}</ArticoButton>}/>
+      :!data.items.length&&page===1?<Feedback tone="info"
+        title={filtered?'Sin resultados para estos filtros.':'No se encontraron proveedores.'}
+        detail={filtered?'Prueba con otros términos o limpia los filtros.':'Registra un proveedor antes de crear la entrada.'}
+        actions={filtered?<ArticoButton onClick={clear}>{t('Limpiar filtros')}</ArticoButton>
+          :undefined}/>
       :<>
-        <p className="result" role="status">{formatNumber(data.total)} {t(data.total===1?'proveedor encontrado':'proveedores encontrados')}</p>
+        <p className="result supplier-count" role="status">{formatNumber(data.total)} {t(data.total===1?'proveedor encontrado':'proveedores encontrados')}</p>
         <GridTable rows={data.items} empty="No se encontraron proveedores." cols={[
           {key:'ruc',label:'RUC',render:s=><span className="code-text">{val(s.ruc)}</span>},
           {key:'legalName',label:'Razón social',render:s=><strong>{val(s.legalName)}</strong>},
@@ -105,9 +114,9 @@ function SuppliersList({navigate}:{navigate:Props['navigate']}){
           </div>},
         ]}/>
         {(page>1||data.total>SIZE)&&<nav className="artico-pagination" aria-label={t('Páginas de proveedores')}>
-          <ArticoButton compact disabled={page===1} onClick={()=>setPage(n=>Math.max(1,n-1))}>{t('Anterior')}</ArticoButton>
+          <ArticoButton compact disabled={page===1} onClick={()=>setPage(Math.max(1,page-1))}>{t('Anterior')}</ArticoButton>
           <span>{t('Página')} {formatNumber(page)}</span>
-          <ArticoButton compact disabled={page*SIZE>=data.total} onClick={()=>setPage(n=>n+1)}>{t('Siguiente')}</ArticoButton>
+          <ArticoButton compact disabled={page*SIZE>=data.total} onClick={()=>setPage(page+1)}>{t('Siguiente')}</ArticoButton>
         </nav>}
       </>}
   </section>;
@@ -149,6 +158,7 @@ function SupplierRecord({id,mode,navigate,notice,onSaved}:{
 }
 
 function SupplierForm({supplier,navigate,onSaved}:{supplier?:Supplier;navigate:Props['navigate'];onSaved:(item:Supplier,edited:boolean)=>void}){
+  const suspended=useWriteSuspended(API);
   const [initial]=useState<Fields>(()=>supplier?{
     ruc:supplier.ruc,legalName:supplier.legalName,representativeName:supplier.representativeName,
     phone:supplier.phone??'',email:supplier.email??'',address:supplier.address??'',
@@ -162,7 +172,7 @@ function SupplierForm({supplier,navigate,onSaved}:{supplier?:Supplier;navigate:P
   const requestLeave=()=>dirty?setLeave(true):back();
   async function submit(event:FormEvent<HTMLFormElement>){
     event.preventDefault();
-    if(saving||!validation.check())return;
+    if(saving||suspended||!validation.check())return;
     setSaving(true);setError('');
     try{onSaved(await saveSupplier(draft,supplier?.id),Boolean(supplier))}
     catch(err){setError(failure(err));setSaving(false)}
@@ -175,10 +185,11 @@ function SupplierForm({supplier,navigate,onSaved}:{supplier?:Supplier;navigate:P
     </FormField>;
   return <FormPage title={supplier?'Editar proveedor':'Nuevo proveedor'} description="Registra la información comercial y de contacto del proveedor." back onBack={requestLeave} busy={saving}>
     {error&&<Feedback tone="error" title="Revisa los datos del proveedor" detail={error}/>}
+    {supplier?.hasReceipts&&<Feedback tone="warning" title="RUC protegido" detail="El RUC está protegido porque el proveedor ya está vinculado a entradas." announce={false}/>}
     <form className="artico-panel standard-form-surface" noValidate onSubmit={submit} aria-busy={saving}>
       <div className="standard-form-grid">
         {input('ruc',{max:11,required:true,inputMode:'numeric',readOnly:Boolean(supplier?.hasReceipts),
-          hint:supplier?.hasReceipts?'El RUC está protegido porque el proveedor ya está vinculado a entradas.':'Ingresa los 11 dígitos del RUC.'})}
+          hint:supplier?.hasReceipts?undefined:'Ingresa los 11 dígitos del RUC.'})}
         {input('legalName',{max:200,required:true})}
         {input('representativeName',{max:160,required:true})}
         {input('phone',{max:15,type:'tel'})}
@@ -187,7 +198,7 @@ function SupplierForm({supplier,navigate,onSaved}:{supplier?:Supplier;navigate:P
           <textarea {...validation.bind('address')} rows={3} maxLength={500} disabled={saving} value={draft.address} onChange={event=>set('address',event.target.value)}/>
         </FormField>
       </div>
-      <FormActions onCancel={requestLeave} submitLabel={supplier?'Guardar cambios':'Guardar proveedor'} busy={saving}/>
+      <FormActions onCancel={requestLeave} submitLabel={supplier?'Guardar cambios':'Guardar proveedor'} busy={saving} submitDisabled={suspended}/>
     </form>
     <OperationDialog operation="discard" open={leave} onCancel={()=>setLeave(false)} onConfirm={back}/>
   </FormPage>;
