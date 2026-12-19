@@ -55,7 +55,8 @@ export function t(value:string):string {
   [/^Producto «(.+)» desactivado correctamente\.$/,m=>'Product “'+m[1]+'” deactivated successfully.'],
   [/^Producto «(.+)» \((.+)\) (registrado|actualizado) correctamente\.$/,m=>'Product “'+m[1]+'” ('+m[2]+') '+(m[3]==='registrado'?'created':'updated')+' successfully.'],
   [/^La sucursal «(.+)» quedará inactiva\. Se conservará su historial\.$/,m=>'Branch “'+m[1]+'” will become inactive. Its history will be preserved.'],
-  [/^No se pudo completar la operación \(HTTP (\d+)\)\.$/,m=>'Could not complete the operation (HTTP '+m[1]+').']
+  [/^No se pudo completar la operación \(HTTP (\d+)\)\.$/,m=>'Could not complete the operation (HTTP '+m[1]+').'],
+  [/^Entrada (ENT-\d{4}-\d+) guardada como PENDIENTE\. El stock no cambia hasta confirmarla\.$/,m=>'Entry '+m[1]+' saved as PENDING. Stock does not change until it is confirmed.']
  ];
  for(const [pattern,format] of patterns){const match=value.match(pattern);if(match)return format(match)}
  return value;

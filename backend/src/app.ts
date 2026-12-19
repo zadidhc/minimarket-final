@@ -12,8 +12,11 @@ import { authErrorHandler, createAuthRouter, requireAuth } from './modules/auth/
 import type { CatalogRepository } from './modules/catalog/application/ports/CatalogRepository.js';
 import { catalogErrorHandler, createCatalogRouter } from './modules/catalog/infrastructure/http/catalogRoutes.js';
 import { errorHandler, notFoundHandler } from './shared/http/error-handler.js';
+import { stockReceiptService } from './config/procurementContainer.js';
+import type { StockReceiptService } from './modules/procurement/application/use-cases/StockReceiptService.js';
+import { createStockReceiptRouter, stockReceiptErrorHandler } from './modules/procurement/infrastructure/http/stockReceiptRoutes.js';
 
-export function createApp(repo?: CatalogRepository, auth?: AuthService): Express {
+export function createApp(repo?: CatalogRepository, auth?: AuthService, receipts?: StockReceiptService): Express {
   const app = express();
   app.disable('x-powered-by');
   app.use(express.json({ limit: '1mb' }));
@@ -34,7 +37,10 @@ export function createApp(repo?: CatalogRepository, auth?: AuthService): Express
     if ((process.env.PERSISTENCE ?? 'prisma') !== 'prisma') throw new HttpError(503, 'La configuración requiere PostgreSQL.');
     return new PrismaOrganizationRepository(getPrismaClient());
   }));
+  // Recepción de mercadería (CU-04): listado, registro, detalle, confirmación y anulación.
+  app.use('/api', requireAuth(authSvc), createStockReceiptRouter(() => receipts ?? stockReceiptService()));
   app.use(authErrorHandler);
+  app.use(stockReceiptErrorHandler);
   app.use(catalogErrorHandler);
   app.use(notFoundHandler);
   app.use(errorHandler);

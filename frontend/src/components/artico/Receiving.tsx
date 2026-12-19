@@ -1,0 +1,332 @@
+import {t,useLocale,formatCurrency,formatNumber,formatBusinessTimestamp} from '../../i18n';
+import {useEffect,useMemo,useState,type ReactNode} from 'react';
+import {authHeader,notifySessionExpired} from '../../auth/session';
+import {ArticoButton,StatusBadge,FieldHelp} from './Controls';
+import {Symbol} from './ArticoShell';
+import {ConfirmDialog} from '../ui/ConfirmDialog';
+import {Title,readApi} from './Management';
+import './receiving.css';
+
+/* Entradas de mercadería (CU-04 · almacenero), según los prototipos de las Figuras 43 a 46:
+   listado, Paso 1 (registro), Paso 2 (revisión y confirmación) y detalle de solo lectura.
+   La interfaz presenta y valida formatos; las reglas, el stock y el costo promedio se aplican en el backend. */
+
+type Impact={stockBefore:string;stockAfter:string;costBefore:string;costAfter:string};
+type Summary={id:string;receivedAt:string;confirmedAt:string|null;supplierName:string;supplierRuc:string;documentType:string|null;documentNumber:string|null;userName:string;branchName:string;status:string;itemCount:number;total:string};
+type Line={id:string;productId:string;productCode:string;productName:string;unitOfMeasure:string;quantity:string;unitCost:string;subtotal:string;impact?:Impact};
+type Movement={productCode:string;productName:string;reason:string;quantity:string}&Impact;
+type Detail=Summary&{supplierId:string;notes:string|null;items:Line[];movements?:Movement[]};
+type Supplier={id:string;ruc:string;legalName:string};
+type Product={id:string;code:string;name:string;categoryName:string;unitOfMeasure:string;tracksExpiration:boolean;status:string;stock:string;averageCost:string};
+type Draft={productId:string;quantity:string;unitCost:string};
+
+export const ENTRIES_PATH='/entradas';
+export const isReceiptPath=(path:string)=>path===ENTRIES_PATH||path===ENTRIES_PATH+'/nueva'||/^\/entradas\/\d+(\/editar)?$/.test(path);
+
+const DOCUMENT_TYPES:[string,string][]=[['GUIA_REMISION','Guía'],['FACTURA','Factura'],['BOLETA','Boleta'],['OTRO','Otro']];
+
+/** Código visible de la entrada: ENT-AAAA-NNNN (año de registro en Lima + número interno). */
+export function entryCode(id:string,receivedAt?:string){
+  const year=receivedAt?new Intl.DateTimeFormat('en',{year:'numeric',timeZone:'America/Lima'}).format(new Date(receivedAt)):String(new Date().getFullYear());
+  return `ENT-${year}-${id.padStart(4,'0')}`;
+}
+const stamp=(value:string)=>new Intl.DateTimeFormat('es-PE',{day:'2-digit',month:'2-digit',year:'numeric',hour:'2-digit',minute:'2-digit',hour12:false,timeZone:'America/Lima'}).format(new Date(value)).replace(',','');
+const unit=(u:string)=>u==='NIU'?t('un.'):u;
+const qty=(value:unknown,u:string)=>formatNumber(value)+' '+unit(u);
+const money=(value:unknown,digits=2)=>formatCurrency(value,digits);
+/** Costo unitario: 2 decimales salvo que tenga más precisión (hasta 4, como numeric(7,4)). */
+const cost=(value:string)=>money(value,/\.\d{2}[1-9]|\.\d{3}[1-9]/.test(value)?4:2);
+const decimals=(value:string)=>(value.split('.')[1]??'').length;
+const message=(e:unknown)=>e instanceof Error?e.message:'No se pudo completar la operación.';
+
+async function sendApi<T>(url:string,method:'POST'|'PUT',body?:unknown):Promise<T>{
+  const response=await fetch(url,{method,headers:{...authHeader(),'Content-Type':'application/json'},body:body===undefined?undefined:JSON.stringify(body)});
+  if(response.status===401)notifySessionExpired();
+  const result=await response.json().catch(()=>({}));
+  if(!response.ok)throw new Error(result.error||'No se pudo completar la operación (HTTP '+response.status+').');
+  return result as T;
+}
+
+/** Enrutador del módulo: /entradas, /entradas/nueva, /entradas/:id y /entradas/:id/editar. */
+export function ReceivingPage({path,navigate,branchName}:{path:string;navigate:(path:string)=>void;branchName:string}){
+  useLocale();
+  const [flash,setFlash]=useState('');
+  const go=(target:string,notice='')=>{setFlash(notice);navigate(target)};
+  const edit=/^\/entradas\/(\d+)\/editar$/.exec(path)?.[1];
+  if(path===ENTRIES_PATH+'/nueva'||edit)return <EntryForm key={edit??'new'} id={edit} navigate={go} branchName={branchName}/>;
+  const id=/^\/entradas\/(\d+)$/.exec(path)?.[1];
+  if(id)return <EntryDetail id={id} navigate={go} flash={flash} clearFlash={()=>setFlash('')}/>;
+  return <EntryList navigate={go} flash={flash} clearFlash={()=>setFlash('')}/>;
+}
+
+function Notice({text,onClose}:{text:string;onClose:()=>void}){
+  if(!text)return null;
+  return <div className="notice" role="status"><span><Symbol name="check_circle"/>{t(text)}</span><button type="button" className="artico-text-button" onClick={onClose} aria-label={t("Cerrar mensaje")}><Symbol name="close"/></button></div>;
+}
+function Crumbs({back,onBack,current}:{back:string;onBack:()=>void;current:string}){
+  return <nav className="entry-crumbs" aria-label={t("Ruta de navegación")}><button type="button" className="artico-text-button" onClick={onBack}><Symbol name="arrow_back"/>{t(back)}</button><span aria-hidden="true">/</span><strong className="entry-mono">{current}</strong></nav>;
+}
+function Stepper({step}:{step:1|2}){
+  return <ol className="entry-stepper" aria-label={t("Pasos de la entrada")}>
+    <li className={step===1?'current':'done'} aria-current={step===1?'step':undefined}><span>{step===1?'1':<Symbol name="check"/>}</span>{t("Proveedor y productos")}</li>
+    <li className="entry-step-line" aria-hidden="true"/>
+    <li className={step===2?'current':''} aria-current={step===2?'step':undefined}><span>2</span>{t("Revisión y confirmación")}</li>
+  </ol>;
+}
+function StepHeader({step,title}:{step:1|2;title:string}){
+  return <section className="artico-panel entry-step-header"><h1>{t(title)}</h1><Stepper step={step}/></section>;
+}
+function SummaryCard({items}:{items:{label:string;value:ReactNode;big?:boolean}[]}){
+  return <section className="artico-panel entry-summary">{items.map(i=><div key={i.label}><span>{t(i.label)}</span><strong className={i.big?'entry-big':''}>{i.value}</strong></div>)}</section>;
+}
+const docText=(r:{documentType:string|null;documentNumber:string|null})=>r.documentNumber?<span className="entry-mono">{r.documentNumber}</span>:<span>{t("Sin documento")}</span>;
+const ProductCell=({name,code}:{name:string;code:string})=><><strong>{name}</strong><small className="entry-mono entry-code">{code}</small></>;
+
+/* ---------------------------- Listado (Figura 43) ---------------------------- */
+function EntryList({navigate,flash,clearFlash}:{navigate:(p:string,n?:string)=>void;flash:string;clearFlash:()=>void}){
+  const [query,setQuery]=useState('');const [status,setStatus]=useState('');const [page,setPage]=useState(1);
+  const [data,setData]=useState<{items:Summary[];total:number}>({items:[],total:0});
+  const [loading,setLoading]=useState(true);const [error,setError]=useState('');const [retry,setRetry]=useState(0);
+  useEffect(()=>{
+    let active=true;setLoading(true);setError('');
+    const timer=setTimeout(()=>{
+      readApi<{items:Summary[];total:number}>(`/api/stock-receipts?page=${page}&pageSize=10&status=${encodeURIComponent(status)}&q=${encodeURIComponent(query.trim())}`)
+        .then(d=>{if(active)setData(d)}).catch(e=>{if(active)setError(message(e))}).finally(()=>{if(active)setLoading(false)});
+    },query?250:0);
+    return()=>{active=false;clearTimeout(timer)};
+  },[query,status,page,retry]);
+  const pages=Math.max(1,Math.ceil(data.total/10));
+  return <>
+    <Title title="Entradas de mercadería" text="Historial de ingresos por compra, entradas pendientes y recepción confirmada." action={<ArticoButton variant="primary" icon="add" onClick={()=>navigate(ENTRIES_PATH+'/nueva')}>{t("Nueva entrada")}</ArticoButton>}/>
+    <Notice text={flash} onClose={clearFlash}/>
+    <div className="artico-panel entry-filters">
+      <label className="entry-search"><span className="sr-only">{t("Buscar entrada")}</span><Symbol name="search"/><input value={query} onChange={e=>{setQuery(e.target.value);setPage(1)}} placeholder={t("Buscar por N.° entrada, proveedor o documento…")}/></label>
+      <label><span className="sr-only">{t("Estado")}</span><select value={status} onChange={e=>{setStatus(e.target.value);setPage(1)}} aria-label={t("Filtrar por estado")}><option value="">{t("Estado: Todos")}</option><option value="PENDIENTE">{t("PENDIENTE")}</option><option value="RECIBIDA">{t("RECIBIDA")}</option><option value="ANULADA">{t("ANULADA")}</option></select></label>
+    </div>
+    {error?<div className="alert" role="alert"><span>{t(error)}</span><ArticoButton onClick={()=>setRetry(v=>v+1)}>{t("Reintentar")}</ArticoButton></div>
+    :loading?<div className="loading-state" role="status">{t("Consultando entradas…")}</div>
+    :<div className="artico-table entry-table entry-cards"><table>
+      <thead><tr><th scope="col">{t("N.° entrada")}</th><th scope="col">{t("Proveedor")}</th><th scope="col">{t("Sucursal")}</th><th scope="col">{t("Fecha")}</th><th scope="col">{t("Documento")}</th><th scope="col" className="entry-num">{t("Total")}</th><th scope="col">{t("Estado")}</th><th scope="col"><span className="sr-only">{t("Acciones")}</span></th></tr></thead>
+      <tbody>{data.items.map(r=>{const code=entryCode(r.id,r.receivedAt);const pending=r.status==='PENDIENTE';return <tr key={r.id}>
+        <td><strong className="entry-mono">{code}</strong></td><td data-label={t("Proveedor")}><strong>{r.supplierName}</strong></td><td data-label={t("Sucursal")}>{r.branchName}</td>
+        <td data-label={t("Fecha")} className="entry-mono">{stamp(r.receivedAt)}</td><td data-label={t("Documento")}>{docText(r)}</td><td data-label={t("Total")} className="entry-num entry-mono"><strong>{money(r.total)}</strong></td>
+        <td><StatusBadge value={r.status}/></td>
+        <td className="entry-actions">{pending
+          ?<button type="button" className="entry-icon-btn primary" onClick={()=>navigate(ENTRIES_PATH+'/'+r.id+'/editar')} aria-label={t("Editar entrada")+' '+code} title={t("Editar entrada")}><Symbol name="edit"/></button>
+          :<button type="button" className="entry-icon-btn" onClick={()=>navigate(ENTRIES_PATH+'/'+r.id)} aria-label={t("Ver detalle")+' '+code} title={t("Ver detalle")}><Symbol name="visibility"/></button>}
+          {pending&&<button type="button" className="entry-icon-btn" onClick={()=>navigate(ENTRIES_PATH+'/'+r.id)} aria-label={t("Revisar y confirmar")+' '+code} title={t("Revisar y confirmar")}><Symbol name="fact_check"/></button>}
+        </td></tr>})}</tbody>
+    </table>{!data.items.length&&<div className="artico-empty"><Symbol name="inbox"/><p>{t(query||status?'Sin resultados para estos filtros.':'Aún no hay entradas registradas en tu sucursal.')}</p></div>}</div>}
+    {!loading&&!error&&data.total>10&&<div className="artico-pagination"><button disabled={page<=1} onClick={()=>setPage(v=>v-1)}>{t("Anterior")}</button><span>{t("Página")} {page} / {pages}</span><button disabled={page>=pages} onClick={()=>setPage(v=>v+1)}>{t("Siguiente")}</button></div>}
+    <p className="report-result-count" role="status">{formatNumber(data.total)} {t("registros")}</p>
+  </>;
+}
+
+/* ------------------- Paso 1: registro de mercadería (Figura 44) ------------------- */
+function lineErrors(line:Draft){
+  const e:{quantity?:string;unitCost?:string}={};
+  const q=Number(line.quantity);
+  if(!line.quantity.trim())e.quantity='Ingresa la cantidad.';
+  else if(!Number.isFinite(q)||q<=0||q>9999.999||decimals(line.quantity)>3)e.quantity='Mayor que 0 y hasta 3 decimales.';
+  const c=Number(line.unitCost);
+  if(!line.unitCost.trim())e.unitCost='Ingresa el costo.';
+  else if(!Number.isFinite(c)||c<0||c>999.9999||decimals(line.unitCost)>4)e.unitCost='De 0 a 999.9999 (4 decimales).';
+  return e;
+}
+
+function EntryForm({id,navigate,branchName}:{id?:string;navigate:(p:string,n?:string)=>void;branchName:string}){
+  const [options,setOptions]=useState<{suppliers:Supplier[];products:Product[]}|null>(null);
+  const [loadError,setLoadError]=useState('');const [retry,setRetry]=useState(0);
+  const [supplierId,setSupplierId]=useState('');const [documentType,setDocumentType]=useState('GUIA_REMISION');const [documentNumber,setDocumentNumber]=useState('');
+  const [picker,setPicker]=useState('');const [lines,setLines]=useState<Draft[]>([]);
+  const [submitted,setSubmitted]=useState(false);const [busy,setBusy]=useState<''|'draft'|'review'>('');const [error,setError]=useState('');
+  const [leave,setLeave]=useState(false);const [initial,setInitial]=useState('');const [code,setCode]=useState(id?entryCode(id):'');const [branch,setBranch]=useState(branchName);
+  useEffect(()=>{
+    let active=true;setLoadError('');
+    Promise.all([readApi<{suppliers:Supplier[];products:Product[]}>('/api/stock-receipts/options'),id?readApi<Detail>('/api/stock-receipts/'+id):Promise.resolve(null)]).then(([o,d])=>{
+      if(!active)return;
+      if(d&&d.status!=='PENDIENTE'){navigate(ENTRIES_PATH+'/'+d.id);return}
+      setOptions(o);
+      if(d){
+        const next={supplierId:d.supplierId,documentType:d.documentType??'',documentNumber:d.documentNumber??'',lines:d.items.map(i=>({productId:i.productId,quantity:String(Number(i.quantity)),unitCost:String(Number(i.unitCost))}))};
+        setSupplierId(next.supplierId);setDocumentType(next.documentType);setDocumentNumber(next.documentNumber);setLines(next.lines);setInitial(JSON.stringify(next));setCode(entryCode(d.id,d.receivedAt));setBranch(d.branchName);
+      }else setInitial(JSON.stringify({supplierId:'',documentType:'GUIA_REMISION',documentNumber:'',lines:[]}));
+    }).catch(e=>{if(active)setLoadError(message(e))});
+    return()=>{active=false};
+  },[id,retry]);
+  const products=useMemo(()=>new Map((options?.products??[]).map(p=>[p.id,p])),[options]);
+  const errors=lines.map(lineErrors);
+  const head={supplierId:supplierId?'':'Selecciona el proveedor.',documentNumber:documentType&&!documentNumber.trim()?'Ingresa el número del documento.':'',lines:lines.length?'':'Agrega al menos un producto del catálogo.'};
+  const valid=!head.supplierId&&!head.documentNumber&&!head.lines&&errors.every(e=>!Object.keys(e).length);
+  const total=lines.reduce((sum,l)=>{const v=Number(l.quantity)*Number(l.unitCost);return Number.isFinite(v)?sum+v:sum},0);
+  const dirty=initial!==''&&JSON.stringify({supplierId,documentType,documentNumber,lines})!==initial;
+  const show=(text?:string)=>submitted&&text?text:undefined;
+  const picked=products.get(picker);
+  const patch=(index:number,field:keyof Draft,value:string)=>setLines(ls=>ls.map((l,i)=>i===index?{...l,[field]:value}:l));
+  function addProduct(){
+    if(!picked||picked.tracksExpiration)return;
+    const existing=lines.findIndex(l=>l.productId===picked.id);
+    if(existing>=0){document.getElementById('line-qty-'+existing)?.focus();return}
+    setLines(ls=>[...ls,{productId:picked.id,quantity:'',unitCost:Number(picked.averageCost)>0?String(Number(picked.averageCost)):''}]);
+    setPicker('');const next=lines.length;requestAnimationFrame(()=>document.getElementById('line-qty-'+next)?.focus());
+  }
+  async function save(mode:'draft'|'review'){
+    setSubmitted(true);setError('');
+    if(!valid){requestAnimationFrame(()=>document.querySelector<HTMLElement>('.entry-form [aria-invalid="true"]')?.focus());return}
+    setBusy(mode);
+    const body={supplierId,documentType:documentType||null,documentNumber:documentNumber.trim()||null,notes:null,items:lines.map(l=>({productId:l.productId,quantity:Number(l.quantity),unitCost:Number(l.unitCost)}))};
+    try{
+      const saved=id?await sendApi<Detail>('/api/stock-receipts/'+id,'PUT',body):await sendApi<Detail>('/api/stock-receipts','POST',body);
+      const label=entryCode(saved.id,saved.receivedAt);
+      if(mode==='draft')navigate(ENTRIES_PATH,'Entrada '+label+' guardada como PENDIENTE. El stock no cambia hasta confirmarla.');
+      else navigate(ENTRIES_PATH+'/'+saved.id);
+    }catch(err){setError(message(err));setBusy('')}
+  }
+  const exit=()=>dirty?setLeave(true):navigate(ENTRIES_PATH);
+  if(!options)return <><Crumbs back="Entradas" onBack={()=>navigate(ENTRIES_PATH)} current={id?t('Editar')+' · '+code:t('Nueva entrada')}/>{loadError?<div className="alert" role="alert"><span>{t(loadError)}</span><ArticoButton onClick={()=>setRetry(v=>v+1)}>{t("Reintentar")}</ArticoButton></div>:<div className="loading-state" role="status">{t("Cargando proveedores y productos…")}</div>}</>;
+  return <form className="entry-form" onSubmit={e=>{e.preventDefault();void save('review')}} noValidate>
+    <Crumbs back="Entradas" onBack={exit} current={(id?t('Editar entrada'):t('Nueva entrada'))+(code?' · '+code:'')}/>
+    <StepHeader step={1} title="Paso 1: Registro de mercadería"/>
+    {error&&<div className="alert" role="alert"><span>{t(error)}</span></div>}
+    <section className="artico-panel entry-head-grid" aria-label={t("Proveedor y documento")}>
+      <Field id="entry-supplier" label="Proveedor activo" required error={show(head.supplierId)} help="Empresa que entrega la mercadería. Si no aparece, pide al administrador que la registre.">
+        <select id="entry-supplier" value={supplierId} onChange={e=>setSupplierId(e.target.value)} aria-invalid={Boolean(show(head.supplierId))} aria-describedby="entry-supplier-error" autoFocus={!id}>
+          <option value="">{t("Selecciona un proveedor")}</option>
+          {options.suppliers.map(s=><option key={s.id} value={s.id}>{s.legalName} ({s.ruc})</option>)}
+        </select>
+      </Field>
+      <Field id="entry-branch" label="Sucursal destino" required help="La mercadería ingresa al inventario de tu sucursal asignada.">
+        <select id="entry-branch" value="own" disabled><option value="own">{branch||t('Tu sucursal')}</option></select>
+      </Field>
+      <Field id="entry-doc" label="Documento (Guía / Factura)" required={Boolean(documentType)} error={show(head.documentNumber)} help="Serie y número tal como figuran en la guía de remisión o factura del proveedor. Ejemplo: GR01-004812.">
+        <div className="entry-doc">
+          <select aria-label={t("Tipo de documento")} value={documentType} onChange={e=>{setDocumentType(e.target.value);if(!e.target.value)setDocumentNumber('')}}>
+            {DOCUMENT_TYPES.map(([v,l])=><option key={v} value={v}>{t(l)}</option>)}<option value="">{t("Sin documento")}</option>
+          </select>
+          <input id="entry-doc" className="entry-mono" value={documentNumber} maxLength={50} disabled={!documentType} placeholder={t("Ej. GR01-004812")} onChange={e=>setDocumentNumber(e.target.value.toUpperCase())} aria-invalid={Boolean(show(head.documentNumber))} aria-describedby="entry-doc-error"/>
+        </div>
+      </Field>
+    </section>
+    <section className="artico-panel" aria-labelledby="entry-lines-title">
+      <h2 id="entry-lines-title" className="sr-only">{t("Productos de la entrada")}</h2>
+      <div className="entry-picker">
+        <div className="artico-field-label"><label htmlFor="entry-picker">{t("Agregar producto del catálogo")}</label>{picked&&<span className="entry-chip">{t("Categoría")}: {picked.categoryName}</span>}</div>
+        <div className="entry-picker-row">
+          <select id="entry-picker" value={picker} onChange={e=>setPicker(e.target.value)} aria-describedby="entry-picker-help">
+            <option value="">{t("Selecciona un producto")}</option>
+            {options.products.map(o=><option key={o.id} value={o.id} disabled={o.tracksExpiration}>{o.code} · {o.name}{o.tracksExpiration?' ('+t('Controla vencimiento — requiere lote')+')':''}</option>)}
+          </select>
+          <ArticoButton icon="add" onClick={addProduct} disabled={!picked}>{t("Agregar producto")}</ArticoButton>
+        </div>
+        <small id="entry-picker-help" className={show(head.lines)?'field-feedback':'entry-hint'}>{show(head.lines)?t(head.lines):picked?t("Stock actual")+': '+qty(picked.stock,picked.unitOfMeasure)+' · '+t("Costo promedio")+': '+money(picked.averageCost):t("Por ahora se reciben productos sin control de vencimiento; los que requieren lote aparecen deshabilitados.")}</small>
+      </div>
+      {lines.length>0&&<div className="artico-table receipt-lines entry-table"><table>
+        <thead><tr><th scope="col" className="receipt-col-product">{t("Producto")}</th><th scope="col">{t("Cant.")}</th><th scope="col">{t("Costo unit. (S/)")}</th><th scope="col">{t("Lote y vencimiento (si aplica)")}</th><th scope="col" className="entry-num">{t("Subtotal")}</th><th scope="col">{t("Quitar")}</th></tr></thead>
+        <tbody>{lines.map((line,index)=>{
+          const e=errors[index]!;const p=products.get(line.productId);const sub=Number(line.quantity)*Number(line.unitCost);
+          return <tr key={line.productId}>
+            <td><ProductCell name={p?.name??'—'} code={p?.code??''}/></td>
+            <td data-label={t("Cant.")}><div className={show(e.quantity)?'field-error':''}>
+              <label className="sr-only" htmlFor={'line-qty-'+index}>{t("Cantidad de")} {p?.name}</label>
+              <input id={'line-qty-'+index} className="entry-mono entry-num" inputMode="decimal" value={line.quantity} placeholder="0" onChange={ev=>patch(index,'quantity',ev.target.value.replace(',','.'))} aria-invalid={Boolean(show(e.quantity))} aria-describedby={'line-qty-help-'+index}/>
+              {show(e.quantity)&&<small id={'line-qty-help-'+index} className="field-feedback">{t(e.quantity!)}</small>}
+            </div></td>
+            <td data-label={t("Costo unit. (S/)")}><div className={show(e.unitCost)?'field-error':''}>
+              <label className="sr-only" htmlFor={'line-cost-'+index}>{t("Costo unitario de")} {p?.name}</label>
+              <input id={'line-cost-'+index} className="entry-mono entry-num" inputMode="decimal" value={line.unitCost} placeholder="0.00" onChange={ev=>patch(index,'unitCost',ev.target.value.replace(',','.'))} aria-invalid={Boolean(show(e.unitCost))} aria-describedby={'line-cost-help-'+index}/>
+              {show(e.unitCost)&&<small id={'line-cost-help-'+index} className="field-feedback">{t(e.unitCost!)}</small>}
+            </div></td>
+            <td data-label={t("Lote")}><span className="entry-muted">{t("No aplica")}</span></td>
+            <td data-label={t("Subtotal")} className="entry-num entry-mono"><strong>{Number.isFinite(sub)?money(sub):'—'}</strong></td>
+            <td><button type="button" className="entry-icon-btn ghost" onClick={()=>setLines(ls=>ls.filter((_,i)=>i!==index))} aria-label={t("Quitar")+' '+(p?.name??'')} title={t("Quitar")}><Symbol name="delete"/></button></td>
+          </tr>})}</tbody>
+      </table></div>}
+      <footer className="entry-footer">
+        <p className="entry-total"><span>{t("Total de la entrada")}:</span><strong className="entry-big">{money(total)}</strong></p>
+        <div className="entry-buttons">
+          <ArticoButton icon="save" onClick={()=>void save('draft')} disabled={Boolean(busy)}>{t(busy==='draft'?'Guardando…':'Guardar borrador')}</ArticoButton>
+          <ArticoButton variant="primary" type="submit" disabled={Boolean(busy)}>{t(busy==='review'?'Guardando…':'Revisar y confirmar')}<Symbol name="arrow_forward"/></ArticoButton>
+        </div>
+      </footer>
+    </section>
+    <ConfirmDialog open={leave} title={t("¿Salir sin guardar?")} message={t("Los cambios de esta entrada no se guardarán.")} confirmLabel={t("Salir sin guardar")} cancelLabel={t("Seguir editando")} variant="warning" onCancel={()=>setLeave(false)} onConfirm={()=>{setLeave(false);navigate(ENTRIES_PATH)}}/>
+  </form>;
+}
+
+function Field({id,label,required=false,help,error,children}:{id:string;label:string;required?:boolean;help?:string;error?:string|undefined;children:ReactNode}){
+  return <div className={'org-field'+(error?' field-error':'')}>
+    <div className="artico-field-label"><label htmlFor={id}>{t(label)}{required&&<span className="required" aria-label={t("obligatorio")}> *</span>}</label>{help&&<FieldHelp title={label}>{help}</FieldHelp>}</div>
+    {children}
+    {error&&<p className="field-feedback" id={id+'-error'}>{t(error)}</p>}
+  </div>;
+}
+
+/* ---- Paso 2: revisión y confirmación (Figura 45) · Detalle de solo lectura (Figura 46) ---- */
+function EntryDetail({id,navigate,flash,clearFlash}:{id:string;navigate:(p:string,n?:string)=>void;flash:string;clearFlash:()=>void}){
+  const [data,setData]=useState<Detail|null>(null);const [error,setError]=useState('');const [retry,setRetry]=useState(0);
+  const [action,setAction]=useState<'confirm'|'cancel'|null>(null);const [busy,setBusy]=useState(false);
+  const [notice,setNotice]=useState(flash);const [actionError,setActionError]=useState('');
+  useEffect(()=>{setNotice(flash)},[flash]);
+  useEffect(()=>{let active=true;setError('');readApi<Detail>('/api/stock-receipts/'+id).then(d=>{if(active)setData(d)}).catch(e=>{if(active)setError(message(e))});return()=>{active=false}},[id,retry]);
+  async function run(){
+    if(!action)return;setBusy(true);setActionError('');
+    try{
+      const result=await sendApi<Detail>(`/api/stock-receipts/${id}/${action}`,'POST');
+      setData(result);setNotice(action==='confirm'?'Entrada confirmada. El stock y el costo promedio se actualizaron.':'Entrada anulada. El stock no se modificó.');
+      window.scrollTo(0,0);
+    }catch(e){setActionError(message(e));setRetry(v=>v+1)}finally{setBusy(false);setAction(null)}
+  }
+  const fallbackCode=entryCode(id);
+  if(!data)return <><Crumbs back="Entradas" onBack={()=>navigate(ENTRIES_PATH)} current={fallbackCode}/>{error?<div className="alert" role="alert"><span>{t(error)}</span><ArticoButton onClick={()=>setRetry(v=>v+1)}>{t("Reintentar")}</ArticoButton></div>:<div className="loading-state" role="status">{t("Consultando entrada…")}</div>}</>;
+  const code=entryCode(data.id,data.receivedAt);
+  if(data.status==='PENDIENTE')return <>
+    <Crumbs back="Editar productos" onBack={()=>navigate(ENTRIES_PATH+'/'+data.id+'/editar')} current={t('Revisión')+' · '+code}/>
+    <StepHeader step={2} title="Paso 2: Revisión y confirmación"/>
+    <Notice text={notice} onClose={()=>{setNotice('');clearFlash()}}/>
+    {actionError&&<div className="alert" role="alert"><span>{t(actionError)}</span></div>}
+    <SummaryCard items={[{label:'Proveedor',value:data.supplierName},{label:'Sucursal destino',value:data.branchName},{label:'Documento',value:docText(data)},{label:'Total de entrada',value:money(data.total),big:true}]}/>
+    <section className="artico-panel entry-section" aria-labelledby="entry-impact">
+      <div className="entry-section-head"><h2 id="entry-impact">{t("Resumen de productos e impacto en costo promedio")}</h2><p>{t("Al confirmar, el stock aumentará y el costo unitario promedio se recalculará de forma ponderada.")}</p></div>
+      <div className="artico-table entry-table entry-flat"><table>
+        <thead><tr><th scope="col">{t("Producto")}</th><th scope="col">{t("Lote / vencimiento")}</th><th scope="col" className="entry-num">{t("Cant. ingreso")}</th><th scope="col" className="entry-num">{t("Costo ingreso")}</th><th scope="col" className="entry-num">{t("Stock resultante")}</th><th scope="col" className="entry-num">{t("Nuevo costo prom.")}</th></tr></thead>
+        <tbody>{data.items.map(i=><tr key={i.id}>
+          <td><ProductCell name={i.productName} code={i.productCode}/></td><td><span className="entry-muted">{t("No aplica")}</span></td>
+          <td className="entry-num entry-mono"><strong>+{qty(i.quantity,i.unitOfMeasure)}</strong></td><td className="entry-num entry-mono">{cost(i.unitCost)}</td>
+          <td className="entry-num entry-mono entry-up">{i.impact?<>{formatNumber(i.impact.stockBefore)} <span aria-label={t("pasa a")}>→</span> <strong>{qty(i.impact.stockAfter,i.unitOfMeasure)}</strong></>:'—'}</td>
+          <td className="entry-num entry-mono">{i.impact?<>{cost(i.impact.costBefore)} <span aria-label={t("pasa a")}>→</span> <strong>{cost(i.impact.costAfter)}</strong></>:'—'}</td>
+        </tr>)}</tbody>
+      </table></div>
+      <footer className="entry-footer">
+        <div className="entry-buttons"><ArticoButton icon="arrow_back" onClick={()=>navigate(ENTRIES_PATH+'/'+data.id+'/editar')} disabled={busy}>{t("Volver a editar")}</ArticoButton><button type="button" className="artico-text-button entry-danger-link" onClick={()=>setAction('cancel')} disabled={busy}><Symbol name="block"/>{t("Anular entrada")}</button></div>
+        <div className="entry-buttons">
+          <ArticoButton icon="save" onClick={()=>navigate(ENTRIES_PATH,'Entrada '+code+' guardada como PENDIENTE. El stock no cambia hasta confirmarla.')} disabled={busy}>{t("Guardar como borrador")}</ArticoButton>
+          <ArticoButton variant="primary" icon="check_circle" onClick={()=>setAction('confirm')} disabled={busy}>{t(busy?'Procesando…':'Confirmar entrada')}</ArticoButton>
+        </div>
+      </footer>
+    </section>
+    <ConfirmDialog open={action==='confirm'} loading={busy} title={t("¿Confirmar la entrada?")} message={<>{t("Se sumarán al stock de")} {data.branchName} {formatNumber(data.itemCount)} {t(data.itemCount===1?'producto':'productos')} {t("por un total de")} {money(data.total)}. {t("Se registrará el movimiento de entrada y se recalculará el costo promedio. La entrada quedará de solo lectura.")}</>} confirmLabel={t("Confirmar entrada")} cancelLabel={t("Revisar de nuevo")} onCancel={()=>setAction(null)} onConfirm={()=>void run()}/>
+    <ConfirmDialog open={action==='cancel'} loading={busy} title={t("¿Anular la entrada?")} message={t("La entrada quedará ANULADA y no modificará el stock. No podrá confirmarse después.")} confirmLabel={t("Anular entrada")} cancelLabel={t("Volver")} variant="danger" onCancel={()=>setAction(null)} onConfirm={()=>void run()}/>
+  </>;
+  const received=data.status==='RECIBIDA';
+  return <div className="entry-readonly">
+    <Crumbs back="Entradas" onBack={()=>navigate(ENTRIES_PATH)} current={code}/>
+    <div className="artico-page-title"><div className="entry-title-row"><h1>{t("Detalle de entrada")} <span className="entry-mono">{code}</span></h1><span className="entry-lock"><Symbol name="lock"/><StatusBadge value={data.status}/><small>{t("(solo lectura)")}</small></span></div><ArticoButton icon="print" onClick={()=>window.print()}>{t("Imprimir constancia")}</ArticoButton></div>
+    <Notice text={notice} onClose={()=>{setNotice('');clearFlash()}}/>
+    <div className="entry-banner" role="note"><Symbol name="lock"/><p>{t(received?'Esta entrada está confirmada y su información es histórica de solo lectura. No puede editarse libremente ni volver a confirmarse.':'Esta entrada fue anulada: no modificó el stock y su información es de solo lectura.')}</p></div>
+    <SummaryCard items={[{label:'Proveedor',value:data.supplierName},{label:'Sucursal destino',value:data.branchName},{label:'Documento / Fecha',value:<>{docText(data)}<small className="entry-mono">{stamp(data.confirmedAt??data.receivedAt)}</small></>},{label:received?'Total ingresado':'Total anulado',value:money(data.total),big:true}]}/>
+    <section className="artico-panel entry-section" aria-labelledby="entry-items">
+      <div className="entry-section-head"><h2 id="entry-items">{t("Productos recibidos y lotes")}</h2></div>
+      <div className="artico-table entry-table entry-flat"><table>
+        <thead><tr><th scope="col">{t("Producto")}</th><th scope="col">{t("Lote / vencimiento")}</th><th scope="col" className="entry-num">{t("Cantidad")}</th><th scope="col" className="entry-num">{t("Costo unit.")}</th><th scope="col" className="entry-num">{t("Subtotal")}</th></tr></thead>
+        <tbody>{data.items.map(i=><tr key={i.id}><td><ProductCell name={i.productName} code={i.productCode}/></td><td><span className="entry-muted">{t("No aplica")}</span></td><td className="entry-num entry-mono">{qty(i.quantity,i.unitOfMeasure)}</td><td className="entry-num entry-mono">{cost(i.unitCost)}</td><td className="entry-num entry-mono"><strong>{money(i.subtotal)}</strong></td></tr>)}</tbody>
+      </table></div>
+    </section>
+    {received&&<section className="artico-panel entry-section" aria-labelledby="entry-moves">
+      <div className="entry-section-head"><h2 id="entry-moves">{t("Movimientos de inventario generados")}</h2><p>{t("Registrado por")} {data.userName} · {stamp(data.confirmedAt??data.receivedAt)}</p></div>
+      <div className="artico-table entry-table entry-flat"><table>
+        <thead><tr><th scope="col">{t("Movimiento")}</th><th scope="col">{t("Producto")}</th><th scope="col" className="entry-num">{t("Stock anterior → nuevo")}</th><th scope="col" className="entry-num">{t("Costo prom. resultante")}</th></tr></thead>
+        <tbody>{(data.movements??[]).map(m=><tr key={m.productCode}><td><span className="entry-move-chip">{t("Entrada por compra")}</span></td><td>{m.productName}</td><td className="entry-num entry-mono">{formatNumber(m.stockBefore)} → {formatNumber(m.stockAfter)} {t("un.")}</td><td className="entry-num entry-mono">{cost(m.costAfter)}</td></tr>)}</tbody>
+      </table></div>
+    </section>}
+  </div>;
+}

@@ -23,6 +23,7 @@ export function navFor(role:string):NavItem[]{
   if(role==='ADMINISTRADOR')return adminNav;
   if(role==='ALMACENERO')return [
     {path:'/inventario',label:'Existencias',icon:'inventory'},
+    {path:'/entradas',label:'Entradas de mercadería',icon:'move_to_inbox'},
     {path:'/precios',label:'Catálogo de productos',icon:'inventory_2'},
   ];
   return [{path:'/precios',label:'Consulta de precios',icon:'search'}];
@@ -51,7 +52,7 @@ export function ArticoShell({user,path,navigate,onLogout,children,branchControl,
   const nav=navFor(user.role);
   const quickNav=user.role==='ADMINISTRADOR'?nav.filter(item=>['/dashboard','/usuarios','/reportes'].includes(item.path)):nav;
   useEffect(()=>{if(mobileOpen)document.querySelector<HTMLButtonElement>('#artico-sidebar .artico-nav button')?.focus()},[mobileOpen]);
-  const isActive=(route:string)=>route===path||(route==='/productos'&&path.startsWith('/productos/'));
+  const isActive=(route:string)=>route===path||(['/productos','/entradas'].includes(route)&&path.startsWith(route+'/'));
   return <div className={`workspace-shell ${collapsed?'sidebar-collapsed':''} ${mobileOpen?'mobile-nav-open':''}`}>
     <a className="skip" href="#artico-content">{t("Saltar al contenido")}</a>
     {mobileOpen&&<button className="artico-overlay" onClick={closeMobile} aria-label={t("Cerrar menú")}/>}

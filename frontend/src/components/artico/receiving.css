@@ -1,0 +1,124 @@
+/* Estilos SOLO del módulo «Entradas de mercadería» (clases entry-* y receipt-lines).
+   Reutilizan los tokens Mínimo Ártico (--ink, --slate, --muted, --line, --cyan, --font-mono) y no modifican los estilos generales. */
+.entry-mono{font-family:var(--font-mono,"Red Hat Mono",monospace);font-variant-numeric:tabular-nums}
+.entry-num{text-align:right}
+.entry-muted{color:var(--muted,#64748b)}
+.entry-code{display:block;margin-top:2px;font-size:12px;color:var(--muted,#64748b)}
+.entry-big{font-size:clamp(24px,3vw,34px);line-height:1.1;font-weight:700;color:var(--ink,#0f172a);font-family:"Wix Madefor Display",system-ui,sans-serif}
+
+/* Ruta de navegación */
+.entry-crumbs{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin:0 0 16px;color:var(--muted,#64748b)}
+.entry-crumbs strong{color:var(--ink,#0f172a);font-size:15px}
+
+/* Encabezado de paso con indicador 1 — 2 */
+.entry-step-header{display:flex;align-items:center;justify-content:space-between;gap:16px;flex-wrap:wrap;padding:20px 28px;margin-bottom:var(--panel-gap,24px)}
+.entry-step-header h1{margin:0;font-size:clamp(22px,2.4vw,28px)}
+.entry-stepper{display:flex;align-items:center;gap:12px;list-style:none;margin:0;padding:0;color:var(--muted,#64748b);font-size:15px}
+.entry-stepper li{display:flex;align-items:center;gap:8px}
+.entry-stepper li>span{display:inline-grid;place-items:center;width:30px;height:30px;border-radius:50%;background:#e2e8f0;color:var(--slate,#334155);font-weight:700;font-size:14px}
+.entry-stepper li.current{color:var(--ink,#0f172a);font-weight:700}
+.entry-stepper li.current>span{background:var(--cyan,#38bdf8);color:var(--ink,#0f172a)}
+.entry-stepper li.done>span{background:#dcfce7;color:#15803d}
+.entry-stepper li.done>span .material-symbols-outlined{font-size:18px}
+.entry-step-line{width:40px;height:3px;border-radius:3px;background:#cbd5e1}
+.entry-stepper li.done+.entry-step-line{background:var(--cyan,#38bdf8)}
+
+/* Filtros del listado */
+.entry-filters{display:flex;gap:16px;align-items:center;padding:18px;margin-bottom:var(--panel-gap,24px)}
+.entry-search{position:relative;flex:1}
+.entry-search .material-symbols-outlined{position:absolute;left:14px;top:50%;transform:translateY(-50%);color:var(--muted,#64748b)}
+.entry-search input{width:100%;padding-left:44px}
+.entry-filters select{min-width:170px}
+
+/* Tablas del módulo */
+.entry-table td{vertical-align:middle}
+.entry-table td strong{font-weight:700}
+.entry-actions{white-space:nowrap;text-align:right}
+.entry-icon-btn{display:inline-grid;place-items:center;width:40px;height:40px;margin-left:6px;border:1px solid var(--line,#cbd5e1);border-radius:10px;background:#fff;color:var(--ink,#0f172a);cursor:pointer}
+.entry-icon-btn:hover{background:#f1f5f9}
+.entry-icon-btn.primary{background:var(--cyan,#38bdf8);border-color:var(--cyan,#38bdf8)}
+.entry-icon-btn.primary:hover{background:#0ea5e9}
+.entry-icon-btn.ghost{border-color:transparent;background:transparent}
+.entry-icon-btn:focus-visible{outline:3px solid #0369a1;outline-offset:2px}
+.entry-flat{border:0;border-radius:0;border-top:1px solid #e2e8f0}
+.entry-up{color:#15803d}
+
+/* Paso 1 */
+.entry-head-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:20px;padding:24px 28px;margin-bottom:var(--panel-gap,24px)}
+.entry-doc{display:grid;grid-template-columns:minmax(92px,auto) 1fr;gap:8px}
+.entry-picker{padding:22px 28px 6px}
+.entry-picker-row{display:grid;grid-template-columns:1fr auto;gap:16px;align-items:stretch}
+.entry-chip{display:inline-block;margin-left:10px;padding:2px 10px;border-radius:999px;background:#e0f2fe;color:#075985;font-size:12px;font-weight:600}
+.entry-hint{display:block;margin-top:6px;font-size:12px;color:var(--muted,#64748b)}
+.entry-picker small.field-feedback{display:block;margin-top:6px}
+.entry-picker+.artico-table{margin:16px 28px 0}
+.entry-footer{display:flex;align-items:center;justify-content:space-between;gap:16px;flex-wrap:wrap;padding:20px 28px;border-top:1px solid #e2e8f0;margin-top:20px}
+.entry-total{display:flex;align-items:baseline;gap:10px;margin:0;color:var(--slate,#334155);font-weight:600}
+.entry-buttons{display:flex;gap:12px;flex-wrap:wrap;align-items:center}
+.entry-danger-link{color:#b91c1c}
+
+/* Paso 2 y detalle */
+.entry-summary{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:20px;padding:24px 28px;margin-bottom:var(--panel-gap,24px)}
+.entry-summary span{display:block;font-size:13px;font-weight:600;color:var(--slate,#334155);margin-bottom:4px}
+.entry-summary strong{display:block;font-size:19px;font-weight:600;color:var(--ink,#0f172a)}
+.entry-summary strong.entry-big{font-size:clamp(24px,3vw,34px);font-weight:700}
+.entry-summary small{display:block;margin-top:4px;font-size:13px;color:var(--muted,#64748b)}
+.artico-panel.entry-section{padding:0;overflow:hidden;margin-bottom:var(--panel-gap,24px)}
+.entry-section .entry-footer{margin-top:0}
+.entry-section-head{padding:22px 28px 16px}
+.entry-section-head h2{margin:0;font-size:clamp(19px,2vw,24px)}
+.entry-section-head p{margin:4px 0 0;color:var(--muted,#64748b)}
+.entry-title-row{display:flex;align-items:center;gap:14px;flex-wrap:wrap}
+.entry-title-row h1{margin:0}
+.entry-lock{display:inline-flex;align-items:center;gap:6px;color:#15803d}
+.entry-lock small{color:var(--muted,#64748b);font-weight:600}
+.entry-banner{display:flex;align-items:center;gap:12px;padding:14px 18px;margin-bottom:var(--panel-gap,24px);border:1px solid #bae6fd;border-radius:12px;background:#f0f9ff;color:#075985}
+.entry-banner p{margin:0}
+.entry-move-chip{display:inline-block;padding:3px 10px;border-radius:6px;background:#dcfce7;color:#14532d;font-size:12px;font-weight:700;text-transform:uppercase;letter-spacing:.02em}
+
+/* Líneas editables */
+.artico-table.receipt-lines select,.artico-table.receipt-lines input{width:100%;min-width:0}
+.artico-table.receipt-lines td small{display:block;margin-top:6px;font-size:12px}
+.artico-table.receipt-lines td small.field-feedback{color:#b91c1c}
+.artico-table.receipt-lines .receipt-col-product{width:34%}
+
+@media(max-width:1100px){
+  .entry-head-grid{grid-template-columns:1fr 1fr}
+  .entry-summary{grid-template-columns:1fr 1fr}
+}
+@media(max-width:767px){
+  .entry-head-grid,.entry-summary{grid-template-columns:1fr;padding:18px}
+  .entry-filters{flex-direction:column;align-items:stretch}
+  .entry-picker{padding:18px 18px 4px}
+  .entry-picker-row{grid-template-columns:1fr}
+  .entry-picker+.artico-table{margin:14px 18px 0}
+  .entry-footer{padding:18px}
+  .entry-footer .entry-buttons{width:100%}
+  .entry-footer .entry-buttons>*{flex:1}
+  .entry-step-header{padding:18px}
+  .entry-section-head{padding:18px 18px 12px}
+  /* Listado como tarjetas en celular (sin desplazamiento horizontal) */
+  .artico-table.entry-cards{overflow:visible}
+  .artico-table.entry-cards table{min-width:0;display:block}
+  .artico-table.entry-cards thead{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0,0,0,0)}
+  .artico-table.entry-cards tbody{display:block}
+  .artico-table.entry-cards tr{display:grid;grid-template-columns:1fr auto;gap:6px 12px;padding:14px 16px;border-bottom:1px solid #e2e8f0}
+  .artico-table.entry-cards td{display:block;padding:0;border:0;text-align:left}
+  .artico-table.entry-cards td[data-label]{grid-column:1/-1;display:flex;justify-content:space-between;gap:12px}
+  .artico-table.entry-cards td[data-label]::before{content:attr(data-label);font-family:"Instrument Sans",system-ui,sans-serif;font-size:13px;font-weight:700;color:var(--slate,#334155)}
+  .artico-table.entry-cards td.entry-actions{align-self:center;text-align:right}
+  .artico-table.entry-cards td:nth-child(7){align-self:center}
+  .artico-table.receipt-lines table{min-width:0;display:block}
+  .artico-table.receipt-lines tbody{display:block}
+  .artico-table.receipt-lines thead{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0,0,0,0)}
+  .artico-table.receipt-lines tr{display:grid;grid-template-columns:1fr 1fr;gap:10px 12px;padding:14px;border-bottom:1px solid #e2e8f0}
+  .artico-table.receipt-lines tr:last-child{border-bottom:0}
+  .artico-table.receipt-lines td{display:block;padding:0;border:0;text-align:left}
+  .entry-flat{overflow-x:auto}
+  .artico-table.receipt-lines td:first-child{grid-column:1/-1}
+  .artico-table.receipt-lines td[data-label]::before{content:attr(data-label);display:block;font-family:"Instrument Sans",system-ui,sans-serif;font-size:12px;font-weight:700;color:var(--slate,#334155);margin-bottom:4px}
+  .artico-table.receipt-lines td:last-child{grid-column:2;justify-self:end;align-self:end}
+}
+@media print{
+  .entry-crumbs,.entry-readonly .artico-page-title .artico-btn,.notice{display:none!important}
+}
