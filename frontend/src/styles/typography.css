@@ -19,7 +19,8 @@ h1,h2,h3 { font-family: var(--font-headline); }
 .artico-login-layout .login-card .subtitle {
   font-size: var(--text-body-md);line-height: var(--text-body-md--line-height);font-weight: 400;letter-spacing: normal;
 }
-.artico-table td,.workspace-shell .table-view td,.workspace-shell .cards .card-title,
+/* A code cell uses the shared mono token rather than the table body default. */
+.artico-table td,.workspace-shell .table-view td:where(:not(.code-text)),.workspace-shell .cards .card-title,
 .workspace-shell .product-name,.workspace-shell .catalog-page .card-title strong,
 .users-mobile-card :is(.users-mobile-head,p) {
   font-size: var(--text-body-md);line-height: var(--text-body-md--line-height);letter-spacing: normal;

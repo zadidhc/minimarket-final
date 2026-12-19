@@ -1,4 +1,4 @@
-import {t,formatCurrency,formatNumber,formatDate,formatCalendarDate,formatBusinessTimestamp,getDisplayCurrency} from '../../i18n';
+import {t,formatCurrency,formatCount,formatNumber,formatDate,formatCalendarDate,formatBusinessTimestamp,getDisplayCurrency} from '../../i18n';
 import { useEffect, useState, type ReactNode } from 'react';
 import { authHeader, notifySessionExpired } from '../../auth/session';
 import { Symbol } from './ArticoShell';
@@ -37,11 +37,14 @@ function Card({label,value,icon,kind='plain',detail}:{label:string;value:string;
   return <article className="artico-kpi"><div><p>{t(label)}</p><strong>{value}</strong></div><div className={'artico-kpi-icon '+kind}><Symbol name={icon}/></div><small>{t(detail)}</small></article>
 }
 export function GridTable({cols,rows,empty='Sin registros para esta consulta.'}:{cols:{key:string;label:string;render?:(row:Row)=>ReactNode}[];rows:Row[];empty?:string}){
-  return <div className="artico-table artico-responsive-table"><table role="table"><thead role="rowgroup"><tr role="row">{cols.map(c=><th key={c.key} role="columnheader" data-column={c.key} scope="col">{t(c.label)}</th>)}</tr></thead><tbody role="rowgroup">{rows.map((row,i)=><tr key={String(row.id??i)} role="row">{cols.map(c=><td key={c.key} role="cell" data-label={t(c.label)} data-column={c.key}>{c.render?c.render(row):['quantity','minimum','last_number'].includes(c.key)?formatNumber(row[c.key]):c.key==='average_cost'?formatCurrency(row[c.key],4):c.key==='expires'?formatCalendarDate(row[c.key]):c.key==='date'?formatBusinessTimestamp(row[c.key]):['role','receipt_type','status','state','method','tax_regime','tax_configuration'].includes(c.key)?t(s(row[c.key])):s(row[c.key])}</td>)}</tr>)}</tbody></table>{!rows.length&&<div className="artico-empty"><Symbol name="inbox"/><p>{t(empty)}</p></div>}</div>
+  return <div className="artico-table artico-responsive-table">
+    {rows.length ? <table role="table"><thead role="rowgroup"><tr role="row">{cols.map(c=><th key={c.key} role="columnheader" data-column={c.key} scope="col">{t(c.label)}</th>)}</tr></thead><tbody role="rowgroup">{rows.map((row,i)=><tr key={String(row.id??i)} role="row">{cols.map(c=><td key={c.key} role="cell" data-label={t(c.label)} data-column={c.key}>{c.render?c.render(row):['quantity','minimum','last_number'].includes(c.key)?formatNumber(row[c.key]):c.key==='average_cost'?formatCurrency(row[c.key],4):c.key==='expires'?formatCalendarDate(row[c.key]):c.key==='date'?formatBusinessTimestamp(row[c.key]):['role','receipt_type','status','state','method','tax_regime','tax_configuration'].includes(c.key)?t(s(row[c.key])):s(row[c.key])}</td>)}</tr>)}</tbody></table> :
+      <div className="artico-empty"><Symbol name="inbox"/><p>{t(empty)}</p></div>}
+  </div>
 }
 const alertCols=[{key:'branch',label:'Sucursal'},{key:'type',label:'Tipo'},{key:'detail',label:'Detalle'},{key:'state',label:'Estado',render:(r:Row)=><Status value={r.state}/>}];
-function Panel({title,children,sub,action}:{title:string;children:ReactNode;sub?:string;action?:ReactNode}){
-  return <section className="artico-panel"><div className="artico-panel-heading"><div><h2>{title}</h2>{sub&&<p>{sub}</p>}</div>{action}</div>{children}</section>;
+function Panel({title,children,sub,action,id}:{title:string;children:ReactNode;sub?:string;action?:ReactNode;id?:string}){
+  return <section id={id} className="artico-panel"><div className="artico-panel-heading"><div><h2>{title}</h2>{sub&&<p>{sub}</p>}</div>{action}</div>{children}</section>;
 }
 export function Dashboard({data,navigate}:{data:Overview;navigate:(s:string)=>void}){
   const m=data.metrics;const max=Math.max(1,...data.byBranch.map(r=>n(r.total)));
@@ -94,8 +97,28 @@ export function AdminPage({path,data,branch,navigate}:{path:string;data:Overview
     <GridTable rows={search(data.users)} cols={[...cols(['username','Usuario'],['name','Nombre'],['branch','Sucursal'],['role','Rol']),statusCol,...cols(['created_by','Registrado por'])]}/>
   </>;
   if(path==='/roles'){
-    const item=data.roles.find(r=>r.id===selectedRole)||data.roles[0];const permissions=Array.isArray(item?.permissions)?item.permissions as Row[]:[];
-    return <><Title title={t("Roles y permisos")} text={t("Consulta la matriz de acceso de cada rol del minimarket.")}/><div className="artico-roles"><div>{data.roles.map(r=><button key={s(r.id)} className={'artico-role-card '+(item?.id===r.id?'selected':'')} onClick={()=>setSelectedRole(s(r.id))}><div><strong>{t(s(r.name))}</strong><small>{n(r.user_count)} {t('usuarios')} · {Array.isArray(r.permissions)?r.permissions.length:0} {t('permisos')}</small></div><Status value={r.status}/></button>)}</div><Panel title={t('Permisos:')+' '+t(s(item?.name))} sub={t("Operaciones asignadas al rol")}><GridTable rows={permissions} cols={[...cols(['name','Permiso'],['description','Descripción']),{key:'granted',label:'Acceso',render:()=><Status value="ACTIVO"/>}]}/></Panel></div></>
+    const item=data.roles.find(r=>r.id===selectedRole)||data.roles[0];
+    const permissions=Array.isArray(item?.permissions)?item.permissions as Row[]:[];
+    return <>
+      <Title title="Roles y permisos" text="Consulta la matriz de acceso de cada rol del minimarket."/>
+      <div className="artico-roles">
+        <div role="group" aria-label={t('Roles disponibles')}>
+          {data.roles.map(role=>{
+            const selected=item?.id===role.id;
+            const users=formatCount(n(role.user_count),'{count} usuario','{count} usuarios');
+            const count=Array.isArray(role.permissions)?role.permissions.length:0;
+            const grants=formatCount(count,'{count} permiso','{count} permisos');
+            return <button key={s(role.id)} type="button" className={'artico-role-card'+(selected?' selected':'')}
+              aria-pressed={selected} aria-controls="role-permissions" onClick={()=>setSelectedRole(s(role.id))}>
+              <div><strong>{t(s(role.name))}</strong><small>{users} · {grants}</small></div><Status value={role.status}/>
+            </button>;
+          })}
+        </div>
+        <Panel id="role-permissions" title={t('Permisos:')+' '+t(s(item?.name))} sub={t('Operaciones asignadas al rol')}>
+          <GridTable rows={permissions} cols={[...cols(['name','Permiso'],['description','Descripción']),{key:'granted',label:'Acceso',render:()=><Status value="ACTIVO"/>}]}/>
+        </Panel>
+      </div>
+    </>;
   }
   if(path==='/sucursales')return <><Title title={t("Sucursales")} text={t("Locales, establecimientos, ubigeo y configuración tributaria.")}/><div className="artico-filters"><label>{t("Buscar")}<input value={query} placeholder={t("Código o nombre")} onChange={e=>setQuery(e.target.value)}/></label><label>{t("Estado")}<select value={status} onChange={e=>setStatus(e.target.value)}><option value="">{t("Todos")}</option><option value="ACTIVA">{t('ACTIVA')}</option><option value="INACTIVA">{t('INACTIVA')}</option></select></label></div><GridTable rows={search(data.branches.filter(r=>!branch||r.id===branch))} cols={[...cols(['code','Código'],['name','Nombre'],['address','Dirección'],['district','Distrito'],['establishment_code','Estab. SUNAT'],['tax_configuration','Configuración']),statusCol]}/></>;
   if(path==='/negocio')return <><Title title={t("Negocio")} text={t("Información registrada del negocio y sus datos tributarios.")}/><Panel title={t("Información general")}><dl className="artico-detail-grid">{cols(['trade_name','Nombre comercial'],['legal_name','Razón social'],['ruc','RUC'],['tax_address','Domicilio fiscal'],['tax_regime','Régimen tributario'],['phone','Teléfono'],['email','Correo']).map(f=><div key={f.key}><dt>{t(f.label)}</dt><dd>{s(data.business?.[f.key])}</dd></div>)}</dl></Panel></>;

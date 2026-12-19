@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import {test} from 'node:test';
+import {readFileSync} from 'node:fs';
 import {BUSINESS_CURRENCY,LocaleStrategyFactory,LocalizationService,SpanishPeruFormattingStrategy,EnglishUSFormattingStrategy} from '../src/i18n/LocaleFormattingStrategy.ts';
 
 test('Factory selects both explicit Strategy implementations',()=>{
@@ -61,4 +62,18 @@ test('reference USD uses both locales without converting a second time',()=>{
   assert.match(service.formatReferenceCurrency(350,3.5),/USD.*100\.00/);
   service.setStrategy(LocaleStrategyFactory.create('en'));
   assert.match(service.formatReferenceCurrency(350,3.5),/USD.*100\.00/);
+});
+
+test('role counts use singular only for one and use the interface language',()=>{
+  const translations=JSON.parse(readFileSync(new URL('../src/i18n/en.json',import.meta.url),'utf8'));
+  const service=new LocalizationService(LocaleStrategyFactory.create('es'));
+  const labels=['{count} usuario','{count} usuarios'];
+  const permissions=['{count} permiso','{count} permisos'];
+  const counts=[0,1,2];
+  assert.deepEqual(counts.map(n=>service.formatCount(n,...labels)),['0 usuarios','1 usuario','2 usuarios']);
+  assert.deepEqual(counts.map(n=>service.formatCount(n,...permissions)),['0 permisos','1 permiso','2 permisos']);
+  service.setStrategy(LocaleStrategyFactory.create('en'));
+  assert.deepEqual(counts.map(n=>service.formatCount(n,...labels.map(label=>translations[label]))),['0 users','1 user','2 users']);
+  assert.deepEqual(counts.map(n=>service.formatCount(n,...permissions.map(label=>translations[label]))),['0 permissions','1 permission','2 permissions']);
+  assert.equal(translations['Administra las cuentas, sucursales y roles del personal.'],'Manage staff accounts, branch assignments and roles.');
 });

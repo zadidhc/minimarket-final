@@ -65,6 +65,7 @@ export const localDateLocale=()=>localization.regionalTag;
 const numeric=(value:unknown):number|null=>value==null||value===''?null:Number.isFinite(Number(value))?Number(value):null;
 export function formatCurrency(value:unknown,fractionDigits=2):string{const n=numeric(value);return n===null?'—':currencyPreference.currency==='USD'&&currencyPreference.rate!==null?localization.formatReferenceCurrency(n,currencyPreference.rate,fractionDigits):localization.formatCurrency(n,fractionDigits)}
 export function formatNumber(value:unknown,options?:Intl.NumberFormatOptions):string{const n=numeric(value);return n===null?'—':localization.formatNumber(n,options)}
+export const formatCount=(value:number,singular:string,plural:string):string=>localization.formatCount(value,t(singular),t(plural));
 export const formatDate=(value:Date,options?:Intl.DateTimeFormatOptions)=>localization.formatDate(value,options);
 export const formatCalendarDate=(value:unknown)=>localization.formatCalendarDate(String(value??''));
 export const formatBusinessTimestamp=(value:unknown)=>localization.formatBusinessTimestamp(String(value??''));

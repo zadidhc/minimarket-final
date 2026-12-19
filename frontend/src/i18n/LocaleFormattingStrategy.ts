@@ -93,6 +93,10 @@ export class LocalizationService {
     return '≈ ' + this.strategy.formatCurrency(convertPenToUsd(pen, penPerUsd), fractionDigits, 'USD');
   }
   formatNumber(value: number, options?: Intl.NumberFormatOptions): string { return this.strategy.formatNumber(value, options); }
+  formatCount(value: number, singular: string, plural: string): string {
+    const category = new Intl.PluralRules(this.regionalTag).select(value);
+    return (category === 'one' ? singular : plural).replace('{count}', this.formatNumber(value));
+  }
   formatDate(value: Date, options?: Intl.DateTimeFormatOptions): string { return this.strategy.formatDate(value, options); }
   formatCalendarDate(value: string): string { return this.strategy.formatCalendarDate(value); }
   formatBusinessTimestamp(value: string): string { return this.strategy.formatBusinessTimestamp(value); }
