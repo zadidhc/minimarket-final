@@ -37,7 +37,7 @@ export function StatusSwitch({value,label,onToggle,disabled=false}:{
   const active=['ACTIVO','ACTIVA'].includes(value.toUpperCase());
   return <span className="artico-switch-group">
     <button type="button" role="switch" aria-checked={active} aria-label={t(label)}
-      title={t(active?'Desactivar':'Reactivar')} disabled={disabled} onClick={onToggle} className="artico-switch">
+      title={t(active?'Desactivar':'Activar')} disabled={disabled} onClick={onToggle} className="artico-switch">
       <span className="artico-switch-track" aria-hidden="true"><span className="artico-switch-thumb"/></span>
     </button>
     <StatusBadge value={value}/>

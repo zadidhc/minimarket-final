@@ -1,11 +1,16 @@
+import {isValidPhone,PHONE_FORMAT_MESSAGE} from './contactValidation';
 import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
 import { authHeader, notifySessionExpired, type SessionUser } from '../../auth/session';
 import { t } from '../../i18n';
-import { ConfirmDialog } from '../ui/ConfirmDialog';
-import { ArticoButton, FieldHelp, StatusSwitch, SearchField, StatusFilter, ResponsiveFilters } from './Controls';
+import { OperationDialog } from '../ui/OperationDialog';
+import { ArticoButton, StatusSwitch, SearchField, StatusFilter, ResponsiveFilters } from './Controls';
 import { GridTable, readApi, Title } from './Management';
 import { Symbol, roleLabel } from './ArticoShell';
 import './users.css';
+import {FormPage,FormField,FormActions} from '../ui/FormComponents';
+import {crudRoute,createPath} from '../ui/formPolicy';
+import {useBeforeUnload} from '../ui/useBeforeUnload';
+import {useFieldValidation} from './useFieldValidation';
 
 type UserRow = Record<string, unknown> & {
   id: string;
@@ -80,44 +85,44 @@ function validate(draft: Draft, editing: boolean): FieldErrors {
   const lastName = draft.lastName.trim();
   const phone = draft.phone.trim();
   if (!editing && !/^[a-z0-9._-]{3,30}$/.test(username)) errors.username = 'Usa de 3 a 30 letras, números, puntos, guiones o guiones bajos.';
-  if (!name || name.length > 60) errors.name = 'Ingresa de 1 a 60 caracteres.';
-  if (!lastName || lastName.length > 100) errors.lastName = 'Ingresa de 1 a 100 caracteres.';
-  if (phone && !/^[+0-9 ()-]{6,15}$/.test(phone)) errors.phone = 'Usa de 6 a 15 caracteres: números, +, espacios, paréntesis o guiones.';
+  if (!name) errors.name = 'Completa los nombres.'; else if(name.length > 60) errors.name='Ingresa de 1 a 60 caracteres.';
+  if (!lastName) errors.lastName = 'Completa los apellidos.'; else if(lastName.length > 100) errors.lastName='Ingresa de 1 a 100 caracteres.';
+  if (!isValidPhone(phone)) errors.phone = PHONE_FORMAT_MESSAGE;
   if (!draft.branchId) errors.branchId = 'Selecciona una sucursal activa.';
   if (!draft.roleId) errors.roleId = 'Selecciona un rol activo.';
   if ((!editing || draft.password) && draft.password.length < 8) errors.password = 'La contraseña debe tener al menos 8 caracteres.';
-  if (draft.password !== draft.confirmPassword) errors.confirmPassword = 'Escribe la misma contraseña en ambos campos.';
+  if (!editing && !draft.confirmPassword) errors.confirmPassword='Confirma la contraseña.';
+  else if (draft.password !== draft.confirmPassword) errors.confirmPassword = 'Escribe la misma contraseña en ambos campos.';
   if (!draft.password && draft.confirmPassword) errors.confirmPassword = 'Deja este campo vacío si no vas a cambiar la contraseña.';
   return errors;
 }
 
-function Label({ id, text, required, help }: { id: string; text: string; required?: boolean; help?: string }) {
-  return <span className="artico-field-label">
-    <label htmlFor={id}>{t(text)}{required && <span aria-hidden="true"> *</span>}</label>
-    {help && <FieldHelp title={text}>{help}</FieldHelp>}
-  </span>;
-}
-
-export function Users({ currentUser, branchId, onBranchChange }: { currentUser: SessionUser; branchId:string; onBranchChange:(id:string)=>void }) {
+const fieldIds: Record<keyof Draft,string>={id:'user-username',username:'user-username',name:'user-name',lastName:'user-lastname',phone:'user-phone',branchId:'user-branch',roleId:'user-role',password:'user-password',confirmPassword:'user-confirm-password'};
+export function Users({ currentUser, branchId, onBranchChange,path,navigate }: { currentUser: SessionUser; branchId:string; onBranchChange:(id:string)=>void;path:string;navigate:(target:string,replace?:boolean)=>void }) {
+  const formScreen=path!=='/usuarios';
+  const [readyPath,setReadyPath]=useState('');
+  const [formLoadError,setFormLoadError]=useState('');
+  const [formRetry,setFormRetry]=useState(0);
+  const [duplicateUsername,setDuplicateUsername]=useState('');
   const [rows, setRows] = useState<UserRow[]>([]);
   const [options, setOptions] = useState<Options>({ branches: [], roles: [] });
   const [localFilters, setFilters] = useState<Filters>({ q: '', branchId: '', role: '', status: '' });
   const filters={...localFilters,branchId};
   const [draft, setDraft] = useState<Draft | null>(null);
-  const [touched, setTouched] = useState<Set<keyof Draft>>(() => new Set());
-  const [submitted, setSubmitted] = useState(false);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [problem, setProblem] = useState('');
   const [optionsError, setOptionsError] = useState('');
   const [notice, setNotice] = useState('');
   const [confirm, setConfirm] = useState<UserRow | null>(null);
+  const [deleteTarget, setDeleteTarget] = useState<UserRow | null>(null);
+  const [deleteProblem, setDeleteProblem] = useState('');
   const [discard, setDiscard] = useState(false);
-  const dialogRef = useRef<HTMLDialogElement>(null);
   const initialDraft = useRef('');
   const [debouncedQuery, setDebouncedQuery] = useState('');
   const dirty = Boolean(draft && JSON.stringify(draft) !== initialDraft.current);
   const editing = Boolean(draft?.id);
+  useBeforeUnload(formScreen&&dirty&&!saving);
 
   const load = async (query = debouncedQuery, branchId = filters.branchId, role = filters.role, status = filters.status) => {
     setLoading(true);
@@ -141,7 +146,7 @@ export function Users({ currentUser, branchId, onBranchChange }: { currentUser: 
     const timer = window.setTimeout(() => setDebouncedQuery(filters.q), 300);
     return () => window.clearTimeout(timer);
   }, [filters.q]);
-  useEffect(() => { void load(debouncedQuery, filters.branchId, filters.role, filters.status); }, [debouncedQuery, filters.branchId, filters.role, filters.status]);
+  useEffect(() => { if(!formScreen)void load(debouncedQuery, filters.branchId, filters.role, filters.status); }, [formScreen,debouncedQuery, filters.branchId, filters.role, filters.status]);
   useEffect(() => {
     let active = true;
     readApi<Options>('/api/admin/users/options')
@@ -149,66 +154,60 @@ export function Users({ currentUser, branchId, onBranchChange }: { currentUser: 
       .catch(error => { if (active) setOptionsError(error instanceof Error ? error.message : 'No se pudieron consultar las opciones de usuarios.'); });
     return () => { active = false; };
   }, []);
-  useEffect(() => {
-    const dialog = dialogRef.current;
-    if (!dialog) return;
-    if (draft && !dialog.open) {
-      dialog.showModal();
-      requestAnimationFrame(() => dialog.querySelector<HTMLElement>('input:not([disabled]),select:not([disabled])')?.focus());
-    } else if (!draft && dialog.open) dialog.close();
-  }, [draft]);
-  useEffect(() => {
-    const dialog = dialogRef.current;
-    return () => { if (dialog?.open) dialog.close(); };
-  }, []);
-
-  const currentErrors = useMemo(() => draft ? validate(draft, editing) : {}, [draft, editing]);
-  const fieldError = (key: keyof Draft) => submitted || touched.has(key) ? currentErrors[key] : undefined;
-  const markTouched = (key: keyof Draft) => setTouched(previous => new Set(previous).add(key));
+  const currentErrors = useMemo(() => {
+    if(!draft)return {};
+    const errors=validate(draft,editing);
+    if(duplicateUsername&&duplicateUsername===draft.username.trim().toLowerCase())errors.username='Ese usuario ya existe.';
+    if(options.branches.length&&!options.branches.some(b=>b.id===draft.branchId))errors.branchId='Selecciona una sucursal activa.';
+    if(options.roles.length&&!options.roles.some(r=>r.id===draft.roleId))errors.roleId='Selecciona un rol activo.';
+    return errors;
+  },[draft,editing,duplicateUsername,options]);
+  const validation=useFieldValidation(currentErrors,key=>fieldIds[key as keyof Draft]);
+  const fieldError=validation.visible;
   const update = (key: keyof Draft, next: string) => {
     if (!draft) return;
+    if(key==='username')setDuplicateUsername('');
     const changed = { ...draft, [key]: next };
     setDraft(changed);
   };
-  const open = (user?: UserRow) => {
+  const initialize = (user?: UserRow) => {
     const next = user ? {
       ...emptyDraft(), id: user.id, username: user.username, name: user.name, lastName: user.lastName,
       phone: user.phone || '', branchId: user.branchId, roleId: user.roleId,
     } : emptyDraft();
     initialDraft.current = JSON.stringify(next);
+    setDuplicateUsername('');
     setDraft(next);
-    setTouched(new Set());
-    setSubmitted(false);
+    validation.reset();
     setProblem('');
     setNotice('');
   };
+  const open=(user?:UserRow)=>navigate(createPath('/usuarios',user?.id));
+  useEffect(()=>{
+    const route=crudRoute('/usuarios',path);
+    setReadyPath('');setFormLoadError('');setDiscard(false);
+    if(route.kind==='list'){setDraft(null);return}
+    let active=true;
+    if(route.kind==='new'){initialize();setReadyPath(path)}
+    else if(route.kind==='edit'){
+      readApi<UserRow[]|{items:UserRow[]}>('/api/admin/users').then(result=>{
+        if(!active)return;
+        const user=(Array.isArray(result)?result:result.items).map(normalizeUser).find(row=>row.id===route.id);
+        if(!user)throw new Error('No se encontró el usuario.');
+        initialize(user);setReadyPath(path);
+      }).catch(error=>{if(active)setFormLoadError(error instanceof Error?error.message:'No se pudo consultar usuarios.')});
+    }
+    return()=>{active=false};
+  },[path,formRetry]);
+  const leaveForm=()=>{setDraft(null);navigate('/usuarios',true)};
   const requestClose = () => {
     if (saving) return;
     if (dirty) setDiscard(true);
-    else setDraft(null);
+    else leaveForm();
   };
   async function save(event: FormEvent) {
     event.preventDefault();
-    if (!draft || saving) return;
-    const found = validate(draft, editing);
-    setSubmitted(true);
-    if (Object.keys(found).length) {
-      const fieldOrder: Array<keyof Draft> = ['username', 'name', 'lastName', 'phone', 'branchId', 'roleId', 'password', 'confirmPassword'];
-      const fieldIds: Record<keyof Draft, string> = {
-        id: 'user-username',
-        username: 'user-username',
-        name: 'user-name',
-        lastName: 'user-lastname',
-        phone: 'user-phone',
-        branchId: 'user-branch',
-        roleId: 'user-role',
-        password: 'user-password',
-        confirmPassword: 'user-confirm-password',
-      };
-      const firstInvalid = fieldOrder.find(field => found[field]);
-      if (firstInvalid) requestAnimationFrame(() => document.getElementById(fieldIds[firstInvalid])?.focus());
-      return;
-    }
+    if (!draft || saving || !validation.check() || optionsError || !options.branches.length || !options.roles.length) return;
     setSaving(true);
     setProblem('');
     setNotice('');
@@ -223,11 +222,14 @@ export function Users({ currentUser, branchId, onBranchChange }: { currentUser: 
         ...(draft.password ? { password: draft.password, confirmPassword: draft.confirmPassword } : {}),
       };
       await writeApi<UserRow>('/api/admin/users' + (draft.id ? '/' + encodeURIComponent(draft.id) : ''), draft.id ? 'PUT' : 'POST', body);
-      setDraft(null);
+      leaveForm();
       setNotice(draft.id ? 'Usuario actualizado correctamente.' : 'Usuario creado correctamente.');
-      await load(debouncedQuery, filters.branchId, filters.role, filters.status);
     } catch (error) {
-      setProblem(error instanceof Error ? error.message : 'No se pudo guardar el usuario.');
+      const msg=error instanceof Error?error.message:'No se pudo guardar el usuario.';
+      if(!editing&&msg==='Ese usuario ya existe.'){
+        setDuplicateUsername(draft.username.trim().toLowerCase());validation.mark('username');
+        requestAnimationFrame(()=>document.getElementById(fieldIds.username)?.focus());
+      }else setProblem(msg);
     } finally {
       setSaving(false);
     }
@@ -251,6 +253,28 @@ export function Users({ currentUser, branchId, onBranchChange }: { currentUser: 
     }
   }
 
+  const requestDelete = (user: UserRow) => {
+    setDeleteProblem(user.id === currentUser.id ? 'No puedes eliminar tu propia cuenta.' : user.status === 'ACTIVO' ? 'Desactiva el usuario antes de eliminarlo.' : '');
+    setDeleteTarget(user);
+  };
+  const closeDelete = () => { setDeleteTarget(null); setDeleteProblem(''); };
+  async function removeUser(user: UserRow) {
+    if (saving || user.id === currentUser.id || user.status !== 'INACTIVO') return;
+    setSaving(true);
+    setProblem('');
+    setNotice('');
+    try {
+      await writeApi<{ id: string }>('/api/admin/users/' + encodeURIComponent(user.id), 'DELETE');
+      setRows(current => current.filter(row => row.id !== user.id));
+      setNotice('Usuario eliminado correctamente.');
+      closeDelete();
+    } catch (error) {
+      setDeleteProblem(error instanceof Error ? error.message : 'No se pudo eliminar el usuario.');
+    } finally {
+      setSaving(false);
+    }
+  }
+
   const ownAccountPrompt = confirm?.id === currentUser.id;
 
   const columns = [
@@ -267,12 +291,13 @@ export function Users({ currentUser, branchId, onBranchChange }: { currentUser: 
       const user = row as UserRow;
       return <div className="users-row-actions">
         <ArticoButton compact icon="edit" onClick={() => open(user)}>{t('Editar')}</ArticoButton>
-        <ArticoButton compact variant={user.status === 'ACTIVO' ? 'danger' : 'secondary'} icon={user.status === 'ACTIVO' ? 'person_off' : 'person_check'} disabled={saving} onClick={() => setConfirm(user)}>{t(user.status === 'ACTIVO' ? 'Desactivar' : 'Activar')}</ArticoButton>
+        <ArticoButton compact variant="danger" icon="delete" disabled={saving} onClick={() => requestDelete(user)}>{t('Eliminar')}</ArticoButton>
       </div>;
     } },
   ];
 
   return <section className="users-page">
+    {!formScreen&&<>
     <Title title="Usuarios" text="Administra las cuentas, sucursales y roles del personal."
       action={<ArticoButton variant="primary" icon="person_add" disabled={loading || !options.branches.length || !options.roles.length} onClick={() => open()}>{t('Nuevo usuario')}</ArticoButton>} />
     {notice && <div className="notice" role="status"><Symbol name="check_circle"/>{t(notice)}</div>}
@@ -290,90 +315,53 @@ export function Users({ currentUser, branchId, onBranchChange }: { currentUser: 
           <div className="users-mobile-head"><strong>{user.name} {user.lastName}</strong></div>
           <p>@{user.username}</p><p>{user.branch} · {t(roleLabel(user.role))}</p>
           <small>{t('Registrado por')}: {user.createdBy || '—'}</small>
-          <div className="users-mobile-actions"><StatusSwitch value={user.status} label={t('Estado de ' + user.username)} disabled={saving} onToggle={() => setConfirm(user)}/><ArticoButton compact icon="edit" onClick={() => open(user)}>{t('Editar')}</ArticoButton><ArticoButton compact variant={user.status === 'ACTIVO' ? 'danger' : 'secondary'} icon={user.status === 'ACTIVO' ? 'person_off' : 'person_check'} disabled={saving} onClick={() => setConfirm(user)}>{t(user.status === 'ACTIVO' ? 'Desactivar' : 'Activar')}</ArticoButton></div>
+          <div className="users-mobile-actions"><StatusSwitch value={user.status} label={t('Estado de ' + user.username)} disabled={saving} onToggle={() => setConfirm(user)}/><ArticoButton compact icon="edit" onClick={() => open(user)}>{t('Editar')}</ArticoButton><ArticoButton compact variant="danger" icon="delete" disabled={saving} onClick={() => requestDelete(user)}>{t('Eliminar')}</ArticoButton></div>
         </li>)}
       </ul>
     </>}
-    <dialog ref={dialogRef} className="users-dialog" aria-labelledby="users-dialog-title"
-      onCancel={event => { event.preventDefault(); requestClose(); }}
-      onClick={event => { if (event.target === dialogRef.current) requestClose(); }}>
-      {draft && <>
-        <header className="users-dialog-header"><div><h2 id="users-dialog-title">{t(editing ? 'Editar usuario' : 'Nuevo usuario')}</h2><p>{t('Asigna una sucursal y un rol activo del negocio.')}</p></div><button type="button" className="artico-icon-button" aria-label={t('Cerrar diálogo')} disabled={saving} onClick={requestClose}><Symbol name="close"/></button></header>
-        <form className="users-dialog-body" onSubmit={save} noValidate>
-          {problem && <div className="alert" role="alert">{t(problem)}</div>}
-          <div className="users-form-grid">
-            <div className="users-field users-full">
-              <Label id="user-username" text="Usuario" required={!editing} help="3 a 30 caracteres: letras, números, punto, guion o guion bajo. Se guardará en minúsculas."/>
-              <input id="user-username" autoComplete="username" value={draft.username} maxLength={30} disabled={editing || saving}
-                aria-invalid={Boolean(fieldError('username'))} aria-describedby={fieldError('username') ? 'user-username-error' : 'user-username-help'}
-                onChange={event => update('username', event.target.value)} onBlur={() => markTouched('username')}/>
-              <small id="user-username-help">{t('Se normaliza a minúsculas y no puede modificarse después de crear la cuenta.')}</small>
-              {fieldError('username') && <small id="user-username-error" className="users-field-error">{t(fieldError('username')!)}</small>}
-            </div>
-            <div className="users-field">
-              <Label id="user-name" text="Nombres" required/>
-              <input id="user-name" autoComplete="given-name" value={draft.name} maxLength={60} disabled={saving}
-                aria-invalid={Boolean(fieldError('name'))} aria-describedby={fieldError('name') ? 'user-name-error' : undefined}
-                onChange={event => update('name', event.target.value)} onBlur={() => markTouched('name')}/>
-              {fieldError('name') && <small id="user-name-error" className="users-field-error">{t(fieldError('name')!)}</small>}
-            </div>
-            <div className="users-field">
-              <Label id="user-lastname" text="Apellidos" required/>
-              <input id="user-lastname" autoComplete="family-name" value={draft.lastName} maxLength={100} disabled={saving}
-                aria-invalid={Boolean(fieldError('lastName'))} aria-describedby={fieldError('lastName') ? 'user-lastname-error' : undefined}
-                onChange={event => update('lastName', event.target.value)} onBlur={() => markTouched('lastName')}/>
-              {fieldError('lastName') && <small id="user-lastname-error" className="users-field-error">{t(fieldError('lastName')!)}</small>}
-            </div>
-            <div className="users-field">
-              <Label id="user-phone" text="Teléfono"/>
-              <input id="user-phone" autoComplete="tel" value={draft.phone} maxLength={15} disabled={saving}
-                aria-invalid={Boolean(fieldError('phone'))} aria-describedby={fieldError('phone') ? 'user-phone-error' : undefined}
-                onChange={event => update('phone', event.target.value)} onBlur={() => markTouched('phone')}/>
-              {fieldError('phone') && <small id="user-phone-error" className="users-field-error">{t(fieldError('phone')!)}</small>}
-            </div>
-            <div className="users-field">
-              <Label id="user-branch" text="Sucursal" required/>
-              <select id="user-branch" value={draft.branchId} disabled={saving} aria-invalid={Boolean(fieldError('branchId'))}
-                aria-describedby={fieldError('branchId') ? 'user-branch-error' : undefined}
-                onChange={event => update('branchId', event.target.value)} onBlur={() => markTouched('branchId')}>
-                <option value="">{t('Selecciona una sucursal')}</option>{options.branches.map(branch => <option key={branch.id} value={branch.id}>{branch.name}</option>)}
-              </select>
-              {fieldError('branchId') && <small id="user-branch-error" className="users-field-error">{t(fieldError('branchId')!)}</small>}
-            </div>
-            <div className="users-field">
-              <Label id="user-role" text="Rol" required/>
-              <select id="user-role" value={draft.roleId} disabled={saving} aria-invalid={Boolean(fieldError('roleId'))}
-                aria-describedby={fieldError('roleId') ? 'user-role-error' : undefined}
-                onChange={event => update('roleId', event.target.value)} onBlur={() => markTouched('roleId')}>
-                <option value="">{t('Selecciona un rol')}</option>{options.roles.map(role => <option key={role.id} value={role.id}>{t(roleLabel(role.name))}</option>)}
-              </select>
-              {fieldError('roleId') && <small id="user-role-error" className="users-field-error">{t(fieldError('roleId')!)}</small>}
-            </div>
-            <div className="users-field">
-              <Label id="user-password" text={editing ? 'Restablecer contraseña' : 'Contraseña temporal'} required={!editing} help="Mínimo 8 caracteres. La contraseña temporal se debe comunicar al usuario de forma segura."/>
-              <input id="user-password" type="password" autoComplete="new-password" value={draft.password} disabled={saving}
-                aria-invalid={Boolean(fieldError('password'))} aria-describedby={fieldError('password') ? 'user-password-error' : 'user-password-help'}
-                onChange={event => update('password', event.target.value)} onBlur={() => markTouched('password')}/>
-              <small id="user-password-help">{t(editing ? 'Déjala vacía para conservar la contraseña actual.' : 'Debe tener al menos 8 caracteres.')}</small>
-              {fieldError('password') && <small id="user-password-error" className="users-field-error">{t(fieldError('password')!)}</small>}
-            </div>
-            <div className="users-field">
-              <Label id="user-confirm-password" text="Confirmar contraseña" required={!editing || Boolean(draft.password)}/>
-              <input id="user-confirm-password" type="password" autoComplete="new-password" value={draft.confirmPassword} disabled={saving}
-                aria-invalid={Boolean(fieldError('confirmPassword'))} aria-describedby={fieldError('confirmPassword') ? 'user-confirm-password-error' : undefined}
-                onChange={event => update('confirmPassword', event.target.value)} onBlur={() => markTouched('confirmPassword')}/>
-              {fieldError('confirmPassword') && <small id="user-confirm-password-error" className="users-field-error">{t(fieldError('confirmPassword')!)}</small>}
-            </div>
-          </div>
-          <footer className="users-form-footer"><ArticoButton onClick={requestClose} disabled={saving}>{t('Cancelar')}</ArticoButton><ArticoButton type="submit" variant="primary" disabled={saving}>{t(saving ? 'Guardando…' : editing ? 'Guardar cambios' : 'Crear usuario')}</ArticoButton></footer>
-        </form>
-      </>}
-    </dialog>
-    <ConfirmDialog open={Boolean(confirm)} title={t(ownAccountPrompt ? 'Cuenta protegida' : confirm?.status === 'ACTIVO' ? '¿Desactivar usuario?' : '¿Activar usuario?')}
+    </>}
+    {formScreen&&(readyPath===path&&draft?<FormPage title={editing?'Editar usuario':'Nuevo usuario'} description="Asigna una sucursal y un rol activo del negocio." back onBack={requestClose} busy={saving}>
+      <form className="artico-panel standard-form-surface" onSubmit={save} noValidate>
+        {(problem||optionsError)&&<div className="alert" role="alert">{t(problem||optionsError)}</div>}
+        <div className="standard-form-grid">
+          <FormField id={fieldIds.username} label="Usuario" required={!editing} error={fieldError("username")} full hint="Se normaliza a minúsculas y no puede modificarse después de crear la cuenta." help="3 a 30 caracteres: letras, números, punto, guion o guion bajo. Se guardará en minúsculas.">
+            <input {...validation.bind("username")} value={draft.username} onChange={event=>update("username",event.target.value)} autoComplete="username" maxLength={30} disabled={editing||saving}/>
+          </FormField>
+          <FormField id={fieldIds.name} label="Nombres" required={true} error={fieldError("name")} >
+            <input {...validation.bind("name")} value={draft.name} onChange={event=>update("name",event.target.value)} autoComplete="given-name" maxLength={60} disabled={saving}/>
+          </FormField>
+          <FormField id={fieldIds.lastName} label="Apellidos" required={true} error={fieldError("lastName")} >
+            <input {...validation.bind("lastName")} value={draft.lastName} onChange={event=>update("lastName",event.target.value)} autoComplete="family-name" maxLength={100} disabled={saving}/>
+          </FormField>
+          <FormField id={fieldIds.phone} label="Teléfono (opcional)" required={false} error={fieldError("phone")} >
+            <input {...validation.bind("phone")} value={draft.phone} onChange={event=>update("phone",event.target.value)} type="tel" inputMode="tel" autoComplete="tel" placeholder="987654321" maxLength={15} disabled={saving}/>
+          </FormField>
+          <FormField id={fieldIds.branchId} label="Sucursal" required={true} error={fieldError("branchId")} >
+            <select {...validation.bind("branchId")} value={draft.branchId} onChange={event=>update("branchId",event.target.value)} disabled={saving}><option value="">{t("Selecciona una sucursal")}</option>{options.branches.map(b=><option key={b.id} value={b.id}>{b.name}</option>)}</select>
+          </FormField>
+          <FormField id={fieldIds.roleId} label="Rol" required={true} error={fieldError("roleId")} >
+            <select {...validation.bind("roleId")} value={draft.roleId} onChange={event=>update("roleId",event.target.value)} disabled={saving}><option value="">{t("Selecciona un rol")}</option>{options.roles.map(r=><option key={r.id} value={r.id}>{t(roleLabel(r.name))}</option>)}</select>
+          </FormField>
+          <FormField id={fieldIds.password} label={editing?'Restablecer contraseña':'Contraseña temporal'} required={!editing} error={fieldError("password")} hint={editing?'Déjala vacía para conservar la contraseña actual.':'Debe tener al menos 8 caracteres.'}>
+            <input {...validation.bind("password")} value={draft.password} onChange={event=>update("password",event.target.value)} type="password" autoComplete="new-password" disabled={saving}/>
+          </FormField>
+          <FormField id={fieldIds.confirmPassword} label="Confirmar contraseña" required={!editing||Boolean(draft.password)} error={fieldError("confirmPassword")} >
+            <input {...validation.bind("confirmPassword")} value={draft.confirmPassword} onChange={event=>update("confirmPassword",event.target.value)} type="password" autoComplete="new-password" disabled={saving}/>
+          </FormField>
+        </div>
+        <FormActions onCancel={requestClose} busy={saving} submitDisabled={Boolean(optionsError)||!options.branches.length||!options.roles.length} submitLabel={editing?'Guardar cambios':'Crear usuario'}/>
+      </form>
+    </FormPage>:<FormPage title={crudRoute('/usuarios',path).kind==='edit'?'Editar usuario':'Nuevo usuario'} back onBack={leaveForm}>
+      {formLoadError?<div className="alert" role="alert">{t(formLoadError)}<ArticoButton onClick={()=>setFormRetry(v=>v+1)}>{t('Reintentar')}</ArticoButton></div>:<div className="loading-state" role="status">{t('Consultando usuarios…')}</div>}
+    </FormPage>)}
+    <OperationDialog operation={ownAccountPrompt ? "blocked" : confirm?.status === "ACTIVO" ? "deactivate" : "activate"} open={Boolean(confirm)} entity="usuario" title={ownAccountPrompt?t('Cuenta protegida'):undefined}
       message={ownAccountPrompt ? t('No puedes desactivar tu propia cuenta. El negocio debe mantener al menos un administrador activo.') : confirm ? <>{t('La cuenta de')} «{confirm.username}» {t(confirm.status === 'ACTIVO' ? 'quedará inactiva y se conservará su historial.' : 'podrá volver a iniciar sesión.')}</> : ''}
-      confirmLabel={t(ownAccountPrompt ? 'Cerrar' : confirm?.status === 'ACTIVO' ? 'Desactivar' : 'Activar')} cancelLabel={ownAccountPrompt ? null : t('Cancelar')} variant={ownAccountPrompt ? 'warning' : confirm?.status === 'ACTIVO' ? 'danger' : 'default'} loading={saving}
+      loading={saving}
       onCancel={() => setConfirm(null)} onConfirm={() => { if (ownAccountPrompt) setConfirm(null); else if (confirm && confirm.id !== currentUser.id) void changeStatus(confirm); }} />
-    <ConfirmDialog open={discard} title={t('¿Descartar cambios?')} message={t('Se descartarán los cambios sin guardar del usuario.')}
-      confirmLabel={t('Descartar')} cancelLabel={t('Cancelar')} variant="warning" onCancel={() => setDiscard(false)} onConfirm={() => { setDiscard(false); setDraft(null); }} />
+    <OperationDialog operation={deleteProblem ? "blocked" : "delete"} open={Boolean(deleteTarget)} entity="usuario" title={deleteProblem?t('No se puede eliminar el usuario'):undefined}
+      message={deleteProblem ? t(deleteProblem) : deleteTarget ? <>{t('Se eliminará permanentemente la cuenta de')} «{deleteTarget.username}». {t('Esta acción no se puede deshacer.')}</> : ''}
+      loading={saving}
+      onCancel={closeDelete} onConfirm={() => { if (deleteProblem) closeDelete(); else if (deleteTarget) void removeUser(deleteTarget); }} />
+    <OperationDialog operation="discard" open={discard} onCancel={() => setDiscard(false)} onConfirm={() => { setDiscard(false); leaveForm(); }} />
   </section>;
 }

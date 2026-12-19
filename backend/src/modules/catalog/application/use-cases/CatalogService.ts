@@ -1,4 +1,4 @@
-import {DomainError, validateProduct, type ProductInput, type ProductStatus} from '../../domain/Product.js';
+import {DomainError, validateProduct, type ProductInput, type ProductStatus,isValidPositiveId} from '../../domain/Product.js';
 import type {CatalogRepository,ProductFilters} from '../ports/CatalogRepository.js';
 // APLICACIÓN: coordina los casos de uso; no conoce Prisma ni PostgreSQL.
 export class CatalogService {
@@ -12,5 +12,6 @@ export class CatalogService {
  create(input:ProductInput){return this.repo.create(validateProduct(input))}
  update(id:string,input:ProductInput){return this.repo.update(id,validateProduct(input))}
  // Desactivar es cambiar el estado, no eliminar físicamente el registro.
+ delete(id:string){if(!isValidPositiveId(id))throw new DomainError('Producto no válido.',400);return this.repo.delete(id)}
  setStatus(id:string,status:ProductStatus){if(!['ACTIVO','INACTIVO'].includes(status))throw new DomainError('Estado no válido.');return this.repo.setStatus(id,status)}
 }

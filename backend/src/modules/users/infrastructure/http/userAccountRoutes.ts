@@ -48,6 +48,11 @@ export function createUserAccountRouter(getService: () => UserAccountService): R
     const body = formData<{ status: UserAccountStatus }>(req.body);
     res.json(await getService().setStatus(actor, String(req.params.id), body.status));
   }));
+  router.delete('/admin/users/:id', adminOnly, usersManage, asyncRoute(async (req, res, actor) => {
+    const id = String(req.params.id);
+    await getService().delete(actor, id);
+    res.json({ id });
+  }));
   return router;
 }
 

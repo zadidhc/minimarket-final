@@ -159,3 +159,22 @@ describe('CatalogService con repositorio en memoria', () => {
     expect(reactivated.status).toBe('ACTIVO');
   });
 });
+
+describe('Eliminación segura de productos',()=>{
+  it('solo elimina un producto inactivo y sin referencias',async()=>{
+    const repo=new MemoryCatalogRepository();
+    const svc=new CatalogService(repo);
+    const p=await svc.create(makeInput());
+    await expect(svc.delete(p.id)).rejects.toMatchObject({statusCode:409});
+    await svc.setStatus(p.id,'INACTIVO');
+    await expect(svc.delete(p.id)).resolves.toEqual({id:p.id});
+    await expect(svc.get(p.id)).rejects.toMatchObject({statusCode:404});
+  });
+  it('protege registros asociados',async()=>{
+    const repo=new MemoryCatalogRepository();const svc=new CatalogService(repo);
+    const p=await svc.create(makeInput());repo.markProductWithInventoryOrMovements(p.id);
+    await svc.setStatus(p.id,'INACTIVO');
+    await expect(svc.delete(p.id)).rejects.toMatchObject({statusCode:409});
+    await expect(svc.get(p.id)).resolves.toMatchObject({status:'INACTIVO'});
+  });
+});

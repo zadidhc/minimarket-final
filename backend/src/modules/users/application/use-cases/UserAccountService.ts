@@ -124,6 +124,18 @@ export class UserAccountService {
     });
   }
 
+  async delete(actor: AuthUser, id: string): Promise<void> {
+    const businessId = await this.businessId(actor);
+    if (!/^\d+$/.test(id) || BigInt(id) <= 0n) throw new UserAccountError('Usuario no válido.', 400);
+    if (BigInt(id) === BigInt(actor.id)) throw new UserAccountError('No puedes eliminar tu propia cuenta.', 403);
+    return this.transactions.run(async (tx) => {
+      const current = await this.repo.get(id, businessId, tx);
+      if (!current) throw new UserAccountError('Usuario no encontrado.', 404);
+      if (current.status !== 'INACTIVO') throw new UserAccountError('Desactiva el usuario antes de eliminarlo.', 409);
+      await this.repo.deleteInactive(id, businessId, tx);
+    });
+  }
+
   async setStatus(actor: AuthUser, id: string, status: UserAccountStatus): Promise<UserAccount> {
     const businessId = await this.businessId(actor);
     if (!/^\d+$/.test(id)) throw new UserAccountError('Usuario no válido.', 400);

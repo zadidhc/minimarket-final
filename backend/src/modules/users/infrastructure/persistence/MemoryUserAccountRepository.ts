@@ -144,6 +144,15 @@ export class MemoryUserAccountRepository implements UserAccountRepository {
     return this.publicRecord(updated);
   }
 
+  async deleteInactive(id: string, businessId: string): Promise<void> {
+    const current = await this.get(id, businessId);
+    if (!current || current.status !== 'INACTIVO') throw new UserAccountError('El usuario ya no está inactivo o no existe.', 409);
+    if ([...this.records.values()].some(row => row.createdByUserId === current.id)) {
+      throw new UserAccountError('No se puede eliminar el usuario porque tiene registros asociados. Mantén su cuenta inactiva.', 409);
+    }
+    this.records.delete(current.id);
+  }
+
   async isLastActiveAdministrator(id: string, businessId: string): Promise<boolean> {
     const current = this.records.get(id);
     if (!current || current.status !== 'ACTIVO' || current.role !== ROLES.ADMINISTRADOR) return false;

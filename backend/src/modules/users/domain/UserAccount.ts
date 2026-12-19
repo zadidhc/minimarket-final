@@ -1,3 +1,4 @@
+import {isValidPhone,PHONE_FORMAT_MESSAGE} from '../../../shared/validation/contactValidation.js';
 import { MIN_PASSWORD_LENGTH, normalizeUsername, USERNAME_PATTERN } from '../../auth/domain/User.js';
 
 export type UserAccountStatus = 'ACTIVO' | 'INACTIVO';
@@ -67,7 +68,7 @@ export function validateCreateUserAccount(input: CreateUserAccountInput): Create
   if (!name || name.length > 60) throw new UserAccountError('El nombre debe tener entre 1 y 60 caracteres.');
   if (!lastName || lastName.length > 100) throw new UserAccountError('El apellido debe tener entre 1 y 100 caracteres.');
   const phone = typeof input.phone === 'string' ? input.phone.trim() : '';
-  if (phone && !/^[+0-9 ()-]{6,15}$/.test(phone)) throw new UserAccountError('El teléfono debe tener de 6 a 15 caracteres: números, +, espacios, paréntesis o guiones.');
+  if (!isValidPhone(phone)) throw new UserAccountError(PHONE_FORMAT_MESSAGE);
   if (!/^\d+$/.test(String(input.branchId))) throw new UserAccountError('Sucursal inválida.');
   if (!/^\d+$/.test(String(input.roleId))) throw new UserAccountError('Rol inválido.');
   const password = typeof input.password === 'string' ? input.password : '';
@@ -87,7 +88,7 @@ export function validateUpdateUserAccount(input: UpdateUserAccountInput): Update
   if (!name || name.length > 60) throw new UserAccountError('El nombre debe tener entre 1 y 60 caracteres.');
   if (!lastName || lastName.length > 100) throw new UserAccountError('El apellido debe tener entre 1 y 100 caracteres.');
   const phone = typeof input.phone === 'string' ? input.phone.trim() : '';
-  if (phone && !/^[+0-9 ()-]{6,15}$/.test(phone)) throw new UserAccountError('El teléfono debe tener de 6 a 15 caracteres: números, +, espacios, paréntesis o guiones.');
+  if (!isValidPhone(phone)) throw new UserAccountError(PHONE_FORMAT_MESSAGE);
   if (!/^\d+$/.test(String(input.branchId))) throw new UserAccountError('Sucursal inválida.');
   if (!/^\d+$/.test(String(input.roleId))) throw new UserAccountError('Rol inválido.');
 

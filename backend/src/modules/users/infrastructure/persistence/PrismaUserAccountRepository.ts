@@ -213,6 +213,23 @@ export class PrismaUserAccountRepository implements UserAccountRepository {
     } catch (error) { return this.translate(error); }
   }
 
+  async deleteInactive(id: string, businessId: string, tx?: TransactionContext): Promise<void> {
+    const db = resolvePrismaClient(this.db, tx);
+    try {
+      // Verifica nuevamente el estado y el negocio en la misma operación de borrado.
+      const deleted = await db.users.deleteMany({
+        where: { id: this.positiveId(id), status: 'INACTIVO', branches: { business_id: this.positiveId(businessId, 'Negocio') } },
+      });
+      if (deleted.count !== 1) throw new UserAccountError('El usuario ya no está inactivo o no existe.', 409);
+    } catch (error) {
+      // Las relaciones del DDL usan ON DELETE RESTRICT; no se elimina el historial.
+      if (typeof error === 'object' && error !== null && 'code' in error && error.code === 'P2003') {
+        throw new UserAccountError('No se puede eliminar el usuario porque tiene registros asociados. Mantén su cuenta inactiva.', 409);
+      }
+      return this.translate(error);
+    }
+  }
+
   async isLastActiveAdministrator(id: string, businessId: string, tx?: TransactionContext): Promise<boolean> {
     const db = resolvePrismaClient(this.db, tx);
     const business = this.positiveId(businessId, 'Negocio');

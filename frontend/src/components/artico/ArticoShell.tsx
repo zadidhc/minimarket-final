@@ -3,7 +3,7 @@ import { useEffect, useRef, useState, type ReactNode } from 'react';
 import {LanguagePicker} from './LanguagePicker';
 import {CurrencyReference} from './CurrencyReference';
 import type { SessionUser } from '../../auth/session';
-import { ConfirmDialog } from '../ui/ConfirmDialog';
+import { OperationDialog } from '../ui/OperationDialog';
 
 export function Symbol({name}: {name:string}) {
   return <span className="material-symbols-outlined" aria-hidden="true">{name}</span>;
@@ -43,25 +43,34 @@ export function ArticoShell({user,path,navigate,onLogout,children,branchControl,
   useEffect(()=>{setMobileOpen(false);if(previousPath.current!==path){previousPath.current=path;mainRef.current?.focus()}},[path]);
   const closeMobile=()=>{setMobileOpen(false);requestAnimationFrame(()=>mobileToggle.current?.focus())};
   useEffect(()=>{
-    const onKey=(event:KeyboardEvent)=>{if(event.key==='Escape'&&mobileOpen)closeMobile()};
+    const onKey=(event:KeyboardEvent)=>{
+      if(!mobileOpen)return;
+      if(event.key==='Escape'&&!logout){event.preventDefault();closeMobile()}
+      if(event.key==='Tab'&&!logout){
+        const buttons=Array.from(document.querySelectorAll<HTMLButtonElement>('#artico-sidebar button')).filter(b=>b.getClientRects().length>0&&!b.disabled);
+        const first=buttons[0],last=buttons.at(-1);
+        if(event.shiftKey&&document.activeElement===first){event.preventDefault();last?.focus()}
+        if(!event.shiftKey&&document.activeElement===last){event.preventDefault();first?.focus()}
+      }
+    };
     const media=matchMedia('(max-width:820px)');const onResize=()=>{if(!media.matches)setMobileOpen(false)};
     window.addEventListener('keydown',onKey);media.addEventListener('change',onResize);
     return()=>{window.removeEventListener('keydown',onKey);media.removeEventListener('change',onResize)};
-  },[mobileOpen]);
+  },[mobileOpen,logout]);
   const initials=user.fullName.split(' ').filter(Boolean).slice(0,2).map(v=>v[0]).join('').toUpperCase();
   const nav=navFor(user.role);
   const quickNav=user.role==='ADMINISTRADOR'?nav.filter(item=>['/dashboard','/usuarios','/reportes'].includes(item.path)):nav;
-  useEffect(()=>{if(mobileOpen)document.querySelector<HTMLButtonElement>('#artico-sidebar .artico-nav button')?.focus()},[mobileOpen]);
-  const isActive=(route:string)=>route===path||(['/productos','/entradas'].includes(route)&&path.startsWith(route+'/'));
+  useEffect(()=>{if(mobileOpen)document.querySelector<HTMLButtonElement>('#artico-sidebar .artico-mobile-close')?.focus()},[mobileOpen]);
+  const isActive=(route:string)=>route===path||(['/productos','/entradas','/usuarios','/sucursales'].includes(route)&&path.startsWith(route+'/'));
   return <div className={`workspace-shell ${collapsed?'sidebar-collapsed':''} ${mobileOpen?'mobile-nav-open':''}`}>
-    <a className="skip" href="#artico-content">{t("Saltar al contenido")}</a>
-    {mobileOpen&&<button className="artico-overlay" onClick={closeMobile} aria-label={t("Cerrar menú")}/>}
-    <aside id="artico-sidebar" className="artico-sidebar" aria-label={t("Menú principal")}>
+    <a className="skip" href="#artico-content" tabIndex={mobileOpen?-1:0}>{t("Saltar al contenido")}</a>
+    {mobileOpen&&<button className="artico-overlay" tabIndex={-1} onClick={closeMobile} aria-label={t("Cerrar menú")}/>}
+    <aside id="artico-sidebar" className="artico-sidebar" role={mobileOpen?"dialog":undefined} aria-modal={mobileOpen||undefined} aria-label={t("Menú principal")}>
       <button type="button" className="artico-mobile-close" onClick={closeMobile} aria-label={t("Cerrar menú")}><Symbol name="close"/></button><div className="artico-logo"><span className="artico-logo-icon">{business?.logo_url&&!logoFailed?<img className="artico-brand-image" src={business.logo_url} alt={t("Logotipo del negocio")} onError={()=>setLogoFailed(true)}/>:<Symbol name="storefront"/>}</span><div className="artico-nav-text"><strong title={business?.trade_name}>{business?.trade_name||"Minimarket Ártico"}</strong><small>{t(user.role==='ADMINISTRADOR'?'Admin Multi-Sucursal':roleLabel(user.role))}</small></div></div>
       <nav className="artico-nav" aria-label={t("Menú principal")}>
-        {nav.map(item=><button type="button" key={item.path} title={t(item.label)} aria-label={t(item.label)} className={isActive(item.path)?'selected':''} aria-current={isActive(item.path)?'page':undefined} onClick={()=>navigate(item.path)}><Symbol name={item.icon}/><span className="artico-nav-text">{t(item.label)}</span></button>)}
+        {nav.map(item=><button type="button" key={item.path} title={t(item.label)} aria-label={t(item.label)} className={isActive(item.path)?'selected':''} aria-current={isActive(item.path)?'page':undefined} onClick={()=>{if(mobileOpen)closeMobile();navigate(item.path)}}><Symbol name={item.icon}/><span className="artico-nav-text">{t(item.label)}</span></button>)}
       </nav>
-      <div className="artico-account"><div className="artico-avatar">{initials}</div><div className="artico-nav-text"><strong>{user.fullName}</strong><small>{t("Sesión activa")}</small></div><button type="button" className="artico-exit" onClick={()=>setLogout(true)} aria-label={t("Cerrar sesión")}><Symbol name="logout"/></button></div>
+      <div className="artico-account"><div className="artico-avatar">{initials}</div><div className="artico-nav-text"><strong>{user.fullName}</strong><small>{t("Sesión activa")}</small></div><button type="button" className="artico-exit" onClick={()=>setLogout(true)} aria-label={t("Cerrar sesión")}><Symbol name="logout"/><span className="artico-sheet-exit-text">{t("Salir")}</span></button></div>
     </aside>
     <div className="artico-main" inert={mobileOpen}>
       <header className="artico-topbar">
@@ -76,6 +85,6 @@ export function ArticoShell({user,path,navigate,onLogout,children,branchControl,
       {quickNav.map(item=><button key={item.path} type="button" aria-current={isActive(item.path)?'page':undefined} onClick={()=>navigate(item.path)}><Symbol name={item.icon}/><span>{t(item.label)}</span></button>)}
       <button type="button" ref={mobileToggle} aria-controls="artico-sidebar" aria-expanded={mobileOpen} onClick={()=>setMobileOpen(v=>!v)}><Symbol name="menu"/><span>{t("Más")}</span></button>
     </nav>
-    <ConfirmDialog open={logout} title={t("¿Cerrar sesión?")} message={t("Se cerrará la sesión. Los borradores locales de productos sin guardar se eliminarán.")} confirmLabel={t("Cerrar sesión")} cancelLabel={t("Cancelar")} variant="default" onCancel={()=>setLogout(false)} onConfirm={()=>{setLogout(false);onLogout()}}/>
+    <OperationDialog operation="logout" open={logout} onCancel={()=>setLogout(false)} onConfirm={()=>{setLogout(false);onLogout()}}/>
   </div>
 }

@@ -1,17 +1,22 @@
 import {t,useLocale,useCurrencyPreference} from './i18n';
-import { useEffect, useState } from 'react';
+import { useEffect,useRef, useState } from 'react';
 import App from './App';
 import { clearSession, loadSession, saveSession, SESSION_EXPIRED_EVENT, type Session } from './auth/session';
 import { LoginPage } from './components/auth/LoginPage';
 import { ArticoShell, navFor, Symbol } from './components/artico/ArticoShell';
 import {BusinessPage,BranchesPage,type Business} from './components/artico/Organization';
 import { AdminPage, InventoryPage, PricesPage, readApi, type Overview } from './components/artico/Management';
+import {DirtyFormContext,type DirtyForm} from './components/ui/useBeforeUnload';
+import {OperationDialog} from './components/ui/OperationDialog';
+import {crudRoute} from './components/ui/formPolicy';
 import { Users } from './components/artico/Users';
 import { ReceivingPage, isReceiptPath } from './components/artico/Receiving';
 
 const LOGIN_PATH='/login';
 const isProductPath=(path:string)=>path==='/productos'||path==='/productos/nuevo'||/^\/productos\/editar\/[^/]+$/.test(path);
-const isAllowed=(role:string,path:string)=>navFor(role).some(item=>item.path===path)||(role==='ADMINISTRADOR'&&isProductPath(path))||(role==='ALMACENERO'&&isReceiptPath(path));
+const isUserPath=(path:string)=>crudRoute('/usuarios',path).kind!=='other';
+const isBranchPath=(path:string)=>crudRoute('/sucursales',path).kind!=='other';
+const isAllowed=(role:string,path:string)=>navFor(role).some(item=>item.path===path)||(role==='ADMINISTRADOR'&&(isProductPath(path)||isUserPath(path)||isBranchPath(path)))||(role==='ALMACENERO'&&isReceiptPath(path));
 const home=(role:string)=>navFor(role)[0].path;
 
 export default function Root(){
@@ -27,21 +32,53 @@ export default function Root(){
   const [loading,setLoading]=useState(false);
   const [error,setError]=useState('');
   const [retry,setRetry]=useState(0);
+  const dirtyForm=useRef<DirtyForm|null>(null);
+  const [pendingRoute,setPendingRoute]=useState<{target:string;index?:number}|null>(null);
+  const currentPath=useRef(path);
+  const historyIndex=useRef(Number.isInteger(window.history.state?.articoIndex)?Number(window.history.state.articoIndex):0);
+  const restoring=useRef(false);
+  const pendingPop=useRef<{target:string;index:number}|null>(null);
   const navigate=(target:string,replace=false)=>{
     if(window.location.pathname!==target){
-      if(replace)window.history.replaceState(null,'',target);
-      else window.history.pushState(null,'',target);
+      if(replace)window.history.replaceState({articoIndex:historyIndex.current},'',target);
+      else{historyIndex.current++;window.history.pushState({articoIndex:historyIndex.current},'',target)}
     }
-    setPath(target);
+    currentPath.current=target;setPath(target);
     window.scrollTo(0,0);
   };
-  useEffect(()=>{const pop=()=>setPath(window.location.pathname);window.addEventListener('popstate',pop);return()=>window.removeEventListener('popstate',pop)},[]);
+  const navigateFromShell=(target:string)=>{
+    if(target===currentPath.current)return;
+    if(dirtyForm.current)setPendingRoute({target});
+    else navigate(target);
+  };
+  useEffect(()=>{
+    window.history.replaceState({...window.history.state,articoIndex:historyIndex.current},'',window.location.href);
+    const pop=(event:PopStateEvent)=>{
+      const target=window.location.pathname;
+      const index=event.state?.articoIndex;
+      if(restoring.current){restoring.current=false;setPendingRoute(pendingPop.current);pendingPop.current=null;return}
+      if(target===currentPath.current){if(Number.isInteger(index))historyIndex.current=index;return}
+      if(dirtyForm.current){
+        if(Number.isInteger(index)&&index!==historyIndex.current){
+          restoring.current=true;pendingPop.current={target,index};
+          window.history.go(historyIndex.current-index);
+        }else{
+          window.history.pushState({articoIndex:historyIndex.current},'',currentPath.current);
+          setPendingRoute({target});
+        }
+      }else{
+        if(Number.isInteger(index))historyIndex.current=index;
+        currentPath.current=target;setPath(target)
+      }
+    };
+    window.addEventListener('popstate',pop);return()=>window.removeEventListener('popstate',pop);
+  },[]);
   useEffect(()=>{
     if(!session&&path!==LOGIN_PATH)navigate(LOGIN_PATH,true);
     else if(session&&!isAllowed(session.user.role,path))navigate(home(session.user.role),true);
   },[path,session]);
   useEffect(()=>{
-    const expired=()=>{setSession(null);setData(null);setBusiness(null);setBranch('');setNotice('Tu sesión expiró. Vuelve a iniciar sesión.');navigate(LOGIN_PATH,true)};
+    const expired=()=>{setPendingRoute(null);setSession(null);setData(null);setBusiness(null);setBranch('');setNotice('Tu sesión expiró. Vuelve a iniciar sesión.');navigate(LOGIN_PATH,true)};
     window.addEventListener(SESSION_EXPIRED_EVENT,expired);
     return()=>window.removeEventListener(SESSION_EXPIRED_EVENT,expired);
   },[]);
@@ -76,7 +113,10 @@ export default function Root(){
   };
   if(!session)return <LoginPage notice={notice} onLogin={login}/>;
   const admin=session.user.role==='ADMINISTRADOR';
-  return <ArticoShell user={session.user} business={business} path={path} navigate={navigate} onLogout={logout} branchControl={admin&&isProductPath(path)?<strong>{t("Catálogo global")}</strong>:admin&&data?<select aria-label={t("Filtrar sucursal")} value={branch} onChange={event=>setBranch(event.target.value)}><option value="">{t('Todas')} ({data.branches.length})</option>{data.branches.map(b=><option key={String(b.id)} value={String(b.id)}>{String(b.code)} — {String(b.name)}</option>)}</select>:undefined}>
-    {admin&&path==='/negocio'?<BusinessPage onSaved={businessSaved}/>:admin&&path==='/sucursales'?<BranchesPage onChanged={()=>setRetry(v=>v+1)}/>:admin&&path==='/usuarios'?<Users currentUser={session.user} branchId={branch} onBranchChange={setBranch}/>:admin&&isProductPath(path)?<App user={session.user} onLogout={logout} pathname={path} navigate={navigate} welcome={welcome}/>:admin?loading?<div className="loading-state" role="status">{t("Consultando datos del negocio…")}</div>:error||!data?<div className="artico-panel artico-error-panel" role="alert"><Symbol name="info"/><h2>{t("No se pudo consultar el panel")}</h2><p>{t(error||'No hay información disponible.')}</p><button className="artico-primary" onClick={()=>setRetry(v=>v+1)}>{t("Reintentar")}</button><button className="artico-text-button" onClick={()=>navigate('/productos')}>{t("Ir al catálogo")}</button></div>:<AdminPage path={path} data={data} branch={branch} navigate={navigate}/>:path==='/inventario'&&session.user.role==='ALMACENERO'?<InventoryPage/>:isReceiptPath(path)&&session.user.role==='ALMACENERO'?<ReceivingPage path={path} navigate={navigate} branchName={session.user.branchName??''}/>:<PricesPage/>}
-  </ArticoShell>;
+  return <DirtyFormContext.Provider value={dirtyForm}><ArticoShell user={session.user} business={business} path={path} navigate={navigateFromShell} onLogout={logout} branchControl={admin&&isProductPath(path)?<strong>{t("Catálogo global")}</strong>:admin&&data?<select aria-label={t("Filtrar sucursal")} value={branch} onChange={event=>setBranch(event.target.value)}><option value="">{t('Todas')} ({data.branches.length})</option>{data.branches.map(b=><option key={String(b.id)} value={String(b.id)}>{String(b.code)} — {String(b.name)}</option>)}</select>:undefined}>
+    {admin&&path==='/negocio'?<BusinessPage onSaved={businessSaved}/>:admin&&isBranchPath(path)?<BranchesPage path={path} navigate={navigate} onChanged={()=>setRetry(v=>v+1)}/>:admin&&isUserPath(path)?<Users path={path} navigate={navigate} currentUser={session.user} branchId={branch} onBranchChange={setBranch}/>:admin&&isProductPath(path)?<App user={session.user} onLogout={logout} pathname={path} navigate={navigate} welcome={welcome}/>:admin?loading?<div className="loading-state" role="status">{t("Consultando datos del negocio…")}</div>:error||!data?<div className="artico-panel artico-error-panel" role="alert"><Symbol name="info"/><h2>{t("No se pudo consultar el panel")}</h2><p>{t(error||'No hay información disponible.')}</p><button className="artico-primary" onClick={()=>setRetry(v=>v+1)}>{t("Reintentar")}</button><button className="artico-text-button" onClick={()=>navigate('/productos')}>{t("Ir al catálogo")}</button></div>:<AdminPage path={path} data={data} branch={branch} navigate={navigate}/>:path==='/inventario'&&session.user.role==='ALMACENERO'?<InventoryPage/>:isReceiptPath(path)&&session.user.role==='ALMACENERO'?<ReceivingPage path={path} navigate={navigate} branchName={session.user.branchName??''}/>:<PricesPage/>}
+  </ArticoShell>
+  <OperationDialog operation="discard" open={pendingRoute!==null} onCancel={()=>setPendingRoute(null)}
+    onConfirm={()=>{if(!pendingRoute)return;dirtyForm.current?.discard();dirtyForm.current=null;setPendingRoute(null);if(pendingRoute.index!==undefined)window.history.go(pendingRoute.index-historyIndex.current);else navigate(pendingRoute.target)}}/>
+  </DirtyFormContext.Provider>;
 }

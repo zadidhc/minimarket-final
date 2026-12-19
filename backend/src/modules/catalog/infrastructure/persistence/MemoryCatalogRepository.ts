@@ -107,6 +107,15 @@ export class MemoryCatalogRepository implements CatalogRepository {
     return product;
   }
 
+  async delete(id:string):Promise<{id:string}>{
+    const index=this.items.findIndex(p=>p.id===id);
+    if(index<0)throw new DomainError('Producto no encontrado.',404);
+    if(this.items[index]!.status!=='INACTIVO')throw new DomainError('Desactiva el producto desde Estado antes de eliminarlo.',409);
+    if(this.lockedExpirationProductIds.has(id))throw new DomainError('No se puede eliminar el producto porque tiene registros asociados. Mantén su estado inactivo.',409);
+    this.items.splice(index,1);
+    return {id};
+  }
+
   async setStatus(id: string, status: ProductStatus): Promise<ProductOutput> {
     const product = this.items.find((x) => x.id === id);
     if (!product) {

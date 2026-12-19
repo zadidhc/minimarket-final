@@ -47,6 +47,7 @@ export interface UserAccountRepository {
   create(record: CreateUserAccountRecord, businessId: string, tx?: TransactionContext): Promise<UserAccount>;
   update(id: string, record: UpdateUserAccountRecord, businessId: string, tx?: TransactionContext): Promise<UserAccount>;
   setStatus(id: string, status: UserAccountStatus, businessId: string, tx?: TransactionContext): Promise<UserAccount>;
+  deleteInactive(id: string, businessId: string, tx?: TransactionContext): Promise<void>;
   isLastActiveAdministrator(id: string, businessId: string, tx?: TransactionContext): Promise<boolean>;
   usernameExists(username: string, businessId: string, excludeId?: string, tx?: TransactionContext): Promise<boolean>;
 }

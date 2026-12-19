@@ -1,3 +1,4 @@
+import {isValidPhone,isValidEmail,PHONE_FORMAT_MESSAGE,EMAIL_FORMAT_MESSAGE} from '../../../shared/validation/contactValidation.js';
 import type { AuthUser } from '../../auth/domain/User.js';
 import { HttpError } from '../../../shared/http/error-handler.js';
 
@@ -11,6 +12,7 @@ export interface OrganizationRepository {
   geography(actor:AuthUser):Promise<Row>;
   saveBranch(actor:AuthUser,id:string|null,data:BranchInput):Promise<Row>;
   setBranchStatus(actor:AuthUser,id:string,status:string):Promise<Row>;
+  deleteBranch(actor:AuthUser,id:string):Promise<{id:string}>;
 }
 const invalid=(message:string):never=>{throw new HttpError(400,message)};
 function object(raw:unknown):Row{
@@ -24,7 +26,7 @@ function field(r:Row,key:string,label:string,max:number,required=false):string {
   if(v.length>max)return invalid(label+' supera '+max+' caracteres.');
   return v;
 }
-const phone=(r:Row)=>{const v=field(r,'phone','el teléfono',15);if(v&&!/^[+0-9 ()-]{6,15}$/.test(v))invalid('Teléfono inválido.');return v||null};
+const phone=(r:Row)=>{const v=field(r,'phone','el teléfono',15);if(!isValidPhone(v))invalid(PHONE_FORMAT_MESSAGE);return v||null};
 export function validateLogo(value:unknown):string|null {
   if(value===null)return null;
   if(typeof value!=='string'||value.length>525000)return invalid('El logotipo debe pesar como máximo 384 KB.');
@@ -40,7 +42,7 @@ export function validateLogo(value:unknown):string|null {
 export function validateBusiness(raw:unknown):BusinessInput {
   const r=object(raw);const ruc=field(r,'ruc','el RUC',11,true);if(!/^\d{11}$/.test(ruc))invalid('El RUC debe contener 11 dígitos.');
   const regime=field(r,'tax_regime','el régimen tributario',10,true);if(!['NRUS','RER','RMT','GENERAL'].includes(regime))invalid('Selecciona un régimen tributario válido.');
-  const email=field(r,'email','el correo',150);if(email&&!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email))invalid('Correo electrónico inválido.');
+  const email=field(r,'email','el correo',150);if(!isValidEmail(email))invalid(EMAIL_FORMAT_MESSAGE);
   return {trade_name:field(r,'trade_name','el nombre comercial',150,true),legal_name:field(r,'legal_name','la razón social',200,true),ruc,phone:phone(r),email:email||null,tax_address:field(r,'tax_address','el domicilio fiscal',500)||null,tax_regime:regime,...(Object.hasOwn(r,'logo_url')?{logo_url:validateLogo(r.logo_url)}:{})};
 }
 export function validateBranch(raw:unknown):BranchInput {
@@ -59,5 +61,6 @@ export class OrganizationService {
   branches(actor:AuthUser){return this.repo.branches(actor)}
   geography(actor:AuthUser){return this.repo.geography(actor)}
   saveBranch(actor:AuthUser,id:string|null,raw:unknown){return this.repo.saveBranch(actor,id===null?null:validId(id),validateBranch(raw))}
+  deleteBranch(actor:AuthUser,id:string){return this.repo.deleteBranch(actor,validId(id))}
   setBranchStatus(actor:AuthUser,id:string,raw:unknown){const status=object(raw).status;if(status!=='ACTIVA'&&status!=='INACTIVA')return invalid('Estado inválido.');return this.repo.setBranchStatus(actor,validId(id),status)}
 }

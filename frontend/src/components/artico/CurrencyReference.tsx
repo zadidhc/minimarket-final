@@ -1,3 +1,5 @@
+import {FormField} from '../ui/FormComponents';
+import {useFieldValidation} from './useFieldValidation';
 import {useEffect,useId,useRef,useState} from 'react';
 import {formatNumber,setCurrencyPreference,t,useCurrencyPreference} from '../../i18n';
 import {isValidExchangeRate} from '../../i18n/LocaleFormattingStrategy';
@@ -7,16 +9,16 @@ export function CurrencyReference(){
  const preference=useCurrencyPreference();
  const [open,setOpen]=useState(false);
  const [rate,setRate]=useState('');
- const [error,setError]=useState(false);
  const trigger=useRef<HTMLButtonElement>(null);
  const input=useRef<HTMLInputElement>(null);
  const id=useId();
+ const validation=useFieldValidation({rate:isValidExchangeRate(Number(rate.trim().replace(',','.')))?undefined:"Ingresa un tipo de cambio válido mayor que cero."},()=>id+"-rate");
  useEffect(()=>{if(open)input.current?.focus()},[open]);
- const close=()=>{setOpen(false);setError(false);requestAnimationFrame(()=>trigger.current?.focus())};
+ const close=()=>{setOpen(false);validation.reset();requestAnimationFrame(()=>trigger.current?.focus())};
  const toggle=()=>{
   if(open){close();return}
   setRate(preference.rate===null?'':String(preference.rate));
-  setError(false);setOpen(true);
+  validation.reset();setOpen(true);
  };
  return <section className="currency-reference" aria-label={t("Moneda de visualización")}>
   <div className="currency-reference-bar">
@@ -30,17 +32,17 @@ export function CurrencyReference(){
     <span className="material-symbols-outlined" aria-hidden="true">expand_more</span>
    </button>
   </div>
-  {open&&<form className="currency-reference-panel" id={id} onKeyDown={event=>{if(event.key==='Escape'){event.preventDefault();close()}}} onSubmit={event=>{
+  {open&&<form className="currency-reference-panel" id={id} noValidate onKeyDown={event=>{if(event.key==='Escape'){event.preventDefault();close()}}} onSubmit={event=>{
    event.preventDefault();
    const value=Number(rate.trim().replace(',','.'));
-   if(!isValidExchangeRate(value)){setError(true);return}
+   if(!validation.check())return
    setCurrencyPreference('USD',value);close();
   }}>
    <div className="currency-reference-header"><strong>{t("Tipo de cambio referencial")}</strong><button type="button" className="artico-icon-button" aria-label={t("Cerrar")} onClick={close}><span className="material-symbols-outlined" aria-hidden="true">close</span></button></div>
    <p>{t("Introduce una tasa de referencia manual. No es una cotización en tiempo real.")}</p>
-   <label htmlFor={id+'-rate'}>{t("Tipo de cambio manual (PEN por 1 USD)")}</label>
-   <input id={id+'-rate'} ref={input} inputMode="decimal" type="text" value={rate} onChange={event=>{setRate(event.target.value);setError(false)}} aria-invalid={error} aria-describedby={error?id+'-error':undefined}/>
-   {error&&<p id={id+'-error'} role="alert" className="currency-reference-error">{t("Ingresa un tipo de cambio válido mayor que cero.")}</p>}
+   <FormField id={id+'-rate'} label="Tipo de cambio manual (PEN por 1 USD)" required error={validation.visible('rate')}>
+    <input {...validation.bind('rate')} ref={input} inputMode="decimal" type="text" value={rate} onChange={event=>setRate(event.target.value)}/>
+   </FormField>
    <div className="currency-reference-actions"><button type="button" className="artico-btn artico-btn--secondary" onClick={()=>{setCurrencyPreference('PEN');close()}}>{t("Ver soles")}</button><button type="submit" className="artico-btn artico-btn--primary">{t("Aplicar USD")}</button></div>
   </form>}
  </section>;

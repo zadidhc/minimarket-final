@@ -10,4 +10,5 @@ export interface CatalogRepository {
   update(id:string,input:ProductInput):Promise<ProductOutput>;
   // Cambia ACTIVO/INACTIVO conservando el producto.
   setStatus(id:string,status:ProductStatus):Promise<ProductOutput>;
+  delete(id:string):Promise<{id:string}>;
 }

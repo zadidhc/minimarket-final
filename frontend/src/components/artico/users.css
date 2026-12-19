@@ -25,6 +25,9 @@
 .users-mobile-head>strong {overflow-wrap:anywhere}
 .users-mobile-actions {margin-top:12px;flex-wrap:wrap}
 .users-row-actions {display:flex;justify-content:flex-end;gap:6px;flex-wrap:wrap}
+.users-row-actions .artico-btn,.users-mobile-actions .artico-btn {min-width:104px;justify-content:center;flex-shrink:0}
+.users-row-actions .artico-btn {min-height:32px}
+.users-mobile-actions .artico-btn {min-height:44px}
 @media(max-width:900px) {
   .users-filters {grid-template-columns:repeat(2,minmax(0,1fr))}
 }

@@ -1,6 +1,8 @@
+import {FormField} from '../ui/FormComponents';
 import {t,useLocale,localDateLocale} from '../../i18n';
 import { useRef, useState, type FormEvent } from 'react';
 import {LanguagePicker} from '../artico/LanguagePicker';
+import {useFieldValidation} from '../artico/useFieldValidation';
 import { Symbol } from '../artico/ArticoShell';
 import type { Session } from '../../auth/session';
 
@@ -26,37 +28,22 @@ export function LoginPage({ notice, onLogin }: LoginPageProps) {
   const [username, setUsername] = useState('');
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
-  const [fieldErrors, setFieldErrors] = useState<FieldErrors>({});
-  const [submitted, setSubmitted] = useState(false);
+  const validation=useFieldValidation(validate(username,password),key=>'login-'+key);
+  const fieldErrors={username:validation.visible('username'),password:validation.visible('password')};
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
   const errorRef = useRef<HTMLDivElement>(null);
-  const usernameRef = useRef<HTMLInputElement>(null);
-  const passwordRef = useRef<HTMLInputElement>(null);
 
-  // Tras el primer intento, los errores de campo se actualizan mientras se escribe.
+
   const change = (field: FieldName, value: string) => {
-    const nextUsername = field === 'username' ? value : username;
-    const nextPassword = field === 'password' ? value : password;
     if (field === 'username') setUsername(value);
     else setPassword(value);
-    if (submitted) setFieldErrors(validate(nextUsername, nextPassword));
   };
 
   const submit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
-    setSubmitted(true);
     setError('');
-    const errors = validate(username, password);
-    setFieldErrors(errors);
-    if (errors.username) {
-      usernameRef.current?.focus();
-      return;
-    }
-    if (errors.password) {
-      passwordRef.current?.focus();
-      return;
-    }
+    if(!validation.check())return;
     setLoading(true);
     try {
       const response = await fetch('/api/auth/login', {
@@ -72,6 +59,7 @@ export function LoginPage({ notice, onLogin }: LoginPageProps) {
       onLogin({ token: data.token, expiresAt: data.expiresAt, user: data.user });
     } catch (e) {
       setPassword('');
+      validation.reset();
       setError(
         e instanceof TypeError
           ? 'No se pudo conectar con el sistema. Revisa tu conexión e inténtalo de nuevo.'
@@ -84,9 +72,6 @@ export function LoginPage({ notice, onLogin }: LoginPageProps) {
       setLoading(false);
     }
   };
-
-  const describedBy = (field: FieldName, hintId?: string) =>
-    [fieldErrors[field] ? `login-${field}-error` : hintId].filter(Boolean).join(' ') || undefined;
 
   return (
     <div className="artico-login-layout">
@@ -110,12 +95,9 @@ export function LoginPage({ notice, onLogin }: LoginPageProps) {
           </div>
         )}
 
-        <div className={`field${fieldErrors.username ? ' field-error' : ''}`}>
-          <label htmlFor="login-username">
-            {t('Usuario')}<span className="required" aria-hidden="true"> *</span>
-          </label>
+        <FormField id="login-username" label="Usuario" required error={fieldErrors.username} hint="El que te asignó el administrador. Ejemplo: admin.tienda">
           <input
-            ref={usernameRef}
+            onBlur={()=>validation.mark('username')}
             id="login-username"
             name="username"
             autoComplete="username"
@@ -124,34 +106,24 @@ export function LoginPage({ notice, onLogin }: LoginPageProps) {
             maxLength={30}
             required
             aria-invalid={Boolean(fieldErrors.username)}
-            aria-describedby={describedBy('username', 'login-username-hint')}
             value={username}
             placeholder={t("Ingresa tu usuario")}
             onChange={(e) => change('username', e.target.value)}
             disabled={loading}
             autoFocus
           />
-          {fieldErrors.username ? (
-            <p className="field-feedback" id="login-username-error">{t(fieldErrors.username)}</p>
-          ) : (
-            <p className="field-hint" id="login-username-hint">{t("El que te asignó el administrador. Ejemplo: admin.tienda")}</p>
-          )}
-        </div>
-
-        <div className={`field${fieldErrors.password ? ' field-error' : ''}`}>
-          <label htmlFor="login-password">
-            {t('Contraseña')}<span className="required" aria-hidden="true"> *</span>
-          </label>
+        </FormField>
+        <FormField id="login-password" label="Contraseña" required error={fieldErrors.password} hint="Distingue mayúsculas y minúsculas.">
+          {attrs=>
           <div className="password-box">
             <input
-              ref={passwordRef}
-              id="login-password"
+              onBlur={()=>validation.mark('password')}
+              {...attrs}
               name="password"
               type={showPassword ? 'text' : 'password'}
               autoComplete="current-password"
               required
               aria-invalid={Boolean(fieldErrors.password)}
-              aria-describedby={describedBy('password', 'login-password-hint')}
               value={password}
               placeholder={t("Ingresa tu contraseña")}
               onChange={(e) => change('password', e.target.value)}
@@ -168,12 +140,8 @@ export function LoginPage({ notice, onLogin }: LoginPageProps) {
               {t(showPassword ? 'Ocultar' : 'Mostrar')}
             </button>
           </div>
-          {fieldErrors.password ? (
-            <p className="field-feedback" id="login-password-error">{t(fieldErrors.password)}</p>
-          ) : (
-            <p className="field-hint" id="login-password-hint">{t("Distingue mayúsculas y minúsculas.")}</p>
-          )}
-        </div>
+          }
+        </FormField>
 
         <button type="submit" className="primary login-submit" disabled={loading} aria-busy={loading}>
           {t(loading ? 'Iniciando sesión…' : 'Ingresar al sistema')}

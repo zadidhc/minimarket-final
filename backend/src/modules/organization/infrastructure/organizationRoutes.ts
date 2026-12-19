@@ -12,6 +12,7 @@ export function createOrganizationRouter(getRepo:()=>OrganizationRepository){
   router.get('/admin/geography',admin,async(_req,res)=>{res.json(await service().geography(actor(res)))});
   router.post('/admin/branches',admin,async(req,res)=>{res.status(201).json(await service().saveBranch(actor(res),null,req.body))});
   router.put('/admin/branches/:id',admin,async(req:Request,res)=>{res.json(await service().saveBranch(actor(res),String(req.params.id),req.body))});
+  router.delete('/admin/branches/:id',admin,async(req,res)=>{res.json(await service().deleteBranch(actor(res),String(req.params.id)))});
   router.patch('/admin/branches/:id/status',admin,async(req,res)=>{res.json(await service().setBranchStatus(actor(res),String(req.params.id),req.body))});
   return router;
 }

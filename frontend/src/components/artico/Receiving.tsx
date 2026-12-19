@@ -1,9 +1,12 @@
+import {FormField as Field,FormActions} from '../ui/FormComponents';
+import {useBeforeUnload} from '../ui/useBeforeUnload';
+import {useFieldValidation} from './useFieldValidation';
 import {t,useLocale,formatCurrency,formatNumber,formatBusinessTimestamp} from '../../i18n';
 import {useEffect,useMemo,useState,type ReactNode} from 'react';
 import {authHeader,notifySessionExpired} from '../../auth/session';
-import {ArticoButton,StatusBadge,FieldHelp, SearchField, ResponsiveFilters } from './Controls';
+import {ArticoButton,StatusBadge, SearchField, ResponsiveFilters } from './Controls';
 import {Symbol} from './ArticoShell';
-import {ConfirmDialog} from '../ui/ConfirmDialog';
+import {OperationDialog} from '../ui/OperationDialog';
 import {Title,readApi} from './Management';
 import './receiving.css';
 
@@ -127,10 +130,10 @@ function lineErrors(line:Draft){
   const e:{quantity?:string;unitCost?:string}={};
   const q=Number(line.quantity);
   if(!line.quantity.trim())e.quantity='Ingresa la cantidad.';
-  else if(!Number.isFinite(q)||q<=0||q>9999.999||decimals(line.quantity)>3)e.quantity='Mayor que 0 y hasta 3 decimales.';
+  else if(!/^\d+(?:\.\d+)?$/.test(line.quantity.trim())||!Number.isFinite(q)||q<=0||q>9999.999||decimals(line.quantity)>3)e.quantity='Mayor que 0 y hasta 3 decimales.';
   const c=Number(line.unitCost);
   if(!line.unitCost.trim())e.unitCost='Ingresa el costo.';
-  else if(!Number.isFinite(c)||c<0||c>999.9999||decimals(line.unitCost)>4)e.unitCost='De 0 a 999.9999 (4 decimales).';
+  else if(!/^\d+(?:\.\d+)?$/.test(line.unitCost.trim())||!Number.isFinite(c)||c<0||c>999.9999||decimals(line.unitCost)>4)e.unitCost='De 0 a 999.9999 (4 decimales).';
   return e;
 }
 
@@ -139,7 +142,7 @@ function EntryForm({id,navigate,branchName}:{id?:string;navigate:(p:string,n?:st
   const [loadError,setLoadError]=useState('');const [retry,setRetry]=useState(0);
   const [supplierId,setSupplierId]=useState('');const [documentType,setDocumentType]=useState('GUIA_REMISION');const [documentNumber,setDocumentNumber]=useState('');
   const [picker,setPicker]=useState('');const [lines,setLines]=useState<Draft[]>([]);
-  const [submitted,setSubmitted]=useState(false);const [busy,setBusy]=useState<''|'draft'|'review'>('');const [error,setError]=useState('');
+  const [busy,setBusy]=useState<''|'draft'|'review'>('');const [error,setError]=useState('');
   const [leave,setLeave]=useState(false);const [initial,setInitial]=useState('');const [code,setCode]=useState(id?entryCode(id):'');const [branch,setBranch]=useState(branchName);
   useEffect(()=>{
     let active=true;setLoadError('');
@@ -160,7 +163,20 @@ function EntryForm({id,navigate,branchName}:{id?:string;navigate:(p:string,n?:st
   const valid=!head.supplierId&&!head.documentNumber&&!head.lines&&errors.every(e=>!Object.keys(e).length);
   const total=lines.reduce((sum,l)=>{const v=Number(l.quantity)*Number(l.unitCost);return Number.isFinite(v)?sum+v:sum},0);
   const dirty=initial!==''&&JSON.stringify({supplierId,documentType,documentNumber,lines})!==initial;
-  const show=(text?:string)=>submitted&&text?text:undefined;
+  useBeforeUnload(dirty&&!busy);
+  const fieldErrors:Record<string,string>={...head};
+  for(const [index,line] of lines.entries()){
+    fieldErrors[line.productId+':quantity']=errors[index]!.quantity||'';
+    fieldErrors[line.productId+':unitCost']=errors[index]!.unitCost||'';
+  }
+  const validation=useFieldValidation(fieldErrors,key=>{
+    if(key==='supplierId')return 'entry-supplier';
+    if(key==='documentNumber')return 'entry-doc';
+    if(key==='lines')return 'entry-picker';
+    const [productId,field]=key.split(':');const index=lines.findIndex(l=>l.productId===productId);
+    return (field==='quantity'?'line-qty-':'line-cost-')+index;
+  });
+  const show=(key:string)=>validation.visible(key);
   const picked=products.get(picker);
   const patch=(index:number,field:keyof Draft,value:string)=>setLines(ls=>ls.map((l,i)=>i===index?{...l,[field]:value}:l));
   function addProduct(){
@@ -171,8 +187,9 @@ function EntryForm({id,navigate,branchName}:{id?:string;navigate:(p:string,n?:st
     setPicker('');const next=lines.length;requestAnimationFrame(()=>document.getElementById('line-qty-'+next)?.focus());
   }
   async function save(mode:'draft'|'review'){
-    setSubmitted(true);setError('');
-    if(!valid){requestAnimationFrame(()=>document.querySelector<HTMLElement>('.entry-form [aria-invalid="true"]')?.focus());return}
+    if(busy)return;
+    setError('');
+    if(!validation.check()||!valid)return;
     setBusy(mode);
     const body={supplierId,documentType:documentType||null,documentNumber:documentNumber.trim()||null,notes:null,items:lines.map(l=>({productId:l.productId,quantity:Number(l.quantity),unitCost:Number(l.unitCost)}))};
     try{
@@ -189,8 +206,8 @@ function EntryForm({id,navigate,branchName}:{id?:string;navigate:(p:string,n?:st
     <StepHeader step={1} title="Paso 1: Registro de mercadería"/>
     {error&&<div className="alert" role="alert"><span>{t(error)}</span></div>}
     <section className="artico-panel entry-head-grid" aria-label={t("Proveedor y documento")}>
-      <Field id="entry-supplier" label="Proveedor activo" required error={show(head.supplierId)} help="Empresa que entrega la mercadería. Si no aparece, pide al administrador que la registre.">
-        <select id="entry-supplier" value={supplierId} onChange={e=>setSupplierId(e.target.value)} aria-invalid={Boolean(show(head.supplierId))} aria-describedby="entry-supplier-error" autoFocus={!id}>
+      <Field id="entry-supplier" label="Proveedor activo" required error={show("supplierId")} help="Empresa que entrega la mercadería. Si no aparece, pide al administrador que la registre.">
+        <select id="entry-supplier" required onBlur={()=>validation.mark("supplierId")} value={supplierId} onChange={e=>setSupplierId(e.target.value)} aria-invalid={Boolean(show("supplierId"))} aria-describedby={show("supplierId")?"entry-supplier-error":undefined} autoFocus={!id}>
           <option value="">{t("Selecciona un proveedor")}</option>
           {options.suppliers.map(s=><option key={s.id} value={s.id}>{s.legalName} ({s.ruc})</option>)}
         </select>
@@ -198,12 +215,12 @@ function EntryForm({id,navigate,branchName}:{id?:string;navigate:(p:string,n?:st
       <Field id="entry-branch" label="Sucursal destino" required help="La mercadería ingresa al inventario de tu sucursal asignada.">
         <select id="entry-branch" value="own" disabled><option value="own">{branch||t('Tu sucursal')}</option></select>
       </Field>
-      <Field id="entry-doc" label="Documento (Guía / Factura)" required={Boolean(documentType)} error={show(head.documentNumber)} help="Serie y número tal como figuran en la guía de remisión o factura del proveedor. Ejemplo: GR01-004812.">
+      <Field id="entry-doc" label="Documento (Guía / Factura)" required={Boolean(documentType)} error={show("documentNumber")} help="Serie y número tal como figuran en la guía de remisión o factura del proveedor. Ejemplo: GR01-004812.">
         <div className="entry-doc">
           <select aria-label={t("Tipo de documento")} value={documentType} onChange={e=>{setDocumentType(e.target.value);if(!e.target.value)setDocumentNumber('')}}>
             {DOCUMENT_TYPES.map(([v,l])=><option key={v} value={v}>{t(l)}</option>)}<option value="">{t("Sin documento")}</option>
           </select>
-          <input id="entry-doc" className="entry-mono" value={documentNumber} maxLength={50} disabled={!documentType} placeholder={t("Ej. GR01-004812")} onChange={e=>setDocumentNumber(e.target.value.toUpperCase())} aria-invalid={Boolean(show(head.documentNumber))} aria-describedby="entry-doc-error"/>
+          <input id="entry-doc" required={Boolean(documentType)} onBlur={()=>validation.mark("documentNumber")} className="entry-mono" value={documentNumber} maxLength={50} disabled={!documentType} placeholder={t("Ej. GR01-004812")} onChange={e=>setDocumentNumber(e.target.value.toUpperCase())} aria-invalid={Boolean(show("documentNumber"))} aria-describedby={show("documentNumber")?"entry-doc-error":undefined}/>
         </div>
       </Field>
     </section>
@@ -212,29 +229,29 @@ function EntryForm({id,navigate,branchName}:{id?:string;navigate:(p:string,n?:st
       <div className="entry-picker">
         <div className="artico-field-label"><label htmlFor="entry-picker">{t("Agregar producto del catálogo")}</label>{picked&&<span className="entry-chip">{t("Categoría")}: {picked.categoryName}</span>}</div>
         <div className="entry-picker-row">
-          <select id="entry-picker" value={picker} onChange={e=>setPicker(e.target.value)} aria-describedby="entry-picker-help">
+          <select id="entry-picker" aria-invalid={Boolean(show("lines"))} value={picker} onChange={e=>setPicker(e.target.value)} aria-describedby="entry-picker-help" onBlur={()=>validation.mark('lines')}>
             <option value="">{t("Selecciona un producto")}</option>
             {options.products.map(o=><option key={o.id} value={o.id} disabled={o.tracksExpiration}>{o.code} · {o.name}{o.tracksExpiration?' ('+t('Controla vencimiento — requiere lote')+')':''}</option>)}
           </select>
           <ArticoButton icon="add" onClick={addProduct} disabled={!picked}>{t("Agregar producto")}</ArticoButton>
         </div>
-        <small id="entry-picker-help" className={show(head.lines)?'field-feedback':'entry-hint'}>{show(head.lines)?t(head.lines):picked?t("Stock actual")+': '+qty(picked.stock,picked.unitOfMeasure)+' · '+t("Costo promedio")+': '+money(picked.averageCost):t("Por ahora se reciben productos sin control de vencimiento; los que requieren lote aparecen deshabilitados.")}</small>
+        <small id="entry-picker-help" className={show("lines")?'field-feedback':'entry-hint'}>{show("lines")?t(head.lines):picked?t("Stock actual")+': '+qty(picked.stock,picked.unitOfMeasure)+' · '+t("Costo promedio")+': '+money(picked.averageCost):t("Por ahora se reciben productos sin control de vencimiento; los que requieren lote aparecen deshabilitados.")}</small>
       </div>
       {lines.length>0&&<div className="artico-table receipt-lines entry-table"><table>
-        <thead><tr><th scope="col" className="receipt-col-product">{t("Producto")}</th><th scope="col">{t("Cant.")}</th><th scope="col">{t("Costo unit. (S/)")}</th><th scope="col">{t("Lote y vencimiento (si aplica)")}</th><th scope="col" className="entry-num">{t("Subtotal")}</th><th scope="col">{t("Quitar")}</th></tr></thead>
+        <thead><tr><th scope="col" className="receipt-col-product">{t("Producto")}</th><th scope="col">{t("Cant.")}<span className="required" aria-hidden="true"> *</span></th><th scope="col">{t("Costo unit. (S/)")}<span className="required" aria-hidden="true"> *</span></th><th scope="col">{t("Lote y vencimiento (si aplica)")}</th><th scope="col" className="entry-num">{t("Subtotal")}</th><th scope="col">{t("Quitar")}</th></tr></thead>
         <tbody>{lines.map((line,index)=>{
-          const e=errors[index]!;const p=products.get(line.productId);const sub=Number(line.quantity)*Number(line.unitCost);
+          const p=products.get(line.productId);const sub=Number(line.quantity)*Number(line.unitCost);
           return <tr key={line.productId}>
             <td><ProductCell name={p?.name??'—'} code={p?.code??''}/></td>
-            <td data-label={t("Cant.")}><div className={show(e.quantity)?'field-error':''}>
+            <td data-label={t("Cant.")}><div className={show(line.productId+":quantity")?'field-error':''}>
               <label className="sr-only" htmlFor={'line-qty-'+index}>{t("Cantidad de")} {p?.name}</label>
-              <input id={'line-qty-'+index} className="entry-mono entry-num" inputMode="decimal" value={line.quantity} placeholder="0" onChange={ev=>patch(index,'quantity',ev.target.value.replace(',','.'))} aria-invalid={Boolean(show(e.quantity))} aria-describedby={'line-qty-help-'+index}/>
-              {show(e.quantity)&&<small id={'line-qty-help-'+index} className="field-feedback">{t(e.quantity!)}</small>}
+              <input id={'line-qty-'+index} required onBlur={()=>validation.mark(line.productId+':quantity')} className="entry-mono entry-num" inputMode="decimal" value={line.quantity} placeholder="0" onChange={ev=>patch(index,'quantity',ev.target.value.replace(',','.'))} aria-invalid={Boolean(show(line.productId+":quantity"))} aria-describedby={show(line.productId+':quantity')?'line-qty-help-'+index:undefined}/>
+              {show(line.productId+":quantity")&&<small id={'line-qty-help-'+index} className="field-feedback" role="alert">{t(show(line.productId+":quantity")!)}</small>}
             </div></td>
-            <td data-label={t("Costo unit. (S/)")}><div className={show(e.unitCost)?'field-error':''}>
+            <td data-label={t("Costo unit. (S/)")}><div className={show(line.productId+":unitCost")?'field-error':''}>
               <label className="sr-only" htmlFor={'line-cost-'+index}>{t("Costo unitario de")} {p?.name}</label>
-              <input id={'line-cost-'+index} className="entry-mono entry-num" inputMode="decimal" value={line.unitCost} placeholder="0.00" onChange={ev=>patch(index,'unitCost',ev.target.value.replace(',','.'))} aria-invalid={Boolean(show(e.unitCost))} aria-describedby={'line-cost-help-'+index}/>
-              {show(e.unitCost)&&<small id={'line-cost-help-'+index} className="field-feedback">{t(e.unitCost!)}</small>}
+              <input id={'line-cost-'+index} required onBlur={()=>validation.mark(line.productId+':unitCost')} className="entry-mono entry-num" inputMode="decimal" value={line.unitCost} placeholder="0.00" onChange={ev=>patch(index,'unitCost',ev.target.value.replace(',','.'))} aria-invalid={Boolean(show(line.productId+":unitCost"))} aria-describedby={show(line.productId+':unitCost')?'line-cost-help-'+index:undefined}/>
+              {show(line.productId+":unitCost")&&<small id={'line-cost-help-'+index} className="field-feedback" role="alert">{t(show(line.productId+":unitCost")!)}</small>}
             </div></td>
             <td data-label={t("Lote")}><span className="entry-muted">{t("No aplica")}</span></td>
             <td data-label={t("Subtotal")} className="entry-num entry-mono"><strong>{Number.isFinite(sub)?money(sub):'—'}</strong></td>
@@ -243,22 +260,14 @@ function EntryForm({id,navigate,branchName}:{id?:string;navigate:(p:string,n?:st
       </table></div>}
       <footer className="entry-footer">
         <p className="entry-total"><span>{t("Total de la entrada")}:</span><strong className="entry-big">{money(total)}</strong></p>
-        <div className="entry-buttons">
+        <FormActions className="entry-buttons">
           <ArticoButton icon="save" onClick={()=>void save('draft')} disabled={Boolean(busy)}>{t(busy==='draft'?'Guardando…':'Guardar borrador')}</ArticoButton>
           <ArticoButton variant="primary" type="submit" disabled={Boolean(busy)}>{t(busy==='review'?'Guardando…':'Revisar y confirmar')}<Symbol name="arrow_forward"/></ArticoButton>
-        </div>
+        </FormActions>
       </footer>
     </section>
-    <ConfirmDialog open={leave} title={t("¿Salir sin guardar?")} message={t("Los cambios de esta entrada no se guardarán.")} confirmLabel={t("Salir sin guardar")} cancelLabel={t("Seguir editando")} variant="warning" onCancel={()=>setLeave(false)} onConfirm={()=>{setLeave(false);navigate(ENTRIES_PATH)}}/>
+    <OperationDialog operation="discard" open={leave} onCancel={()=>setLeave(false)} onConfirm={()=>{setLeave(false);navigate(ENTRIES_PATH)}}/>
   </form>;
-}
-
-function Field({id,label,required=false,help,error,children}:{id:string;label:string;required?:boolean;help?:string;error?:string|undefined;children:ReactNode}){
-  return <div className={'org-field'+(error?' field-error':'')}>
-    <div className="artico-field-label"><label htmlFor={id}>{t(label)}{required&&<span className="required" aria-label={t("obligatorio")}> *</span>}</label>{help&&<FieldHelp title={label}>{help}</FieldHelp>}</div>
-    {children}
-    {error&&<p className="field-feedback" id={id+'-error'}>{t(error)}</p>}
-  </div>;
 }
 
 /* ---- Paso 2: revisión y confirmación (Figura 45) · Detalle de solo lectura (Figura 46) ---- */
@@ -297,15 +306,15 @@ function EntryDetail({id,navigate,flash,clearFlash}:{id:string;navigate:(p:strin
         </tr>)}</tbody>
       </table></div>
       <footer className="entry-footer">
-        <div className="entry-buttons"><ArticoButton icon="arrow_back" onClick={()=>navigate(ENTRIES_PATH+'/'+data.id+'/editar')} disabled={busy}>{t("Volver a editar")}</ArticoButton><button type="button" className="artico-text-button entry-danger-link" onClick={()=>setAction('cancel')} disabled={busy}><Symbol name="block"/>{t("Anular entrada")}</button></div>
-        <div className="entry-buttons">
+        <FormActions className="entry-buttons"><ArticoButton icon="arrow_back" onClick={()=>navigate(ENTRIES_PATH+'/'+data.id+'/editar')} disabled={busy}>{t("Volver a editar")}</ArticoButton><button type="button" className="artico-text-button entry-danger-link" onClick={()=>setAction('cancel')} disabled={busy}><Symbol name="block"/>{t("Anular entrada")}</button></FormActions>
+        <FormActions className="entry-buttons">
           <ArticoButton icon="save" onClick={()=>navigate(ENTRIES_PATH,'Entrada '+code+' guardada como PENDIENTE. El stock no cambia hasta confirmarla.')} disabled={busy}>{t("Guardar como borrador")}</ArticoButton>
           <ArticoButton variant="primary" icon="check_circle" onClick={()=>setAction('confirm')} disabled={busy}>{t(busy?'Procesando…':'Confirmar entrada')}</ArticoButton>
-        </div>
+        </FormActions>
       </footer>
     </section>
-    <ConfirmDialog open={action==='confirm'} loading={busy} title={t("¿Confirmar la entrada?")} message={<>{t("Se sumarán al stock de")} {data.branchName} {formatNumber(data.itemCount)} {t(data.itemCount===1?'producto':'productos')} {t("por un total de")} {money(data.total)}. {t("Se registrará el movimiento de entrada y se recalculará el costo promedio. La entrada quedará de solo lectura.")}</>} confirmLabel={t("Confirmar entrada")} cancelLabel={t("Revisar de nuevo")} onCancel={()=>setAction(null)} onConfirm={()=>void run()}/>
-    <ConfirmDialog open={action==='cancel'} loading={busy} title={t("¿Anular la entrada?")} message={t("La entrada quedará ANULADA y no modificará el stock. No podrá confirmarse después.")} confirmLabel={t("Anular entrada")} cancelLabel={t("Volver")} variant="danger" onCancel={()=>setAction(null)} onConfirm={()=>void run()}/>
+    <OperationDialog operation="receive" open={action==='confirm'} loading={busy} message={<>{t("Se sumarán al stock de")} {data.branchName} {formatNumber(data.itemCount)} {t(data.itemCount===1?'producto':'productos')} {t("por un total de")} {money(data.total)}. {t("Se registrará el movimiento de entrada y se recalculará el costo promedio. La entrada quedará de solo lectura.")}</>} onCancel={()=>setAction(null)} onConfirm={()=>void run()}/>
+    <OperationDialog operation="voidReceipt" open={action==='cancel'} loading={busy} message={t("La entrada quedará ANULADA y no modificará el stock. No podrá confirmarse después.")} onCancel={()=>setAction(null)} onConfirm={()=>void run()}/>
   </>;
   const received=data.status==='RECIBIDA';
   return <div className="entry-readonly">

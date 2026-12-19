@@ -77,7 +77,7 @@ export class PrismaOrganizationRepository implements OrganizationRepository {
       const business=await this.scope(tx,actor,true);await this.lock(tx,business);
       if(!(await this.readBranches(tx,business,id)).length)return fail(404,'Sucursal no encontrada.');
       if(status==='INACTIVA'){
-        if(id===actor.branchId)return fail(409,'No puedes desactivar la sucursal de tu propia sesión.');
+        if(BigInt(id)===BigInt(actor.branchId))return fail(409,'No puedes desactivar la sucursal de tu propia sesión.');
         const [blocked]=await tx.$queryRaw<{users:boolean;shifts:boolean;pending:boolean}[]>`
           SELECT EXISTS(SELECT 1 FROM users WHERE branch_id=${id}::bigint AND status='ACTIVO') AS users,
           EXISTS(SELECT 1 FROM cash_shifts s JOIN cash_registers c ON c.id=s.cash_register_id WHERE c.branch_id=${id}::bigint AND s.closed_at IS NULL) AS shifts,
@@ -87,6 +87,22 @@ export class PrismaOrganizationRepository implements OrganizationRepository {
       await tx.$queryRaw`UPDATE branches SET status=${status} WHERE id=${id}::bigint AND business_id=${business}::bigint RETURNING id`;
       return (await this.readBranches(tx,business,id))[0]!;
     }).catch(e=>this.translate(e));
+  }
+  async deleteBranch(actor:AuthUser,id:string){
+    return this.db.$transaction(async tx=>{
+      const business=await this.scope(tx,actor,true);await this.lock(tx,business);
+      const current=(await this.readBranches(tx,business,id))[0];
+      if(!current)return fail(404,'Sucursal no encontrada.');
+      if(BigInt(id)===BigInt(actor.branchId))return fail(409,'No puedes eliminar la sucursal de tu propia sesión.');
+      if(current.status!=='INACTIVA')return fail(409,'Desactiva la sucursal desde Estado antes de eliminarla.');
+      const result=await tx.branches.deleteMany({where:{id:BigInt(id),business_id:BigInt(business),status:'INACTIVA'}});
+      if(result.count!==1)return fail(409,'La sucursal ya no está inactiva.');
+      return {id:String(current.id)};
+    }).catch(error=>{
+      const e=error as {code?:string;meta?:{code?:string}};
+      if(e.code==='23503'||e.code==='P2003'||e.meta?.code==='23503')return fail(409,'No se puede eliminar la sucursal porque tiene registros asociados. Mantén su estado inactivo.');
+      throw error;
+    });
   }
   private translate(error:unknown):never{
     const e=error as {code?:string;meta?:{code?:string}};

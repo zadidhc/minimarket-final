@@ -226,6 +226,24 @@ export class PrismaCatalogRepository implements CatalogRepository {
     }
   }
 
+  async delete(id:string):Promise<{id:string}>{
+    const productId=this.parseId(id,'Producto');
+    try{
+      // The status filter is checked by the same DELETE statement. Foreign keys
+      // prohibit removing products with inventory, sales, receipts or transfers.
+      const result=await this.db.products.deleteMany({where:{id:productId,status:'INACTIVO'}});
+      if(result.count===1)return {id:String(productId)};
+      const current=await this.db.products.findUnique({where:{id:productId},select:{id:true}});
+      if(!current)throw new DomainError('Producto no encontrado.',404);
+      throw new DomainError('Desactiva el producto desde Estado antes de eliminarlo.',409);
+    }catch(error){
+      if(typeof error==='object'&&error!==null&&'code' in error&&error.code==='P2003'){
+        throw new DomainError('No se puede eliminar el producto porque tiene registros asociados. Mantén su estado inactivo.',409);
+      }
+      return this.translatePrismaError(error);
+    }
+  }
+
   async disconnect(): Promise<void> {
     await this.db.$disconnect();
   }

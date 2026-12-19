@@ -54,19 +54,19 @@ describe('UserAccountService', () => {
       username: 'recortado',
       name: ' Ana ',
       lastName: ' Perez ',
-      phone: ' 999 111 ',
+      phone: ' 999 111 222 ',
       branchId: '1',
       roleId: '3',
       password: 'clave-prueba',
       confirmPassword: 'clave-prueba',
-    })).resolves.toMatchObject({ name: 'Ana', lastName: 'Perez', phone: '999 111' });
+    })).resolves.toMatchObject({ name: 'Ana', lastName: 'Perez', phone: '999 111 222' });
     await expect(service.update(actor, '1', {
       name: ' Administrador ',
       lastName: ' Principal ',
-      phone: ' 999 111 ',
+      phone: ' 999 111 222 ',
       branchId: '1',
       roleId: '1',
-    })).resolves.toMatchObject({ name: 'Administrador', lastName: 'Principal', phone: '999 111' });
+    })).resolves.toMatchObject({ name: 'Administrador', lastName: 'Principal', phone: '999 111 222' });
     await expect(service.create(actor, {
       username: 'otro',
       name: '   ',
@@ -90,12 +90,12 @@ describe('UserAccountService', () => {
       username: 'telefono_valido',
       name: 'Ana',
       lastName: 'Perez',
-      phone: '+51 (999) 111',
+      phone: '+51 999 111 222',
       branchId: '1',
       roleId: '3',
       password: 'clave-prueba',
       confirmPassword: 'clave-prueba',
-    })).resolves.toMatchObject({ phone: '+51 (999) 111' });
+    })).resolves.toMatchObject({ phone: '+51 999 111 222' });
     await expect(service.create(actor, {
       username: 'telefono_invalido_2',
       name: 'Ana',
@@ -189,6 +189,32 @@ describe('UserAccountService', () => {
     })).rejects.toMatchObject({ statusCode: 403 });
 
     await expect(service.setStatus(actor, '1', 'INACTIVO')).rejects.toMatchObject({ statusCode: 403 });
+  });
+
+  it('elimina solamente cuentas inactivas sin referencias y protege la cuenta propia', async () => {
+    const { repo, service } = setup();
+    const input = { name: 'Prueba', lastName: 'Usuario', phone: null, branchId: '1', roleId: '3', passwordHash: 'hash', createdByUserId: '1' };
+    const target = await repo.create({ ...input, username: 'borrable' }, '1');
+    await expect(service.delete(actor, '1')).rejects.toMatchObject({ statusCode: 403 });
+    await expect(service.delete(actor, '999')).rejects.toMatchObject({ statusCode: 404 });
+    await expect(service.delete(actor, target.id)).rejects.toMatchObject({ statusCode: 409 });
+    await expect(service.delete({ ...actor, role: ROLES.CAJERO }, target.id)).rejects.toMatchObject({ statusCode: 403 });
+    const other = await repo.create({ ...input, username: 'otro_negocio', branchId: '3' }, '2');
+    await repo.setStatus(other.id, 'INACTIVO', '2');
+    await expect(service.delete(actor, other.id)).rejects.toMatchObject({ statusCode: 404 });
+    await service.setStatus(actor, target.id, 'INACTIVO');
+    await service.delete(actor, target.id);
+    expect(await repo.get(target.id, '1')).toBeNull();
+  });
+
+  it('conserva al usuario inactivo que tiene registros asociados', async () => {
+    const { repo, service } = setup();
+    const input = { name: 'Prueba', lastName: 'Usuario', phone: null, branchId: '1', roleId: '3', passwordHash: 'hash' };
+    const creator = await repo.create({ ...input, username: 'creador', createdByUserId: '1' }, '1');
+    await repo.create({ ...input, username: 'creado', createdByUserId: creator.id }, '1');
+    await service.setStatus(actor, creator.id, 'INACTIVO');
+    await expect(service.delete(actor, creator.id)).rejects.toMatchObject({ statusCode: 409 });
+    expect(await repo.get(creator.id, '1')).toMatchObject({ status: 'INACTIVO' });
   });
 
   it('protege al último administrador activo', async () => {
@@ -373,6 +399,17 @@ describe('UserAccountService', () => {
       const reactivated = await send('PATCH', `${base}/api/admin/users/${account.id}/status`, { status: 'ACTIVO' }, token);
       expect(reactivated.status).toBe(200);
       expect(await reactivated.json()).toMatchObject({ status: 'ACTIVO' });
+      const remove = (id: string, authToken?: string) => fetch(`${base}/api/admin/users/${id}`, {
+        method: 'DELETE',
+        headers: authToken ? { Authorization: `Bearer ${authToken}` } : {},
+      });
+      expect((await remove(account.id)).status).toBe(401);
+      expect((await remove(account.id, cajeroToken)).status).toBe(403);
+      expect((await remove('1', token)).status).toBe(403);
+      expect((await remove(account.id, token)).status).toBe(409);
+      expect((await send('PATCH', `${base}/api/admin/users/${account.id}/status`, { status: 'INACTIVO' }, token)).status).toBe(200);
+      expect((await remove(account.id, token)).status).toBe(200);
+      expect((await remove(account.id, token)).status).toBe(404);
     } finally {
       await new Promise<void>((resolve) => server.close(() => resolve()));
     }

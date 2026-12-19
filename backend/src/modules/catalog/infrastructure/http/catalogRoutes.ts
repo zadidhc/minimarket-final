@@ -15,6 +15,7 @@ export function createCatalogRouter(repo:CatalogRepository){const router=Router(
  // Las rutas invocan los casos de uso; no contienen acceso directo a la BD.
  router.post('/products',adminOnly,asyncRoute(async(req,res)=>{res.status(201).json(await service.create(req.body))}));
  router.put('/products/:id',adminOnly,asyncRoute(async(req,res)=>{res.json(await service.update(String(req.params.id),req.body))}));
+ router.delete('/products/:id',adminOnly,asyncRoute(async(req,res)=>{res.json(await service.delete(String(req.params.id)))}));
  router.patch('/products/:id/status',adminOnly,asyncRoute(async(req,res)=>{res.json(await service.setStatus(String(req.params.id),req.body?.status))}));
  return router;
 }

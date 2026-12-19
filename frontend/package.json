@@ -7,7 +7,8 @@
     "dev": "vite --host 0.0.0.0",
     "build": "tsc -b && vite build",
     "preview": "vite preview --host 0.0.0.0",
-    "test:i18n": "node --test tests/localization.test.mjs"
+    "test:i18n": "node --test tests/localization.test.mjs",
+    "test:forms": "node --test tests/form-validation.test.mjs tests/dialog-templates.test.mjs tests/form-standard.test.mjs"
   },
   "dependencies": {
     "react": "^19.2.0",

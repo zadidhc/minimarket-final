@@ -1,0 +1,20 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {crudRoute,createPath,fieldFeedback} from '../src/components/ui/formPolicy.ts';
+
+test('CRUD routes work for users and branches, including direct edit links',()=>{
+  for(const base of ['/usuarios','/sucursales']){
+    assert.deepEqual(crudRoute(base,base),{kind:'list'});
+    assert.deepEqual(crudRoute(base,createPath(base)),{kind:'new'});
+    assert.deepEqual(crudRoute(base,createPath(base,'abc 123')),{kind:'edit',id:'abc 123'});
+  }
+});
+test('unrecognized paths and malformed identifiers are not CRUD routes',()=>{
+  for(const path of ['/usuarios/','/usuarios/editar/','/usuarios/editar/%','/usuarios/editar/a/b','/usuarios/editar/a%2Fb','/usuarios/nuevo/extra','/usuarios-malicioso'])
+    assert.deepEqual(crudRoute('/usuarios',path),{kind:'other'},path);
+});
+test('a field has one feedback message, and error replaces the hint',()=>{
+  assert.deepEqual(fieldFeedback('password','Error','Hint'),{id:'password-error',text:'Error',kind:'error'});
+  assert.deepEqual(fieldFeedback('password',undefined,'Hint'),{id:'password-hint',text:'Hint',kind:'hint'});
+  assert.equal(fieldFeedback('password','',''),undefined);
+});
