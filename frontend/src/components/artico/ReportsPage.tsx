@@ -140,7 +140,7 @@ export function ReportsPage({branch}:{branch:string}){
    </li>)}</ul>
    <div className="report-actions report-paging">
     <ArticoButton disabled={activePage<=1} onClick={()=>updatePage(activePage-1)}>{t('Anterior')}</ArticoButton>
-    <span role="status">{t('Página')} {formatNumber(activePage)} · {formatCount(rows.length,'registro en esta página','registros en esta página')}</span>
+    <span role="status">{t('Página')} {formatNumber(activePage)} · {formatCount(rows.length,'{count} registro en esta página','{count} registros en esta página')}</span>
     <ArticoButton disabled={!current.data?.hasMore} onClick={()=>updatePage(activePage+1)}>{t('Siguiente')}</ArticoButton>
    </div>
   </>:<p className="artico-panel artico-empty" role="status">{t('Sin registros para esta consulta.')}</p>}
