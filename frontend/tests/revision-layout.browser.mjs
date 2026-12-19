@@ -67,11 +67,16 @@ try{
    }
    for(const [width,height] of sizes){
     await page.setViewportSize({width,height});
-    const v=await page.evaluate(()=>new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(()=>r({
-     overflow:Math.max(document.documentElement.scrollWidth,document.body.scrollWidth),
-     client:document.documentElement.clientWidth,zoom:visualViewport?.scale??1,
-     title:document.querySelector('#artico-content h1')?.textContent
-    })))));
+    const v=await page.evaluate(()=>new Promise(resolve=>{
+     const measure=()=>resolve({
+      overflow:Math.max(document.documentElement.scrollWidth,document.body.scrollWidth),
+      client:document.documentElement.clientWidth,zoom:visualViewport?.scale??1,
+      title:document.querySelector('#artico-content h1')?.textContent
+     });
+     // Some headless engines throttle animation frames in background tabs.
+     const fallback=setTimeout(measure,150);
+     requestAnimationFrame(()=>requestAnimationFrame(()=>{clearTimeout(fallback);measure()}));
+    }));
     cases++;
     if(v.overflow>width||v.client!==width||v.zoom!==1||!v.title){findings.push({role,locale,path,width,height,...v});console.log('DEFECT',findings.at(-1))}
    }
@@ -84,6 +89,7 @@ try{
    await page.getByRole('button',{name:'Cerrar turno',exact:true}).click();
    await page.getByRole('heading',{name:'Sin turno abierto',exact:true}).waitFor();
   }
+  console.log(JSON.stringify({role,locale,cases}));
   await context.close();
  }
  console.log(JSON.stringify({engine,browser:browser.version(),cases,findings}));
