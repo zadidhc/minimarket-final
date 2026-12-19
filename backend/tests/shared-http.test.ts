@@ -89,12 +89,14 @@ describe('Políticas HTTP', () => {
 
   it('conserva 401 para anónimos, 403 para rutas protegidas y 404 para rutas inexistentes', async () => {
     const auth = await createTestAuth();
-    const authenticate = vi.spyOn(auth, 'authenticate');
+    const authenticate = vi.spyOn(auth, 'authenticateCurrent');
     const url = await serve(createApp(new MemoryCatalogRepository(), auth));
     expect((await fetch(url + '/api/products')).status).toBe(401);
     const login = await auth.login('vendedor', TEST_USER.password);
     const headers = { Authorization: 'Bearer ' + login.token };
     authenticate.mockClear();
+    expect((await fetch(url + '/api/health')).status).toBe(200);
+    expect(authenticate).not.toHaveBeenCalled();
     expect((await fetch(url + '/api/no-existe', { headers })).status).toBe(404);
     expect(authenticate).toHaveBeenCalledTimes(1);
     expect((await fetch(url + '/api/admin/branches', { headers })).status).toBe(403);

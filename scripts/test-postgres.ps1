@@ -34,7 +34,7 @@ try {
 
     # Se deriva la conexion del contenedor sin imprimir ni guardar la clave.
     # Se comprueba el nombre antes de reutilizarlo y nunca se consulta otra BD.
-    $command = ': ${DATABASE_URL:?}; case $IT_DB in minimarket_it_*) ;; *) exit 1 ;; esac; export DATABASE_URL=${DATABASE_URL%/*}/$IT_DB?schema=public; export RECEIPTS_IT_DATABASE_URL=$DATABASE_URL CUSTOMERS_IT_DATABASE_URL=$DATABASE_URL TRANSFERS_IT_DATABASE_URL=$DATABASE_URL SALES_IT_DATABASE_URL=$DATABASE_URL; npx tsx src/scripts-seed-dev.ts; unset DATABASE_URL; npm test -- --no-file-parallelism --reporter=verbose'
+    $command = ': ${DATABASE_URL:?}; case $IT_DB in minimarket_it_*) ;; *) exit 1 ;; esac; export DATABASE_URL=${DATABASE_URL%/*}/$IT_DB?schema=public; export RECEIPTS_IT_DATABASE_URL=$DATABASE_URL MINIMARKET_IT_DATABASE_URL=$DATABASE_URL CUSTOMERS_IT_DATABASE_URL=$DATABASE_URL TRANSFERS_IT_DATABASE_URL=$DATABASE_URL SALES_IT_DATABASE_URL=$DATABASE_URL; npx tsx src/scripts-seed-dev.ts; unset DATABASE_URL; npm test -- --no-file-parallelism --reporter=verbose'
     Invoke-Compose -Arguments @('exec','-T','-e',"IT_DB=$testDb",'-e',"DEV_SEED_PASSWORD=$itPassword",'backend','sh','-ec',$command)
 } finally {
     try {
