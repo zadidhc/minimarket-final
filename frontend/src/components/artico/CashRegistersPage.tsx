@@ -1,3 +1,4 @@
+import {apiFetch, useWriteSuspended} from '../../network/browserConnection';
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { authHeader, notifySessionExpired } from '../../auth/session';
 import { formatNumber, t, useLocale } from '../../i18n';
@@ -24,7 +25,7 @@ class RegisterApiError extends Error {
 }
 
 async function request<T>(suffix = '', options?: { method: 'POST' | 'PUT'; body: object }, signal?: AbortSignal): Promise<T> {
-  const response = await fetch('/api/admin/cash-registers' + suffix, {
+  const response = await apiFetch('/api/admin/cash-registers' + suffix, {
     headers: options ? { ...authHeader(), 'Content-Type': 'application/json' } : authHeader(),
     ...(options ? { method: options.method, body: JSON.stringify(options.body) } : {}),
     signal,
@@ -134,6 +135,7 @@ export function CashRegistersPage({ branchId = '', hasShellBranchFilter = false 
 function RegisterForm({ initial, branches, defaultBranch, onCancel, onSaved }: {
   initial: Register | null; branches: Branch[]; defaultBranch: string; onCancel: () => void; onSaved: (created: boolean) => void;
 }) {
+  const suspended=useWriteSuspended('/api/admin/cash-registers');
   const activeBranches = branches.filter(branch => branch.status === 'ACTIVA');
   const defaultActive = activeBranches.find(branch => branch.id === defaultBranch)?.id ?? (activeBranches.length === 1 ? activeBranches[0].id : '');
   const start: FormValues = initial ? {branchId:initial.branchId,code:initial.code,name:initial.name,status:initial.status}
@@ -158,7 +160,7 @@ function RegisterForm({ initial, branches, defaultBranch, onCancel, onSaved }: {
   };
   const focus = (field: string) => requestAnimationFrame(() => document.getElementById('register-'+field)?.focus());
   const save = async () => {
-    if (busy) return;
+    if (busy||suspended) return;
     setBusy(true);
     setProblem('');
     try {
@@ -178,7 +180,7 @@ function RegisterForm({ initial, branches, defaultBranch, onCancel, onSaved }: {
   };
   const submit = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
-    if (busy) return;
+    if (busy||suspended) return;
     const next: FieldErrors = {};
     if (!value.branchId) next.branchId = 'Selecciona una sucursal activa.';
     if (!/^[A-Za-z0-9_-]{1,30}$/.test(value.code.trim())) next.code = 'Usa de 1 a 30 letras, números, guiones o guiones bajos para el código de caja.';
@@ -217,17 +219,18 @@ function RegisterForm({ initial, branches, defaultBranch, onCancel, onSaved }: {
           </select>
         </FormField>
       </div>
-      <FormActions onCancel={cancel} busy={busy} submitLabel={initial ? 'Guardar cambios' : 'Registrar caja'}/>
+      <FormActions onCancel={cancel} busy={busy} submitDisabled={suspended} submitLabel={initial ? 'Guardar cambios' : 'Registrar caja'}/>
     </form>
     <OperationDialog operation="discard" open={confirm==='discard'} onCancel={()=>setConfirm(null)} onConfirm={onCancel}/>
     <ConfirmDialog open={confirm==='activate'||confirm==='deactivate'} title={confirm==='activate'?'¿Activar caja?':'¿Desactivar caja?'}
       confirmLabel={confirm==='activate'?'Activar':'Desactivar'} variant={confirm==='activate'?'default':'danger'} loading={busy}
       message={confirm==='activate'?'La caja vuelve a estar disponible para sus cajeros asignados.':'La caja ya no estará disponible para nuevos turnos. Se conservará su historial.'}
-      onCancel={()=>setConfirm(null)} onConfirm={()=>void save()}/>
+      confirmDisabled={suspended} onCancel={()=>setConfirm(null)} onConfirm={()=>void save()}/>
   </FormPage>;
 }
 
 function RegisterAssignments({ item, onBack, onChanged }: {item:Register;onBack:()=>void;onChanged:()=>void}) {
+  const suspended=useWriteSuspended('/api/admin/cash-registers');
   const [data, setData] = useState<Assignments | null>(null);
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
@@ -243,7 +246,7 @@ function RegisterAssignments({ item, onBack, onChanged }: {item:Register;onBack:
     return ()=>abort.abort();
   },[path,load]);
   const apply = async () => {
-    if (!planned || busy) return;
+    if (!planned||busy||suspended) return;
     setBusy(true);
     setError('');
     setNotice('');
@@ -275,7 +278,7 @@ function RegisterAssignments({ item, onBack, onChanged }: {item:Register;onBack:
           <div><strong>{cashier.name}</strong><span>{t(cashier.assigned?'Asignado':'Sin asignar')}{!cashier.eligible?' · '+t('No autorizado actualmente'):''}</span></div>
           <ArticoButton compact icon={cashier.assigned?'person_remove':'person_add'}
             aria-label={t(cashier.assigned?'Retirar asignación':'Asignar caja')+': '+cashier.name}
-            disabled={busy || data.register.openShift || (!cashier.assigned && (!cashier.eligible || data.register.status==='INACTIVA'))}
+            disabled={busy||suspended||data.register.openShift || (!cashier.assigned && (!cashier.eligible || data.register.status==='INACTIVA'))}
             onClick={()=>setPlanned(cashier)}>{t(cashier.assigned?'Retirar asignación':'Asignar caja')}</ArticoButton>
         </li>)}
       </ul> : <p>{t('No hay cajeros autorizados en esta sucursal.')}</p>)}
@@ -283,6 +286,6 @@ function RegisterAssignments({ item, onBack, onChanged }: {item:Register;onBack:
     <ConfirmDialog open={!!planned} title={planned?.assigned?'¿Retirar la asignación de caja?':'¿Asignar la caja?'} loading={busy}
       confirmLabel={planned?.assigned?'Retirar asignación':'Asignar caja'}
       message={planned ? <p>{planned.name} · {item.name}</p> : ''}
-      onCancel={()=>setPlanned(null)} onConfirm={()=>void apply()}/>
+      confirmDisabled={suspended} onCancel={()=>setPlanned(null)} onConfirm={()=>void apply()}/>
   </FormPage>;
 }

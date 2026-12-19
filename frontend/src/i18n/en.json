@@ -1108,5 +1108,6 @@
   "Si la consulta no permite confirmar el resultado, conserva el bloqueo y consulta a administración. No repitas el envío.": "If the check cannot confirm the outcome, leave the block in place and contact administration. Do not resend.",
   "Comprobando conexión…": "Checking connection…",
   "Comprobar conexión y resultado": "Check connection and outcome",
-  "Administración": "Administration"
+  "Administración": "Administration",
+  "El envío no está disponible. Revisa el estado de conexión y vuelve al formulario.": "Sending is unavailable. Check the connection status and return to the form."
 }

@@ -1,3 +1,4 @@
+import {apiFetch, useWriteSuspended} from '../../network/browserConnection';
 import {useEffect,useRef,useState,type FormEvent} from 'react';
 import {authHeader,notifySessionExpired} from '../../auth/session';
 import {formatNumber,t} from '../../i18n';
@@ -23,7 +24,7 @@ const genericError='No se pudieron consultar las categorías.';
 const errorText=(error:unknown)=>error instanceof Error?error.message:genericError;
 
 async function save(draft:Draft,id?:string):Promise<Category>{
-  const response=await fetch(id?API+'/'+encodeURIComponent(id):API,{
+  const response=await apiFetch(id?API+'/'+encodeURIComponent(id):API,{
     method:id?'PUT':'POST',headers:{...authHeader(),'Content-Type':'application/json'},body:JSON.stringify(draft),
   });
   if(response.status===401)notifySessionExpired();
@@ -128,6 +129,7 @@ function CategoryRecord({id,edit=false,notice,navigate,onSaved}:{
 }
 
 function CategoryForm({item,navigate,onSaved}:{item?:Category;navigate:Navigate;onSaved:(item:Category,edited:boolean)=>void}){
+  const suspended=useWriteSuspended(API);
   const [initial]=useState<Draft>(()=>({name:item?.name??'',description:item?.description??''}));
   const [draft,setDraft]=useState(initial);
   const [saving,setSaving]=useState(false);
@@ -144,7 +146,7 @@ function CategoryForm({item,navigate,onSaved}:{item?:Category;navigate:Navigate;
   const requestLeave=()=>dirty?setLeave(true):back();
   async function submit(event:FormEvent<HTMLFormElement>){
     event.preventDefault();
-    if(saving||!validation.check())return;
+    if(saving||suspended||!validation.check())return;
     setSaving(true);setError('');
     try{onSaved(await save({name,description},item?.id),Boolean(item))}
     catch(err){setError(errorText(err));setSaving(false)}
@@ -162,7 +164,7 @@ function CategoryForm({item,navigate,onSaved}:{item?:Category;navigate:Navigate;
         </FormField>
       </div>
       {item&&<p>{t('El prefijo de código no cambia al renombrar una categoría.')} <strong className="code-text">{item.codePrefix}</strong></p>}
-      <FormActions onCancel={requestLeave} submitLabel={item?'Guardar cambios':'Guardar categoría'} busy={saving}/>
+      <FormActions onCancel={requestLeave} submitLabel={item?'Guardar cambios':'Guardar categoría'} busy={saving} submitDisabled={suspended}/>
     </form>
     <OperationDialog operation="discard" open={leave} onCancel={()=>setLeave(false)} onConfirm={back}/>
   </FormPage>;
