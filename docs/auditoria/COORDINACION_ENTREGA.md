@@ -167,3 +167,8 @@ Trabajo local en `feat/cierre-brechas`. Las referencias `feat/operaciones-estabi
 - Referencia, detalle por captura y procedimientos de prueba: [Revisión final visual y funcional](REVISION_FINAL_VISUAL_FUNCIONAL.md).
 - Se conservaron la candidata anterior, el historial y el ZIP de evidencias preliminares. Las nuevas imágenes son comparaciones diagnósticas, no reemplazos del paquete académico.
 - Cierre de QA: 191 pruebas de backend en PostgreSQL 18.7 y 39 de frontend correctas. Barridos de reflujo: 240 vistas Chromium, 80 Firefox y 80 WebKit. Pendientes: cotejo Figma y validación nativa en Windows.
+
+## Cierre de brechas del cajero a partir de 64b1eda
+
+- Rama independiente: `feat/cajero-operativo`. Se mantuvieron las 32 tablas sin DDL, se conservaron las referencias previas y no se tocó el Word ni `main`.
+- Alcance funcional, diferencias respecto de Stitch, límites del ticket y cómo repetir pruebas: [Cajero operativo](CAJERO_OPERATIVO.md).
