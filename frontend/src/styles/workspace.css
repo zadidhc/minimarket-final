@@ -80,7 +80,7 @@ button:focus-visible,input:focus-visible,select:focus-visible,a:focus-visible,te
 /* Existing catalog and its dialogs retain all validation and handlers, only its skin changes. */
 .workspace-shell .container.main-content{width:100%;max-width:none;margin:0;padding:0}
 .workspace-shell .top h1,.workspace-shell .form-title h1{}
-.workspace-shell .eyebrow{color:#0369a1}.workspace-shell .subtitle,.workspace-shell .muted,.workspace-shell .result,.workspace-shell .field-hint,.workspace-shell .single-page{color:#64748b}
+.workspace-shell .eyebrow{color:#0369a1}.workspace-shell .subtitle,.workspace-shell .muted,.workspace-shell .field-hint,.workspace-shell .single-page{color:#64748b}.workspace-shell .result{color:var(--artico-muted,#475569)}
 .workspace-shell .filters,.workspace-shell .table-view,.workspace-shell .card,.workspace-shell .loading-state,.workspace-shell .empty,.workspace-shell .product-form fieldset{border-color:#cbd5e1;box-shadow:0 1px 2px #0f172a12;background:#fff}
 .workspace-shell .table-view th{background:#f8fafc;color:#334155}.workspace-shell .table-view td{border-color:#e2e8f0;color:#0f172a}.workspace-shell .table-view tbody tr:hover{background:#f8fafc}
 .workspace-shell .product-name,.workspace-shell .code-text,.workspace-shell .product-form legend,.workspace-shell .field>label,.workspace-shell .filter-group label{color:#0f172a}
