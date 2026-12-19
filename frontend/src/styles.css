@@ -126,12 +126,12 @@ legend{font-weight:800;font-size:.97rem;color:#203e2c;padding:0 9px;letter-spaci
 .table-view table { min-width: 720px; }
 .table-actions { gap: 9px; }
 .table-actions button { min-height: 42px; }
-.filter-group label, .field > label {; }
-.result, .subtitle {; }
-.product-name {; }
-.barcode-label, .field-hint, .field-feedback {; }
-th {; }
-td {; }
+.filter-group label, .field > label {}
+.result, .subtitle {}
+.product-name {}
+.barcode-label, .field-hint, .field-feedback {}
+th {}
+td {}
 .btn-edit, .btn-disable, .btn-reactivate { font-size: 0.87rem; }
 @media (min-width: 1024px) {
   .filters { grid-template-columns: minmax(280px, 2fr) minmax(180px, 1fr) minmax(165px, .85fr); }

@@ -10,7 +10,8 @@
     "test:i18n": "node --test tests/localization.test.mjs",
     "test:forms": "node --test tests/form-validation.test.mjs tests/dialog-templates.test.mjs tests/form-standard.test.mjs",
     "test:sale-selection": "node --test tests/sale-selection.test.mjs",
-    "test:quote": "npm run test:sale-selection"
+    "test:quote": "npm run test:sale-selection",
+    "test:browser": "node --test tests/language-picker.browser.mjs"
   },
   "dependencies": {
     "react": "^19.2.0",
@@ -21,6 +22,7 @@
     "@types/node": "^24.0.0",
     "@types/react": "^19.2.0",
     "@types/react-dom": "^19.2.0",
+    "playwright": "1.66.1",
     "tailwindcss": "4.3.5",
     "typescript": "^7.0.0",
     "vite": "^8.4.0"
