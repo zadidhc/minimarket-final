@@ -302,6 +302,7 @@ function EntryDetail({id,navigate,flash,clearFlash}:{id:string;navigate:(p:strin
   const [action,setAction]=useState<'confirm'|'cancel'|null>(null);const [busy,setBusy]=useState(false);
   const [notice,setNotice]=useState(flash);const [actionError,setActionError]=useState('');
   useEffect(()=>{setNotice(flash)},[flash]);
+  useEffect(()=>{if(suspended&&!busy)setAction(null)},[suspended,busy]);
   useEffect(()=>{let active=true;setError('');readApi<Detail>('/api/stock-receipts/'+id).then(d=>{if(active)setData(d)}).catch(e=>{if(active)setError(message(e))});return()=>{active=false}},[id,retry,revision]);
   async function run(){
     if(!action||suspended)return;setBusy(true);setActionError('');

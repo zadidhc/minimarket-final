@@ -49,7 +49,9 @@ export function SaleCheckout({sale,busy,needsReview,onReload,onEdit,onCancel,onC
  const [confirm,setConfirm]=useState(false),[message,setMessage]=useState(''),[attempted,setAttempted]=useState(false);
  const lastId=useRef(1),heading=useRef<HTMLHeadingElement>(null);
  useEffect(()=>heading.current?.focus(),[]);
- useEffect(()=>{if(needsReview&&!busy)document.getElementById('sale-reload-draft')?.focus()},[needsReview,busy]);
+ useEffect(()=>{
+  if(needsReview&&!busy){setConfirm(false);document.getElementById('sale-reload-draft')?.focus()}
+ },[needsReview,busy]);
  const patch=(id:number,fields:Partial<PaymentDraft>)=>{
   setMessage('');
   setPayments(rows=>rows.map(row=>row.id===id?{...row,...fields}:row));

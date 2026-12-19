@@ -54,7 +54,7 @@ const currency = (value: string | null) => value === null ? '—' : new Intl.Num
 
 export function CashShiftsPage({ navigate }: { navigate: (path: string) => void }) {
   useLocale();
-  const {revision}=useConnection();
+  const {revision,guards}=useConnection();
   const suspended=connection.isSuspended('/api/cash-shifts');
   const [state, setState] = useState<State | null>(null);
   const [registerId, setRegisterId] = useState('');
@@ -74,6 +74,14 @@ export function CashShiftsPage({ navigate }: { navigate: (path: string) => void 
   const last = state?.lastClosedShift;
   const amount = inputAmount(value);
   const difference = active && amount ? ((cents(amount) - cents(active.expectedCash)) / 100).toFixed(2) : null;
+
+  const guardActive=guards.some(guard=>guard.module==='cash-shifts');
+  const wasGuarded=useRef(guardActive);
+  useEffect(()=>{
+    if(suspended&&!saving)setReview(null);
+    if(wasGuarded.current&&!guardActive)setActionError('');
+    wasGuarded.current=guardActive;
+  },[suspended,saving,guardActive]);
 
   useEffect(() => {
     const controller = new AbortController();
