@@ -1,6 +1,9 @@
 import { createTransferRouter, transferErrorHandler } from './modules/transfers/infrastructure/transferRoutes.js';
 import { PrismaTransfers } from './modules/transfers/infrastructure/PrismaTransfers.js';
 import { TransferService } from './modules/transfers/application/TransferService.js';
+import { CustomerService } from './modules/customers/application/CustomerService.js';
+import { PrismaCustomerRepository } from './modules/customers/infrastructure/PrismaCustomerRepository.js';
+import { createCustomerRouter, customerErrorHandler } from './modules/customers/infrastructure/customerRoutes.js';
 import { createOrganizationRouter, organizationErrorHandler } from './modules/organization/infrastructure/organizationRoutes.js';
 import { PrismaOrganizationRepository } from './modules/organization/infrastructure/PrismaOrganizationRepository.js';
 import { createManagementRouter } from './modules/organization/infrastructure/managementRoutes.js';
@@ -62,9 +65,14 @@ export function createApp(repo?: CatalogRepository, auth?: AuthService, receipts
     if (!usesPrisma()) throw new HttpError(503, 'Las transferencias requieren PostgreSQL.');
     return new TransferService(new PrismaTransfers(getPrismaClient()));
   }));
+  app.use('/api', createCustomerRouter(() => {
+    if (!usesPrisma()) throw new HttpError(503, 'El registro de clientes requiere PostgreSQL.');
+    return new CustomerService(new PrismaCustomerRepository(getPrismaClient()));
+  }));
+  app.use(authErrorHandler);
   app.use(cashShiftErrorHandler);
   app.use(transferErrorHandler);
-  app.use(authErrorHandler);
+  app.use(customerErrorHandler);
   app.use(userAccountErrorHandler);
   app.use(stockReceiptErrorHandler);
   app.use(supplierErrorHandler);
