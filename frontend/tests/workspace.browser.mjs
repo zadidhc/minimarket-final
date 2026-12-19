@@ -7,17 +7,17 @@ const password=process.env.DEV_SEED_PASSWORD;
 const engine=process.env.MINIMARKET_BROWSER_ENGINE||'chromium';
 const engines={chromium,firefox,webkit};
 const paths={
-  admin:['/dashboard','/productos','/productos/nuevo','/usuarios','/roles','/sucursales','/negocio','/cajas','/reportes','/proveedores','/proveedores/nuevo','/transferencias','/clientes','/clientes/nuevo'],
-  almacenero:['/almacen','/inventario','/entradas','/precios','/proveedores','/proveedores/nuevo','/transferencias'],
+  admin:['/dashboard','/productos','/productos/nuevo','/usuarios','/usuarios/nuevo','/roles','/sucursales','/sucursales/nuevo','/negocio','/cajas','/reportes','/proveedores','/proveedores/nuevo','/transferencias','/clientes','/clientes/nuevo'],
+  almacenero:['/almacen','/inventario','/entradas','/entradas/nueva','/precios','/proveedores','/proveedores/nuevo','/transferencias'],
   cajero:['/ventas/nueva','/precios','/turnos-caja','/clientes','/clientes/nuevo'],
 };
 const extra=JSON.parse(process.env.MINIMARKET_EXTRA_TEST_ROUTES||'{}');
-const widths=[1440,768,390,320];
-const auditHeight=900;
+const viewports=[[1440,1000],[768,1024],[1024,768],[390,844],[320,844]];
 const axePath=process.env.MINIMARKET_AXE_PATH;
 const expectFocused=async target=>assert.equal(await target.evaluate(el=>el===document.activeElement),true);
 const layout=async page=>page.evaluate(()=>({
   viewport:document.documentElement.clientWidth,
+  scale:window.visualViewport?.scale??1,
   content:Math.max(document.documentElement.scrollWidth,document.body.scrollWidth),
   dialogs:[...document.querySelectorAll('[role="dialog"]')].filter(el=>el.getClientRects().length).length,
 }));
@@ -29,7 +29,7 @@ test('workspace routes expose a visible, keyboard-operated layout in ES/EN', {sk
   try{
     for(const [role,routes] of Object.entries(paths)){
       await t.test(role, async()=>{
-        const context=await browser.newContext({baseURL,viewport:{width:1440,height:auditHeight},deviceScaleFactor:2});
+        const context=await browser.newContext({baseURL,viewport:{width:1440,height:1000},deviceScaleFactor:2});
         const page=await context.newPage();
         try{
           await page.goto('/login');
@@ -46,7 +46,7 @@ test('workspace routes expose a visible, keyboard-operated layout in ES/EN', {sk
             await page.getByRole('option',{name:label,exact:false}).click();
             assert.equal(await page.locator('html').getAttribute('lang'),lang);
             for(const route of new Set(routes.concat(extra[role]||[]))){
-              await page.setViewportSize({width:1440,height:auditHeight});
+              await page.setViewportSize({width:1440,height:1000});
               await page.goto(route);
               await page.locator('#artico-content').waitFor();
               await page.waitForURL(u=>u.pathname===route);
@@ -70,10 +70,11 @@ test('workspace routes expose a visible, keyboard-operated layout in ES/EN', {sk
                 await select.selectOption(branch);
                 assert.ok((await refresh).ok(),'context selection must run the corresponding server query');
               }
-              for(const width of widths){
-                await page.setViewportSize({width,height:auditHeight});
+              for(const [width,height] of viewports){
+                await page.setViewportSize({width,height});
                 await page.evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve))));
-                const {viewport,content}=await layout(page);
+                const {viewport,content,scale}=await layout(page);
+                assert.equal(scale,1,role+' '+lang+' '+route+' initial viewport scale');
                 assert.equal(viewport,width,role+' '+lang+' '+route);
                 assert.equal(content,width,role+' '+lang+' '+route+' at '+width);
                 const unnamed=await page.locator('#artico-content').evaluate(el=>[...el.querySelectorAll('button')].filter(b=>b.getClientRects().length>0&&!(b.getAttribute('aria-label')||b.getAttribute('aria-labelledby')||b.textContent?.trim()||b.getAttribute('title'))).length);
@@ -93,7 +94,7 @@ test('workspace routes expose a visible, keyboard-operated layout in ES/EN', {sk
                 }
               }
             }
-            await page.setViewportSize({width:390,height:auditHeight});
+            await page.setViewportSize({width:390,height:844});
             const toggle=page.locator('.artico-bottom-nav button[aria-controls="artico-sidebar"]');
             await toggle.focus();await page.keyboard.press('Enter');
             const dialogue=page.getByRole('dialog').filter({has:page.locator('.artico-mobile-close')});
@@ -106,5 +107,42 @@ test('workspace routes expose a visible, keyboard-operated layout in ES/EN', {sk
         }finally{await context.close()}
       });
     }
+  }finally{await browser.close()}
+});
+
+test('mobile workspace keeps 44px key controls and moves focus to the selected page', {skip:!baseURL||!password}, async()=>{
+  const executablePath=engine==='chromium'?process.env.MINIMARKET_CHROMIUM_PATH:undefined;
+  const browser=await engines[engine].launch(executablePath?{executablePath,args:['--no-sandbox','--disable-dev-shm-usage']}:{});
+  try{
+    const page=await browser.newPage({baseURL,viewport:{width:320,height:844},deviceScaleFactor:2});
+    await page.goto('/login');
+    await page.locator('#login-username').fill('admin');
+    await page.locator('#login-password').fill(password);
+    await page.locator('form button[type=submit]').click();
+    await page.locator('#artico-content').waitFor();
+    for(const control of [page.locator('.artico-mobile-home'),page.locator('.artico-mobile-profile')]){
+      const box=await control.boundingBox();
+      assert.ok(box&&box.width>=44&&box.height>=44);
+    }
+    const toggle=page.locator('.artico-bottom-nav button[aria-controls=artico-sidebar]');
+    await toggle.focus();
+    await page.keyboard.press('Enter');
+    const menu=page.locator('#artico-sidebar[role=dialog]');
+    const target=menu.getByRole('button',{name:'Proveedores',exact:true});
+    await target.focus();
+    await page.keyboard.press('Enter');
+    await page.waitForURL(u=>u.pathname==='/proveedores');
+    await menu.waitFor({state:'hidden'});
+    await page.evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve))));
+    assert.equal(await page.evaluate(()=>Boolean(document.activeElement?.closest('#artico-content'))),true,'navigating must focus the new content, not the stale menu trigger');
+    await page.goto('/productos/nuevo');
+    const help=page.getByRole('button',{name:'Información: Categoría',exact:true});
+    const box=await help.boundingBox();
+    assert.ok(box&&box.width>=44&&box.height>=44,'mobile contextual help must meet tactile design goal');
+    await help.focus();
+    await page.keyboard.press('Enter');
+    await page.getByRole('region',{name:'Categoría',exact:true}).waitFor();
+    await page.keyboard.press('Escape');
+    await expectFocused(help);
   }finally{await browser.close()}
 });
