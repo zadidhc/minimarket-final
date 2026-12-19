@@ -1,0 +1,4 @@
+.supplier-page .supplier-actions{display:flex;justify-content:flex-end;flex-wrap:wrap;gap:8px}
+.supplier-page .artico-table td[data-column=email],.supplier-page .artico-table td[data-column=legalName],
+.supplier-page .artico-table td[data-column=representativeName],.standard-form-surface:has(#supplier-name) dd{overflow-wrap:anywhere}
+@media(max-width:820px){.supplier-page .supplier-actions{justify-content:flex-start}}
