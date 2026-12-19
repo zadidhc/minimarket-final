@@ -15,10 +15,14 @@ import { errorHandler, notFoundHandler } from './shared/http/error-handler.js';
 import { stockReceiptService } from './config/procurementContainer.js';
 import type { StockReceiptService } from './modules/procurement/application/use-cases/StockReceiptService.js';
 import { createStockReceiptRouter, stockReceiptErrorHandler } from './modules/procurement/infrastructure/http/stockReceiptRoutes.js';
+import { userAccountService } from './config/usersContainer.js';
+import type { UserAccountService } from './modules/users/application/use-cases/UserAccountService.js';
+import { createUserAccountRouter, userAccountErrorHandler } from './modules/users/infrastructure/http/userAccountRoutes.js';
 
-export function createApp(repo?: CatalogRepository, auth?: AuthService, receipts?: StockReceiptService): Express {
+export function createApp(repo?: CatalogRepository, auth?: AuthService, receipts?: StockReceiptService, users?: UserAccountService): Express {
   const app = express();
   app.disable('x-powered-by');
+  app.use('/api/admin/users', express.json({ limit: '1mb', strict: false }));
   app.use(express.json({ limit: '1mb' }));
 
   app.get('/health', (_req, res) => {
@@ -39,7 +43,9 @@ export function createApp(repo?: CatalogRepository, auth?: AuthService, receipts
   }));
   // Recepción de mercadería (CU-04): listado, registro, detalle, confirmación y anulación.
   app.use('/api', requireAuth(authSvc), createStockReceiptRouter(() => receipts ?? stockReceiptService()));
+  app.use('/api', requireAuth(authSvc), createUserAccountRouter(() => users ?? userAccountService()));
   app.use(authErrorHandler);
+  app.use(userAccountErrorHandler);
   app.use(stockReceiptErrorHandler);
   app.use(catalogErrorHandler);
   app.use(notFoundHandler);
