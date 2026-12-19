@@ -43,7 +43,8 @@
 .entry-icon-btn.primary:hover{background:#0ea5e9}
 .entry-icon-btn.ghost{border-color:transparent;background:transparent}
 .entry-icon-btn:focus-visible{outline:3px solid #0369a1;outline-offset:2px}
-.entry-flat{border:0;border-radius:0;border-top:1px solid #e2e8f0}
+.entry-flat{position:relative;border:0;border-radius:0;border-top:1px solid #e2e8f0}
+.entry-flat:focus-visible{outline:3px solid #0369a1;outline-offset:-3px}
 .entry-up{color:#15803d}
 
 /* Paso 1 */

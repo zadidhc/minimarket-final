@@ -8,6 +8,7 @@ import {ArticoButton,StatusBadge, SearchField, ResponsiveFilters } from './Contr
 import {Symbol} from './ArticoShell';
 import {OperationDialog} from '../ui/OperationDialog';
 import {Title,readApi} from './Management';
+import {EntryScrollTable} from './EntryScrollTable';
 import './receiving.css';
 
 /* Entradas de mercadería (CU-04 · almacenero), según los prototipos de las Figuras 43 a 46:
@@ -60,6 +61,10 @@ export function ReceivingPage({path,navigate,branchName}:{path:string;navigate:(
   const id=/^\/entradas\/(\d+)$/.exec(path)?.[1];
   if(id)return <EntryDetail id={id} navigate={go} flash={flash} clearFlash={()=>setFlash('')}/>;
   return <EntryList navigate={go} flash={flash} clearFlash={()=>setFlash('')}/>;
+}
+
+function ChangeArrow(){
+  return <>{' '}<span aria-hidden="true">→</span><span className="sr-only">{t("pasa a")}</span>{' '}</>;
 }
 
 function Notice({text,onClose}:{text:string;onClose:()=>void}){
@@ -310,15 +315,15 @@ function EntryDetail({id,navigate,flash,clearFlash}:{id:string;navigate:(p:strin
     <SummaryCard items={[{label:'Proveedor',value:data.supplierName},{label:'Sucursal destino',value:data.branchName},{label:'Documento',value:docText(data)},{label:'Total de entrada',value:money(data.total),big:true}]}/>
     <section className="artico-panel entry-section" aria-labelledby="entry-impact">
       <div className="entry-section-head"><h2 id="entry-impact">{t("Resumen de productos e impacto en costo promedio")}</h2><p>{t("Al confirmar, el stock aumentará y el costo unitario promedio se recalculará de forma ponderada.")}</p></div>
-      <div className="artico-table entry-table entry-flat"><table>
+      <EntryScrollTable labelledBy="entry-impact"><table>
         <thead><tr><th scope="col">{t("Producto")}</th><th scope="col">{t("Lote / vencimiento")}</th><th scope="col" className="entry-num">{t("Cant. ingreso")}</th><th scope="col" className="entry-num">{t("Costo ingreso")}</th><th scope="col" className="entry-num">{t("Stock resultante")}</th><th scope="col" className="entry-num">{t("Nuevo costo prom.")}</th></tr></thead>
         <tbody>{data.items.map(i=><tr key={i.id}>
           <td><ProductCell name={i.productName} code={i.productCode}/></td><td><BatchCell code={i.batchCode} expirationDate={i.expirationDate}/></td>
           <td className="entry-num entry-mono"><strong>+{qty(i.quantity,i.unitOfMeasure)}</strong></td><td className="entry-num entry-mono">{cost(i.unitCost)}</td>
-          <td className="entry-num entry-mono entry-up">{i.impact?<>{formatNumber(i.impact.stockBefore)} <span aria-label={t("pasa a")}>→</span> <strong>{qty(i.impact.stockAfter,i.unitOfMeasure)}</strong></>:'—'}</td>
-          <td className="entry-num entry-mono">{i.impact?<>{cost(i.impact.costBefore)} <span aria-label={t("pasa a")}>→</span> <strong>{cost(i.impact.costAfter)}</strong></>:'—'}</td>
+          <td className="entry-num entry-mono entry-up">{i.impact?<>{formatNumber(i.impact.stockBefore)}<ChangeArrow/><strong>{qty(i.impact.stockAfter,i.unitOfMeasure)}</strong></>:'—'}</td>
+          <td className="entry-num entry-mono">{i.impact?<>{cost(i.impact.costBefore)}<ChangeArrow/><strong>{cost(i.impact.costAfter)}</strong></>:'—'}</td>
         </tr>)}</tbody>
-      </table></div>
+      </table></EntryScrollTable>
       <footer className="entry-footer">
         <FormActions className="entry-buttons"><ArticoButton icon="arrow_back" onClick={()=>navigate(ENTRIES_PATH+'/'+data.id+'/editar')} disabled={busy}>{t("Volver a editar")}</ArticoButton><button type="button" className="artico-text-button entry-danger-link" onClick={()=>setAction('cancel')} disabled={busy}><Symbol name="block"/>{t("Anular entrada")}</button></FormActions>
         <FormActions className="entry-buttons">
@@ -339,17 +344,17 @@ function EntryDetail({id,navigate,flash,clearFlash}:{id:string;navigate:(p:strin
     <SummaryCard items={[{label:'Proveedor',value:data.supplierName},{label:'Sucursal destino',value:data.branchName},{label:'Documento / Fecha',value:<>{docText(data)}<small className="entry-mono">{stamp(data.confirmedAt??data.receivedAt)}</small></>},{label:received?'Total ingresado':'Total anulado',value:money(data.total),big:true}]}/>
     <section className="artico-panel entry-section" aria-labelledby="entry-items">
       <div className="entry-section-head"><h2 id="entry-items">{t("Productos recibidos y lotes")}</h2></div>
-      <div className="artico-table entry-table entry-flat"><table>
+      <EntryScrollTable labelledBy="entry-items"><table>
         <thead><tr><th scope="col">{t("Producto")}</th><th scope="col">{t("Lote / vencimiento")}</th><th scope="col" className="entry-num">{t("Cantidad")}</th><th scope="col" className="entry-num">{t("Costo unit.")}</th><th scope="col" className="entry-num">{t("Subtotal")}</th></tr></thead>
         <tbody>{data.items.map(i=><tr key={i.id}><td><ProductCell name={i.productName} code={i.productCode}/></td><td><BatchCell code={i.batchCode} expirationDate={i.expirationDate}/></td><td className="entry-num entry-mono">{qty(i.quantity,i.unitOfMeasure)}</td><td className="entry-num entry-mono">{cost(i.unitCost)}</td><td className="entry-num entry-mono"><strong>{money(i.subtotal)}</strong></td></tr>)}</tbody>
-      </table></div>
+      </table></EntryScrollTable>
     </section>
     {received&&<section className="artico-panel entry-section" aria-labelledby="entry-moves">
       <div className="entry-section-head"><h2 id="entry-moves">{t("Movimientos de inventario generados")}</h2><p>{t("Registrado por")} {data.userName} · {stamp(data.confirmedAt??data.receivedAt)}</p></div>
-      <div className="artico-table entry-table entry-flat"><table>
+      <EntryScrollTable labelledBy="entry-moves"><table>
         <thead><tr><th scope="col">{t("Movimiento")}</th><th scope="col">{t("Producto")}</th><th scope="col" className="entry-num">{t("Stock anterior → nuevo")}</th><th scope="col" className="entry-num">{t("Costo prom. resultante")}</th></tr></thead>
-        <tbody>{(data.movements??[]).map(m=><tr key={m.productCode}><td><span className="entry-move-chip">{t("Entrada por compra")}</span></td><td>{m.productName}</td><td className="entry-num entry-mono">{formatNumber(m.stockBefore)} → {formatNumber(m.stockAfter)} {t("un.")}</td><td className="entry-num entry-mono">{cost(m.costAfter)}</td></tr>)}</tbody>
-      </table></div>
+        <tbody>{(data.movements??[]).map(m=><tr key={m.productCode}><td><span className="entry-move-chip">{t("Entrada por compra")}</span></td><td>{m.productName}</td><td className="entry-num entry-mono">{formatNumber(m.stockBefore)}<ChangeArrow/>{formatNumber(m.stockAfter)} {t("un.")}</td><td className="entry-num entry-mono">{cost(m.costAfter)}</td></tr>)}</tbody>
+      </table></EntryScrollTable>
     </section>}
   </div>;
 }
