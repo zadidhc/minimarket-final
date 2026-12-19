@@ -88,9 +88,12 @@ try{
  assert.deepEqual(snapshot,{stock:'36.000',payments:8,receipts:8,outbound:8,inbound:6});
  const reads=await Promise.all([...cashiers,...receipts,...readers].map(a=>request('/api/products?page=1&pageSize=10',{token:a.token})));
  assert(reads.every(x=>x.status===200));
- const reports=await Promise.all(readers.map(a=>request('/api/admin/overview',{token:a.token})));
- assert(reports.every(x=>x.status===200));
- console.log(JSON.stringify({scope:'una ráfaga local de mezcla; no es carga de producción ni campaña estadística',
+ const reportsWave=await Promise.all([
+   ...readers.map(a=>request('/api/admin/reports?type=sales&lang=es',{token:a.token})),
+   ...[...cashiers,...receipts].map(a=>request('/api/products?page=1&pageSize=10',{token:a.token})),
+ ]);
+ assert(reportsWave.every(x=>x.status===200));
+ console.log(JSON.stringify({scope:'ráfagas locales de mezcla; no es carga de producción ni campaña estadística',
    distinctAccounts:20,sales:metrics(results.slice(0,8)),procurement:metrics(results.slice(8,14)),inventory:metrics(results.slice(14)),
-   catalog:metrics(reads),overview:metrics(reports),ledger:snapshot},null,2));
+   catalog:metrics(reads),reportSales:metrics(reportsWave.slice(0,6)),reportBackgroundCatalog:metrics(reportsWave.slice(6)),ledger:snapshot},null,2));
 }finally{await db.end();}

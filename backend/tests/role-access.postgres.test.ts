@@ -1,4 +1,4 @@
-import { randomInt } from 'node:crypto';
+import { randomInt,randomUUID } from 'node:crypto';
 import { afterAll,beforeAll,describe,expect,it } from 'vitest';
 import {PrismaRoleAccess} from '../src/modules/roles/infrastructure/PrismaRoleAccess.js';
 import {disconnectPrismaClient,getPrismaClient} from '../src/shared/infrastructure/prisma/prismaClient.js';
@@ -39,6 +39,30 @@ describe.skipIf(!url)('PostgreSQL: permisos y descripciones de los perfiles',()=
    await expect(access.save(admin,BigInt(original.id),{description:'No se guarda',grants:original.grants,revision:original.revision}))
     .rejects.toMatchObject({code:'ROLE_ACCESS_MULTIBUSINESS'});
   }finally{await db.businesses.delete({where:{id:other.id}});}
+ });
+ it('una descripción conserva sesiones, pero un cambio de concesiones las revoca antes de restaurar',async()=>{
+  const warehouse=(await access.view(admin)).roles.find(x=>x.name==='ALMACENERO')!;
+  const actor=await db.users.findFirstOrThrow({where:{role_id:BigInt(warehouse.id)},select:{id:true}});
+  const id=randomUUID(), other=randomUUID();
+  for(const [session,user] of [[id,actor.id],[other,BigInt(cashier.id)]] as const){
+   await db.$executeRaw`INSERT INTO public.auth_sessions(session_id,user_id,last_seen_at,expires_at)
+     VALUES(${session}::uuid,${user},now(),now()+interval '2 hours')`;
+  }
+  const sessions=async(session:string)=>(await db.$queryRaw<{n:number}[]>`SELECT count(*)::int AS n FROM public.auth_sessions WHERE session_id=${session}::uuid`)[0]!.n;
+  const live=async()=> (await access.view(admin)).roles.find(x=>x.id===warehouse.id)!;
+  try{
+   await access.save(admin,BigInt(warehouse.id),{description:'Nuevo detalle QA',grants:warehouse.grants,revision:warehouse.revision});
+   expect(await sessions(id)).toBe(1);
+   const current=await live();
+   await access.save(admin,BigInt(warehouse.id),{description:current.description,grants:current.grants.filter(x=>x!=='catalog:categories:write'),revision:current.revision});
+   expect(await sessions(id)).toBe(0);
+   expect(await sessions(other)).toBe(1);
+  }finally{
+   const current=await live();
+   await access.save(admin,BigInt(warehouse.id),{description:warehouse.description,grants:warehouse.grants,revision:current.revision});
+   await db.$executeRaw`DELETE FROM public.auth_sessions WHERE session_id=${other}::uuid`;
+  }
+  expect(await sessions(id)).toBe(0);
  });
  it('rechaza retirar permisos necesarios para cerrar un turno abierto',async()=>{
   const p=(await access.view(admin)).roles.find(x=>x.name==='CAJERO')!;

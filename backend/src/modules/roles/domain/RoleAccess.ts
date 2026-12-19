@@ -13,8 +13,8 @@ export type RoleAccessPatch = { description: string | null; grants: string[]; re
 // Scope ceilings match seeded capabilities AND the gates in the implemented routes.
 // An administrator cannot create an unknown capability or grant an operative role administration.
 const ceilings: Record<string, readonly string[]> = {
-  ADMINISTRADOR: ['catalog:read', 'catalog:write', 'organization:manage', 'users:manage', 'dashboard:view', 'inventory:read', 'inventory:write', 'procurement:manage', 'sales:manage'],
-  ALMACENERO: ['catalog:read', 'inventory:read', 'inventory:write', 'procurement:manage'],
+  ADMINISTRADOR: ['catalog:read', 'catalog:write', 'catalog:categories:write', 'organization:manage', 'users:manage', 'dashboard:view', 'inventory:read', 'inventory:write', 'procurement:manage', 'sales:manage'],
+  ALMACENERO: ['catalog:read', 'catalog:categories:write', 'inventory:read', 'inventory:write', 'procurement:manage'],
   CAJERO: ['catalog:read', 'sales:manage', 'cash:manage'],
 };
 const protectedByRole: Record<string, readonly string[]> = {
@@ -64,7 +64,7 @@ export function validateRoleAccessChange(current: RoleProfile, input: RoleAccess
   const editable = new Set(current.editableGrants);
   const delta = [...new Set([...before, ...next])].filter(name => before.has(name) !== next.has(name));
   if (delta.some(name => !editable.has(name))) throw new RoleAccessError(400, 'ROLE_ACCESS_PROTECTED_GRANT');
-  for (const [write, read] of [['inventory:write','inventory:read'],['catalog:write','catalog:read']] as const) {
+  for (const [write, read] of [['inventory:write','inventory:read'],['catalog:write','catalog:read'],['catalog:categories:write','catalog:read']] as const) {
     if ((delta.includes(write) || delta.includes(read)) && next.has(write) && !next.has(read)) {
       throw new RoleAccessError(409, 'ROLE_ACCESS_READ_REQUIRED');
     }

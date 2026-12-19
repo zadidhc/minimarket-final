@@ -62,6 +62,7 @@ const errors = {
 type ErrorKind=keyof typeof errors;
 const permissionLabels: Record<string,[string,string]> = {
  'catalog:read':['Consultar catálogo','View catalog'], 'catalog:write':['Administrar catálogo','Manage catalog'],
+  'catalog:categories:write':['Gestionar categorías','Manage categories'],
  'organization:manage':['Administrar negocio y sucursales','Manage business and branches'], 'users:manage':['Administrar usuarios y accesos','Manage users and access'],
  'dashboard:view':['Consultar panel y reportes','View dashboard and reports'], 'inventory:read':['Consultar inventario y transferencias','View inventory and transfers'],
  'inventory:write':['Operar transferencias','Operate stock transfers'], 'procurement:manage':['Gestionar proveedores y recepciones','Manage suppliers and receipts'],
