@@ -5,13 +5,13 @@
 
 BEGIN;
 
-INSERT INTO public.categories (name, description)
+INSERT INTO public.categories (name, description, code_prefix)
 VALUES
-    ('Bebidas', 'Aguas, gaseosas, jugos y bebidas listas para consumir'),
-    ('Lácteos', 'Leches, yogures, quesos y derivados refrigerados'),
-    ('Abarrotes', 'Granos, aceites, pastas, conservas y productos secos de despensa'),
-    ('Snacks y Dulces', 'Galletas, chocolates, botanas y confitería'),
-    ('Limpieza y Hogar', 'Detergentes, desinfectantes y artículos básicos del hogar')
+    ('Bebidas', 'Aguas, gaseosas, jugos y bebidas listas para consumir', 'BEB'),
+    ('Lácteos', 'Leches, yogures, quesos y derivados refrigerados', 'LAC'),
+    ('Abarrotes', 'Granos, aceites, pastas, conservas y productos secos de despensa', 'ABA'),
+    ('Snacks y Dulces', 'Galletas, chocolates, botanas y confitería', 'SNK'),
+    ('Limpieza y Hogar', 'Detergentes, desinfectantes y artículos básicos del hogar', 'LIM')
 ON CONFLICT (name) DO NOTHING;
 
 INSERT INTO public.products (

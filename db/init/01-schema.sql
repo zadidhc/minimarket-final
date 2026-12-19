@@ -362,7 +362,9 @@ ALTER TABLE public.cash_shifts ALTER COLUMN id ADD GENERATED ALWAYS AS IDENTITY 
 CREATE TABLE public.categories (
     id bigint NOT NULL,
     name character varying(100) NOT NULL,
-    description text
+    description text,
+    code_prefix character varying(3) NOT NULL,
+    CONSTRAINT categories_code_prefix_format CHECK (code_prefix COLLATE "C" ~ '^[A-Z]{3}$')
 );
 
 

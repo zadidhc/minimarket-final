@@ -5,12 +5,12 @@ import {
   formatProductCode,
   isValidPositiveId,
   resolveCategoryCodePrefix,
-  type Category,
   type ProductInput,
   type ProductOutput,
   type ProductStatus,
   type VatType,
 } from '../../domain/Product.js';
+import { categoryNameKey, type Category, type CategoryInput } from '../../domain/Category.js';
 import type { CatalogRepository, ProductFilters } from '../../application/ports/CatalogRepository.js';
 
 type ProductWithCategory = Prisma.productsGetPayload<{
@@ -80,9 +80,52 @@ export class PrismaCatalogRepository implements CatalogRepository {
     throw error;
   }
 
+  private mapCategory(row: { id: bigint; name: string; description: string | null; code_prefix: string }): Category {
+    return { id: String(row.id), name: row.name, description: row.description, codePrefix: row.code_prefix };
+  }
+
   async categories(): Promise<Category[]> {
     const rows = await this.db.categories.findMany({ orderBy: { name: 'asc' } });
-    return rows.map((c) => ({ id: String(c.id), name: c.name }));
+    return rows.map((row) => this.mapCategory(row));
+  }
+
+  async getCategory(id: string): Promise<Category | null> {
+    const row = await this.db.categories.findUnique({ where: { id: BigInt(id) } });
+    return row ? this.mapCategory(row) : null;
+  }
+
+  async createCategory(input: CategoryInput): Promise<Category> {
+    return this.saveCategory(input);
+  }
+
+  async updateCategory(id: string, input: CategoryInput): Promise<Category> {
+    return this.saveCategory(input, BigInt(id));
+  }
+
+  private async saveCategory(input: CategoryInput, id?: bigint): Promise<Category> {
+    try {
+      const row = await this.db.$transaction(async (tx) => {
+        // Serialize category writes: the existing UNIQUE constraint compares exact names only.
+        await tx.$queryRaw`SELECT pg_advisory_xact_lock(hashtext('catalog-category-names'))::text AS locked`;
+        const otherNames = await tx.categories.findMany({
+          ...(id === undefined ? {} : { where: { id: { not: id } } }),
+          select: { name: true },
+        });
+        const key = categoryNameKey(input.name);
+        if (otherNames.some(({ name }) => categoryNameKey(name) === key)) {
+          throw new DomainError('Ya existe una categoría con ese nombre.', 409);
+        }
+        return id === undefined
+          ? tx.categories.create({ data: { ...input, code_prefix: resolveCategoryCodePrefix(input.name) } })
+          : tx.categories.update({ where: { id }, data: input });
+      });
+      return this.mapCategory(row);
+    } catch (error) {
+      const code = typeof error === 'object' && error !== null && 'code' in error ? error.code : undefined;
+      if (code === 'P2002') throw new DomainError('Ya existe una categoría con ese nombre.', 409);
+      if (code === 'P2025') throw new DomainError('Categoría no encontrada.', 404);
+      throw error;
+    }
   }
 
   async list(filters: ProductFilters): Promise<{ items: ProductOutput[]; total: number }> {
@@ -140,7 +183,7 @@ export class PrismaCatalogRepository implements CatalogRepository {
           throw new DomainError('Categoría no encontrada.', 404);
         }
 
-        const prefix = resolveCategoryCodePrefix(category.name);
+        const prefix = category.code_prefix;
         // Bloqueo transaccional por prefijo para evitar correlativos duplicados bajo concurrencia.
         await tx.$queryRaw`SELECT pg_advisory_xact_lock(hashtext(${`catalog-${prefix}`}))::text AS locked`;
 

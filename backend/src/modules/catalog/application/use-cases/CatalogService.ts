@@ -1,3 +1,4 @@
+import { validateCategory, validateCategoryId } from '../../domain/Category.js';
 import {
   DomainError,
   isValidPositiveId,
@@ -20,6 +21,20 @@ export class CatalogService {
 
   categories() {
     return this.repo.categories();
+  }
+
+  async getCategory(id: string) {
+    const category = await this.repo.getCategory(validateCategoryId(id));
+    if (!category) throw new DomainError('Categoría no encontrada.', 404);
+    return category;
+  }
+
+  async createCategory(input: unknown) {
+    return this.repo.createCategory(validateCategory(input));
+  }
+
+  async updateCategory(id: string, input: unknown) {
+    return this.repo.updateCategory(validateCategoryId(id), validateCategory(input));
   }
 
   async get(id: string) {

@@ -2,14 +2,14 @@ import {
   DomainError,
   formatProductCode,
   resolveCategoryCodePrefix,
-  type Category,
   type ProductInput,
   type ProductOutput,
   type ProductStatus,
 } from '../../domain/Product.js';
+import { categoryNameKey, type Category, type CategoryInput } from '../../domain/Category.js';
 import type { CatalogRepository, ProductFilters } from '../../application/ports/CatalogRepository.js';
 
-const DEFAULT_CATEGORIES: Category[] = [
+const DEFAULT_CATEGORIES = [
   { id: '1', name: 'Bebidas' },
   { id: '2', name: 'Lácteos' },
   { id: '3', name: 'Abarrotes' },
@@ -21,9 +21,43 @@ export class MemoryCatalogRepository implements CatalogRepository {
   private readonly items: ProductOutput[] = [];
   private readonly lockedExpirationProductIds = new Set<string>();
   private lastId = 0;
+  private lastCategoryId = DEFAULT_CATEGORIES.length;
+  private readonly categoryItems: Category[] = DEFAULT_CATEGORIES.map((category) => ({
+    ...category, description: null, codePrefix: resolveCategoryCodePrefix(category.name),
+  }));
 
   async categories(): Promise<Category[]> {
-    return DEFAULT_CATEGORIES;
+    return this.categoryItems.toSorted((a, b) => a.name.localeCompare(b.name)).map((row) => ({...row}));
+  }
+
+  async getCategory(id: string): Promise<Category | null> {
+    const category = this.categoryItems.find((c) => c.id === id);
+    return category ? {...category} : null;
+  }
+
+  private ensureCategoryNameAvailable(name: string, id?: string) {
+    const key = categoryNameKey(name);
+    if (this.categoryItems.some((c) => c.id !== id && categoryNameKey(c.name) === key)) {
+      throw new DomainError('Ya existe una categoría con ese nombre.', 409);
+    }
+  }
+
+  async createCategory(input: CategoryInput): Promise<Category> {
+    this.ensureCategoryNameAvailable(input.name);
+    const category = { ...input, id: String(++this.lastCategoryId), codePrefix: resolveCategoryCodePrefix(input.name) };
+    this.categoryItems.push(category);
+    return {...category};
+  }
+
+  async updateCategory(id: string, input: CategoryInput): Promise<Category> {
+    const category = this.categoryItems.find((c) => c.id === id);
+    if (!category) throw new DomainError('Categoría no encontrada.', 404);
+    this.ensureCategoryNameAvailable(input.name, id);
+    Object.assign(category, input);
+    for (const product of this.items) {
+      if (product.categoryId === id) product.categoryName = category.name;
+    }
+    return {...category};
   }
 
   /**
@@ -55,7 +89,7 @@ export class MemoryCatalogRepository implements CatalogRepository {
   }
 
   async create(input: ProductInput): Promise<ProductOutput> {
-    const cat = DEFAULT_CATEGORIES.find((c) => c.id === input.categoryId);
+    const cat = this.categoryItems.find((c) => c.id === input.categoryId);
     if (!cat) {
       throw new DomainError('Categoría no encontrada.', 404);
     }
@@ -64,7 +98,7 @@ export class MemoryCatalogRepository implements CatalogRepository {
       throw new DomainError('El código de barras ya existe.', 409);
     }
 
-    const prefix = resolveCategoryCodePrefix(cat.name);
+    const prefix = cat.codePrefix;
     const max = Math.max(
       0,
       ...this.items
@@ -90,7 +124,7 @@ export class MemoryCatalogRepository implements CatalogRepository {
       throw new DomainError('Producto no encontrado.', 404);
     }
 
-    const cat = DEFAULT_CATEGORIES.find((c) => c.id === input.categoryId);
+    const cat = this.categoryItems.find((c) => c.id === input.categoryId);
     if (!cat) {
       throw new DomainError('Categoría no encontrada.', 404);
     }

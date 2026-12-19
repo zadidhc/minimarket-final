@@ -104,6 +104,7 @@ model categories {
   id                  BigInt                @id @default(autoincrement())
   name                String                @unique @db.VarChar(100)
   description         String?
+  code_prefix         String                @db.VarChar(3)
   products            products[]
   supplier_categories supplier_categories[]
 }
