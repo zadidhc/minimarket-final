@@ -972,5 +972,7 @@
   "La identificación de clientes requiere una instalación con un solo negocio.": "Customer identification requires a single-business installation.",
   "No hay una serie activa con un correlativo disponible.": "There is no active receipt series with an available number.",
   "Las ventas requieren PostgreSQL.": "Sales require PostgreSQL.",
-  "Transferencias": "Transfers"
+  "Transferencias": "Transfers",
+  "Efectivo": "Cash",
+  "Tarjeta": "Card"
 }

@@ -30,3 +30,8 @@
 .sale-checkout-history summary:focus-visible{outline:2px solid #0369a1;outline-offset:3px}
 .sale-checkout-history ul{list-style:none;padding:0}
 .sale-checkout-history li{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin-block:8px}
+
+/* The closed-shift prompt has real actions; allow them to wrap rather than widening the page. */
+.sale-page .sale-checkout-note{min-inline-size:0;flex-wrap:wrap}
+.sale-page .sale-checkout-note>span{flex:1 1 12rem;min-inline-size:0;overflow-wrap:anywhere}
+.sale-page .sale-checkout-note>.artico-btn{max-inline-size:100%;white-space:normal}
