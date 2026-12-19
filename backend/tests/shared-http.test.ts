@@ -97,7 +97,9 @@ describe('Políticas HTTP', () => {
     authenticate.mockClear();
     expect((await fetch(url + '/api/health')).status).toBe(200);
     expect(authenticate).not.toHaveBeenCalled();
-    expect((await fetch(url + '/api/no-existe', { headers })).status).toBe(404);
+    const missing = await fetch(url + '/api/no-existe?dato=solo-prueba', { headers });
+    expect(missing.status).toBe(404);
+    expect(await missing.json()).toEqual({ error: 'Ruta no encontrada.' });
     expect(authenticate).toHaveBeenCalledTimes(1);
     expect((await fetch(url + '/api/admin/branches', { headers })).status).toBe(403);
     expect((await fetch(url + '/api/stock-receipts', { headers })).status).toBe(403);
@@ -121,16 +123,44 @@ describe('Políticas HTTP', () => {
     const app = express();
     app.get('/auth', async () => { throw new AuthError('Sesión inválida', 401); });
     app.get('/http', async () => { throw new HttpError(409, 'Conflicto'); });
-    app.get('/unexpected', async () => { throw new Error('detalle interno'); });
+    app.get('/unexpected', async () => {
+      throw Object.assign(new Error('detalle privado de prueba'), { body: { titular: 'dato sintético' } });
+    });
     app.use(authErrorHandler);
     app.use(errorHandler);
-    vi.spyOn(console, 'error').mockImplementation(() => {});
+    const log = vi.spyOn(console, 'error').mockImplementation(() => {});
     const url = await serve(app);
     expect((await fetch(url + '/auth')).status).toBe(401);
     expect(await (await fetch(url + '/http')).json()).toEqual({ error: 'Conflicto' });
     const unexpected = await fetch(url + '/unexpected');
     expect(unexpected.status).toBe(500);
     expect(await unexpected.json()).toEqual({ error: 'Error interno del servidor' });
+    const requestId = unexpected.headers.get('X-Request-Id');
+    expect(requestId).toMatch(/^[a-f0-9-]{36}$/);
+    expect(log.mock.calls).toEqual([['Error inesperado en backend', { requestId }]]);
+  });
+
+  it('traduce la validación del lector JSON sin registrar el cuerpo de prueba', async () => {
+    const app = express();
+    app.use(express.json({ limit: '32b' }));
+    app.post('/validar', (_req, res) => { res.sendStatus(204); });
+    app.use(errorHandler);
+    const url = (await serve(app)) + '/validar';
+    const log = vi.spyOn(console, 'error').mockImplementation(() => {});
+    const request = (body: string, contentType = 'application/json') =>
+      fetch(url, { method: 'POST', headers: { 'Content-Type': contentType }, body });
+
+    expect((await request('{"dato":"válido"}')).status).toBe(204);
+    const malformed = await request('{"dato":');
+    expect(malformed.status).toBe(400);
+    expect(await malformed.json()).toEqual({ error: 'El cuerpo de la solicitud no es válido.' });
+    const oversized = await request(JSON.stringify({ dato: 'a'.repeat(35) }));
+    expect(oversized.status).toBe(413);
+    expect(await oversized.json()).toEqual({ error: 'El cuerpo de la solicitud supera el límite.' });
+    const otherEncoding = await request('{}', 'application/json; charset=iso-8859-1');
+    expect(otherEncoding.status).toBe(415);
+    expect(await otherEncoding.json()).toEqual({ error: 'La codificación de la solicitud no es compatible.' });
+    expect(log).not.toHaveBeenCalled();
   });
 });
 

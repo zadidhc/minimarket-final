@@ -1114,5 +1114,9 @@
   "Los productos aparecerán cuando un administrador los registre.": "Products will appear once an administrator adds them.",
   "Páginas de existencias": "Inventory pages",
   "No se encontraron productos para esta consulta.": "No products matched this search.",
-  "Filtros de existencias no válidos.": "Invalid inventory filters."
+  "Filtros de existencias no válidos.": "Invalid inventory filters.",
+  "Ruta no encontrada.": "Route not found.",
+  "El cuerpo de la solicitud no es válido.": "Invalid request body.",
+  "El cuerpo de la solicitud supera el límite.": "The request body exceeds the size limit.",
+  "La codificación de la solicitud no es compatible.": "Unsupported request encoding."
 }
