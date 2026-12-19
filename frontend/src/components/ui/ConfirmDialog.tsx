@@ -107,7 +107,7 @@ export function ConfirmDialog({
     >
       <div className="confirm-dialog-panel">
         <h2 id={titleId} className="confirm-dialog-title">
-          {t(title)}
+          {variant!=='default'&&<span aria-hidden="true" className={'confirm-dialog-symbol '+variant}><span className="material-symbols-outlined">warning</span></span>}<span>{t(title)}</span>
         </h2>
         <div id={messageId} className="confirm-dialog-message">
           {typeof message==='string'?t(message):message}

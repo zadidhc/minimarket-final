@@ -606,6 +606,7 @@
   "Ese usuario ya existe.": "That username already exists.",
   "No se puede retirar el último administrador activo del negocio.": "Cannot remove the business's last active administrator.",
   "No se puede desactivar el último administrador activo del negocio.": "Cannot deactivate the business's last active administrator.",
+  "No puedes desactivar tu propia cuenta. El negocio debe mantener al menos un administrador activo.": "You cannot deactivate your own account. The business must keep at least one active administrator.",
   "No puedes desactivar tu propia cuenta.": "You cannot deactivate your own account.",
   "No puedes quitar tu propio rol de administrador.": "You cannot remove your own administrator role.",
   "Usuario no encontrado.": "User not found.",
@@ -614,5 +615,7 @@
   "Ingresa de 1 a 60 caracteres.": "Enter 1 to 60 characters.",
   "Ingresa de 1 a 100 caracteres.": "Enter 1 to 100 characters.",
   "Datos de formulario inválidos.": "Invalid form data.",
-  "No se pudieron consultar las opciones de usuarios.": "Could not load user options."
+  "No se pudieron consultar las opciones de usuarios.": "Could not load user options.",
+  "Ver resultados": "View results",
+  "Filtros activos": "Active filters"
 }

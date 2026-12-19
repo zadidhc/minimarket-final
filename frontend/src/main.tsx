@@ -4,6 +4,7 @@ import Root from './Root';
 import './styles/artico.css';
 import './styles.css';
 import './styles/workspace.css';
+import './styles/minimo-artico-unified.css';
 
 createRoot(document.getElementById('root')!).render(
   <React.StrictMode>

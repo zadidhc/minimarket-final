@@ -28,7 +28,7 @@ export function navFor(role:string):NavItem[]{
   ];
   return [{path:'/precios',label:'Consulta de precios',icon:'search'}];
 }
-export const roleLabel=(role:string)=>role==='ADMINISTRADOR'?'Administrador':role==='ALMACENERO'?'Almacenero':'Cajero';
+export const roleLabel=(role:string)=>({ADMINISTRADOR:'Administrador',ALMACENERO:'Almacenero',CAJERO:'Cajero',SUPERVISOR:'Supervisor'}[role.toUpperCase()]||role);
 export function ArticoShell({user,path,navigate,onLogout,children,branchControl,business}:{
   user:SessionUser;path:string;navigate:(path:string)=>void;onLogout:()=>void;children:ReactNode;branchControl?:ReactNode;business?:{trade_name:string;logo_url:string|null}|null
 }){
@@ -44,7 +44,7 @@ export function ArticoShell({user,path,navigate,onLogout,children,branchControl,
   const closeMobile=()=>{setMobileOpen(false);requestAnimationFrame(()=>mobileToggle.current?.focus())};
   useEffect(()=>{
     const onKey=(event:KeyboardEvent)=>{if(event.key==='Escape'&&mobileOpen)closeMobile()};
-    const media=matchMedia('(max-width:767px)');const onResize=()=>{if(!media.matches)setMobileOpen(false)};
+    const media=matchMedia('(max-width:820px)');const onResize=()=>{if(!media.matches)setMobileOpen(false)};
     window.addEventListener('keydown',onKey);media.addEventListener('change',onResize);
     return()=>{window.removeEventListener('keydown',onKey);media.removeEventListener('change',onResize)};
   },[mobileOpen]);

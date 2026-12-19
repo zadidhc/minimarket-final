@@ -1,12 +1,12 @@
-# Minimarket Mini — CRUD de Productos
+# Minimarket Mini — Sistema Integral de Gestión
 
-Miniproducto de Investigación Formativa correspondiente a la **Unidad IV** del curso **Diseño Detallado de Software**. Implementa un CRUD completo de productos para un sistema de minimarket con una arquitectura de **monolito modular y arquitectura hexagonal**, y se ejecuta íntegramente con **Docker Compose**.
+Miniproducto de Investigación Formativa correspondiente a la **Unidad IV** del curso **Diseño Detallado de Software**. El avance funcional incluye catálogo, gestión de usuarios y recepción de mercadería para un sistema de minimarket con una arquitectura de **monolito modular y arquitectura hexagonal**, y se ejecuta íntegramente con **Docker Compose**.
 
 ---
 
 ## Descripción y alcance del miniproducto
 
-El sistema permite administrar el catálogo de productos del minimarket:
+El catálogo de productos permite:
 
 - Iniciar y cerrar sesión con un usuario registrado en la base de datos. Sin sesión no se puede consultar ni modificar el catálogo.
 
@@ -14,6 +14,40 @@ El sistema permite administrar el catálogo de productos del minimarket:
 - Registrar nuevos productos con generación automática y correlativa del código interno por prefijo de categoría (`ABA`, `BEB`, `LAC`, `SNK`, `LIM`), protegida frente a concurrencia.
 - Editar productos manteniendo su código interno aunque se cambie la categoría, y protegiendo el campo `Controlar vencimiento por lote` (`tracksExpiration`) cuando el producto ya tiene existencias o movimientos en la base de datos.
 - Desactivar y reactivar productos sin eliminar registros históricos. Antes de desactivar, la interfaz pide confirmación mediante un modal reutilizable (`ConfirmDialog`).
+
+Además, el avance incorpora gestión de usuarios por roles y sucursales, configuración de negocio, consulta de existencias y recepción de mercadería sin control de lote. Otras pantallas del sistema integral se mantienen en desarrollo o consulta.
+
+## Datos ficticios y pruebas reproducibles
+
+Los datos de demostración y los casos de prueba se versionan como código, no como respaldo de la base de datos.
+
+| Archivo | Qué prepara |
+|---|---|
+| [db/init/01-schema.sql](db/init/01-schema.sql) | Esquema y restricciones de integridad de PostgreSQL. |
+| [db/init/02-seed.sql](db/init/02-seed.sql) | Cinco categorías y diez productos ficticios de catálogo. |
+| [db/init/03-seed-dev.sql](db/init/03-seed-dev.sql) | Ubigeo mínimo, negocio y sucursal de demostración, roles y permisos, caja, series, proveedor y clientes ficticios. |
+| [backend/src/scripts-seed-dev.ts](backend/src/scripts-seed-dev.ts) | Crea las cuentas ficticias `admin`, `almacenero` y `cajero` si aún no existen; genera hashes scrypt. |
+| [backend/tests/](backend/tests/) | Casos automatizados de autenticación, catálogo, HTTP, usuarios, organización, gestión y abastecimiento. |
+
+### Ejecutar todas las pruebas en Windows
+
+Con Docker Desktop iniciado, desde la raíz del repositorio:
+
+```powershell
+powershell -NoProfile -ExecutionPolicy Bypass -File .\scripts\test-postgres.ps1
+```
+
+El [script de pruebas](scripts/test-postgres.ps1) levanta los servicios necesarios, crea una base independiente con nombre `minimarket_it_...`, aplica los tres scripts SQL, genera los usuarios ficticios y configura `RECEIPTS_IT_DATABASE_URL` únicamente para Vitest. Incluye las cuatro pruebas con PostgreSQL real: confirmación de entradas, modificación de borradores, reversión transaccional y confirmaciones concurrentes. Al terminar, elimina **solo la base temporal que creó**. Para conservar dicha base y los seeds se puede añadir `-KeepDatabase`; las pruebas limpian sus propias recepciones.
+
+**Resultado registrado el 18/12/2026:** 8 archivos de pruebas, 47 pruebas aprobadas, ninguna fallida u omitida, en la versión evaluada con gestión de usuarios. El total puede variar al incorporar nuevas pruebas. Sin `RECEIPTS_IT_DATABASE_URL`, las cuatro pruebas PostgreSQL se omiten intencionalmente.
+
+En una instalación local recién creada, PostgreSQL ejecuta automáticamente los scripts SQL. Se pueden crear las cuentas de demostración sin sobrescribir usuarios existentes con:
+
+```powershell
+docker compose exec backend npx tsx src/scripts-seed-dev.ts
+```
+
+Este último comando es solo para desarrollo. No se versionan `.env`, contraseñas reales, hashes de usuarios reales ni respaldos de bases de datos. El sistema bloquea la desactivación de la cuenta propia y conserva al menos un administrador activo por negocio (reglas validadas en el backend).
 
 ## Tecnologías empleadas
 
@@ -235,7 +269,7 @@ docker compose exec backend npx tsx src/scripts-create-admin.ts admin.tienda "Un
 
 **Modo memoria.** Con `PERSISTENCE=memory` no hay tabla `users`; el backend crea un usuario de demostración `admin` con la contraseña `admin12345`, o con `ADMIN_USERNAME` y `ADMIN_PASSWORD` si se definen. Úsalo solo para pruebas.
 
-**Alcance.** Solo inicio y cierre de sesión. No hay registro de usuarios desde la interfaz, recuperación de contraseña, control de permisos por rol ni límite de intentos fallidos.
+**Alcance.** Inicio y cierre de sesión, permisos por rol y gestión de cuentas administrativas. No se presenta la recuperación de contraseña ni el límite de intentos fallidos como funcionalidades implementadas.
 
 ## Comandos para pruebas y compilación
 
@@ -253,7 +287,7 @@ docker compose exec backend npm run build
 docker compose exec frontend npm run build
 ```
 
-El frontend no tiene pruebas automatizadas propias: `frontend/package.json` solo define los scripts `dev`, `build` y `preview`.
+El frontend incluye pruebas automatizadas de localización: `docker compose exec frontend npm run test:i18n`. Para ejecutar también las pruebas de integración del backend con PostgreSQL, usa el script de base temporal documentado arriba.
 
 ## Persistencia: PostgreSQL con Prisma frente a memoria
 
@@ -275,7 +309,7 @@ Gracias a la arquitectura hexagonal, los casos de uso (`CatalogService`) depende
 
 `compose.yaml` no define `PERSISTENCE`, por lo que **el backend en Docker Compose usa Prisma y PostgreSQL**. Para ejecutar el servidor en memoria habría que definir `PERSISTENCE=memory` en el entorno del servicio `backend`; esta configuración se encuentra disponible en `compose.memory.yaml` para pruebas reproducibles.
 
-**Pruebas y persistencia.** Las pruebas (`auth.test.ts`, `catalog.test.ts` y `http.test.ts`) crean directamente los repositorios en memoria (`MemoryCatalogRepository` y `MemoryUserRepository`), de modo que **no dependen de la variable `PERSISTENCE` ni de PostgreSQL**: ejecutar `docker compose exec -e PERSISTENCE=memory backend npm test` da el mismo resultado que `docker compose exec backend npm test`. Las pruebas automatizadas no cubren los adaptadores Prisma. Para revisar manualmente la conexión Prisma–PostgreSQL existe el script auxiliar `backend/src/scripts-prisma-read.ts`, que cuenta categorías y productos (con el seed inicial deberían ser 5 y 10):
+**Pruebas y persistencia.** Las pruebas de autenticación, catálogo y HTTP usan adaptadores de repositorio en memoria. Las cuatro pruebas de `procurement.postgres.test.ts` sí ejercitan las operaciones transaccionales sobre PostgreSQL mediante Prisma, cuando se define `RECEIPTS_IT_DATABASE_URL` para una base de pruebas. Para revisar manualmente la conexión Prisma–PostgreSQL existe el script auxiliar `backend/src/scripts-prisma-read.ts`, que cuenta categorías y productos (con el seed inicial deberían ser 5 y 10):
 
 ```bash
 docker compose exec backend npx tsx src/scripts-prisma-read.ts
@@ -318,8 +352,8 @@ Al regresar a Prisma, inicia sesión nuevamente si hace falta. Los productos de 
 
 ## Limitaciones y funcionalidades no implementadas
 
-- **Autenticación básica, sin control de roles:** hay inicio y cierre de sesión, pero no gestión de usuarios desde la interfaz, recuperación de contraseña, permisos por rol ni límite de intentos fallidos.
-- **Sin inventario inicial ni entrada de mercadería:** el registro de productos no solicita cantidades, costos ni fechas de vencimiento. Los lotes (`batches`), existencias (`inventories`), movimientos (`inventory_movements`), proveedores, caja, ventas y comprobantes forman parte del sistema integral y no se implementan aquí (ver el detalle en [docs/arquitectura/arquitectura-hexagonal-y-variabilidad.md](./docs/arquitectura/arquitectura-hexagonal-y-variabilidad.md)).
+- **Autenticación:** recuperación de contraseña y límite de intentos fallidos quedan pendientes.
+- **Alcance funcional parcial:** la recepción de mercadería sin control de lote y la consulta de existencias están implementadas; la recepción con lotes, las transferencias y los flujos completos de caja, ventas y comprobantes quedan fuera del alcance funcional comprobado de esta versión.
 
 ## Documentación complementaria
 

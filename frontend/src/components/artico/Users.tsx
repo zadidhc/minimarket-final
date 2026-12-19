@@ -2,9 +2,9 @@ import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
 import { authHeader, notifySessionExpired, type SessionUser } from '../../auth/session';
 import { t } from '../../i18n';
 import { ConfirmDialog } from '../ui/ConfirmDialog';
-import { ArticoButton, FieldHelp, StatusBadge, StatusSwitch } from './Controls';
+import { ArticoButton, FieldHelp, StatusSwitch, SearchField, StatusFilter, ResponsiveFilters } from './Controls';
 import { GridTable, readApi, Title } from './Management';
-import { Symbol } from './ArticoShell';
+import { Symbol, roleLabel } from './ArticoShell';
 import './users.css';
 
 type UserRow = Record<string, unknown> & {
@@ -98,10 +98,11 @@ function Label({ id, text, required, help }: { id: string; text: string; require
   </span>;
 }
 
-export function Users({ currentUser }: { currentUser: SessionUser }) {
+export function Users({ currentUser, branchId, onBranchChange }: { currentUser: SessionUser; branchId:string; onBranchChange:(id:string)=>void }) {
   const [rows, setRows] = useState<UserRow[]>([]);
   const [options, setOptions] = useState<Options>({ branches: [], roles: [] });
-  const [filters, setFilters] = useState<Filters>({ q: '', branchId: '', role: '', status: '' });
+  const [localFilters, setFilters] = useState<Filters>({ q: '', branchId: '', role: '', status: '' });
+  const filters={...localFilters,branchId};
   const [draft, setDraft] = useState<Draft | null>(null);
   const [touched, setTouched] = useState<Set<keyof Draft>>(() => new Set());
   const [submitted, setSubmitted] = useState(false);
@@ -251,10 +252,10 @@ export function Users({ currentUser }: { currentUser: SessionUser }) {
   }
 
   const columns = [
-    { key: 'username', label: 'Usuario' },
+    { key: 'username', label: 'Usuario', render: (row: Record<string,unknown>) => <span className="code-text">{String(row.username)}</span> },
     { key: 'name', label: 'Nombre', render: (row: Record<string, unknown>) => <strong>{String(row.name)} {String(row.lastName)}</strong> },
     { key: 'branch', label: 'Sucursal' },
-    { key: 'role', label: 'Rol', render: (row: Record<string, unknown>) => t(String(row.role)) },
+    { key: 'role', label: 'Rol', render: (row: Record<string, unknown>) => t(roleLabel(String(row.role))) },
     { key: 'status', label: 'Estado', render: (row: Record<string, unknown>) => {
       const user = row as UserRow;
       return <StatusSwitch value={user.status} label={t('Estado de ' + user.username)} disabled={user.id === currentUser.id} onToggle={() => setConfirm(user)} />;
@@ -272,20 +273,23 @@ export function Users({ currentUser }: { currentUser: SessionUser }) {
   return <section className="users-page">
     <Title title="Usuarios" text="Administra las cuentas, sucursales y roles del personal."
       action={<ArticoButton variant="primary" icon="person_add" disabled={loading || !options.branches.length || !options.roles.length} onClick={() => open()}>{t('Nuevo usuario')}</ArticoButton>} />
+    {rows.some(user => user.id === currentUser.id) && <p className="users-protection-note">
+      <Symbol name="info"/><span>{t('No puedes desactivar tu propia cuenta. El negocio debe mantener al menos un administrador activo.')}</span>
+    </p>}
     {notice && <div className="notice" role="status"><Symbol name="check_circle"/>{t(notice)}</div>}
     {(problem || optionsError) && <div className="alert" role="alert">{t(problem || optionsError)}{problem && !rows.length && <ArticoButton compact onClick={() => void load()}>{t('Reintentar')}</ArticoButton>}</div>}
-    <div className="users-filters">
-      <label>{t('Buscar usuario o nombre')}<input value={filters.q} onChange={event => setFilters({ ...filters, q: event.target.value })} placeholder={t('Usuario o nombre')}/></label>
-      <label>{t('Sucursal')}<select value={filters.branchId} onChange={event => setFilters({ ...filters, branchId: event.target.value })}><option value="">{t('Todas')}</option>{options.branches.map(branch => <option key={branch.id} value={branch.id}>{branch.name}</option>)}</select></label>
-      <label>{t('Rol')}<select value={filters.role} onChange={event => setFilters({ ...filters, role: event.target.value })}><option value="">{t('Todos')}</option>{options.roles.map(role => <option key={role.id} value={role.name}>{t(role.name)}</option>)}</select></label>
-      <label>{t('Estado')}<select value={filters.status} onChange={event => setFilters({ ...filters, status: event.target.value })}><option value="">{t('Todos')}</option><option value="ACTIVO">{t('Activo')}</option><option value="INACTIVO">{t('Inactivo')}</option></select></label>
-    </div>
+    <ResponsiveFilters className="artico-filters users-filters" active={Boolean(filters.q || filters.branchId || filters.role || filters.status)}>
+      <SearchField label="Buscar" value={filters.q} onChange={q=>setFilters({...filters,q})} placeholder="Usuario o nombre"/>
+      <label>{t('Sucursal')}<select value={filters.branchId} onChange={event => onBranchChange(event.target.value)}><option value="">{t('Todas')}</option>{options.branches.map(branch => <option key={branch.id} value={branch.id}>{branch.name}</option>)}</select></label>
+      <label>{t('Rol')}<select value={filters.role} onChange={event => setFilters({ ...filters, role: event.target.value })}><option value="">{t('Todos')}</option>{options.roles.map(role => <option key={role.id} value={role.name}>{t(roleLabel(role.name))}</option>)}</select></label>
+      <StatusFilter value={filters.status} onChange={status=>setFilters({...filters,status})} options={[["","Todos"],["ACTIVO","Activo"],["INACTIVO","Inactivo"]]}/>
+    </ResponsiveFilters>
     {loading ? <div className="loading-state" role="status">{t('Consultando usuarios…')}</div> : <>
       <div className="users-desktop-table"><GridTable rows={rows} cols={columns} empty="No hay usuarios que coincidan con los filtros."/></div>
       <ul className="users-mobile-list" aria-label={t('Usuarios')}>
         {rows.map(user => <li key={user.id} className="users-mobile-card">
-          <div className="users-mobile-head"><strong>{user.name} {user.lastName}</strong><StatusBadge value={user.status}/></div>
-          <p>@{user.username}</p><p>{user.branch} · {t(user.role)}</p>
+          <div className="users-mobile-head"><strong>{user.name} {user.lastName}</strong></div>
+          <p>@{user.username}</p><p>{user.branch} · {t(roleLabel(user.role))}</p>
           <small>{t('Registrado por')}: {user.createdBy || '—'}</small>
           <div className="users-mobile-actions"><StatusSwitch value={user.status} label={t('Estado de ' + user.username)} disabled={user.id === currentUser.id} onToggle={() => setConfirm(user)}/><ArticoButton compact icon="edit" onClick={() => open(user)}>{t('Editar')}</ArticoButton><ArticoButton compact variant={user.status === 'ACTIVO' ? 'danger' : 'secondary'} icon={user.status === 'ACTIVO' ? 'person_off' : 'person_check'} disabled={user.id === currentUser.id} onClick={() => setConfirm(user)}>{t(user.status === 'ACTIVO' ? 'Desactivar' : 'Activar')}</ArticoButton></div>
         </li>)}
@@ -342,7 +346,7 @@ export function Users({ currentUser }: { currentUser: SessionUser }) {
               <select id="user-role" value={draft.roleId} disabled={saving} aria-invalid={Boolean(fieldError('roleId'))}
                 aria-describedby={fieldError('roleId') ? 'user-role-error' : undefined}
                 onChange={event => update('roleId', event.target.value)} onBlur={() => markTouched('roleId')}>
-                <option value="">{t('Selecciona un rol')}</option>{options.roles.map(role => <option key={role.id} value={role.id}>{t(role.name)}</option>)}
+                <option value="">{t('Selecciona un rol')}</option>{options.roles.map(role => <option key={role.id} value={role.id}>{t(roleLabel(role.name))}</option>)}
               </select>
               {fieldError('roleId') && <small id="user-role-error" className="users-field-error">{t(fieldError('roleId')!)}</small>}
             </div>

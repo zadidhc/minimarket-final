@@ -1,7 +1,7 @@
 import {t,useLocale,formatCurrency,formatNumber,formatBusinessTimestamp} from '../../i18n';
 import {useEffect,useMemo,useState,type ReactNode} from 'react';
 import {authHeader,notifySessionExpired} from '../../auth/session';
-import {ArticoButton,StatusBadge,FieldHelp} from './Controls';
+import {ArticoButton,StatusBadge,FieldHelp, SearchField, ResponsiveFilters } from './Controls';
 import {Symbol} from './ArticoShell';
 import {ConfirmDialog} from '../ui/ConfirmDialog';
 import {Title,readApi} from './Management';
@@ -99,10 +99,10 @@ function EntryList({navigate,flash,clearFlash}:{navigate:(p:string,n?:string)=>v
   return <>
     <Title title="Entradas de mercadería" text="Historial de ingresos por compra, entradas pendientes y recepción confirmada." action={<ArticoButton variant="primary" icon="add" onClick={()=>navigate(ENTRIES_PATH+'/nueva')}>{t("Nueva entrada")}</ArticoButton>}/>
     <Notice text={flash} onClose={clearFlash}/>
-    <div className="artico-panel entry-filters">
-      <label className="entry-search"><span className="sr-only">{t("Buscar entrada")}</span><Symbol name="search"/><input value={query} onChange={e=>{setQuery(e.target.value);setPage(1)}} placeholder={t("Buscar por N.° entrada, proveedor o documento…")}/></label>
+    <ResponsiveFilters className="artico-filters entry-filters" active={Boolean(query||status)}>
+      <SearchField label="Buscar entrada" value={query} onChange={v=>{setQuery(v);setPage(1)}} placeholder="Buscar por N.° entrada, proveedor o documento…"/>
       <label><span className="sr-only">{t("Estado")}</span><select value={status} onChange={e=>{setStatus(e.target.value);setPage(1)}} aria-label={t("Filtrar por estado")}><option value="">{t("Estado: Todos")}</option><option value="PENDIENTE">{t("PENDIENTE")}</option><option value="RECIBIDA">{t("RECIBIDA")}</option><option value="ANULADA">{t("ANULADA")}</option></select></label>
-    </div>
+    </ResponsiveFilters>
     {error?<div className="alert" role="alert"><span>{t(error)}</span><ArticoButton onClick={()=>setRetry(v=>v+1)}>{t("Reintentar")}</ArticoButton></div>
     :loading?<div className="loading-state" role="status">{t("Consultando entradas…")}</div>
     :<div className="artico-table entry-table entry-cards"><table>

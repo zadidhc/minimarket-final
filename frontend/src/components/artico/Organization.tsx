@@ -1,7 +1,7 @@
 import {t,useLocale,localDateLocale} from '../../i18n';
 import {useEffect,useRef,useState,type FormEvent,type ReactNode} from 'react';
 import {authHeader,notifySessionExpired} from '../../auth/session';
-import {ArticoButton,StatusSwitch,FieldHelp} from './Controls';
+import {ArticoButton,StatusSwitch,FieldHelp,SearchField,StatusFilter,ResponsiveFilters} from './Controls';
 import {Symbol} from './ArticoShell';
 import {ConfirmDialog} from '../ui/ConfirmDialog';
 import {GridTable,Title,readApi} from './Management';
@@ -149,13 +149,13 @@ export function BranchesPage({onChanged}:{onChanged:()=>void}){
   return <>
     <Title title={t("Sucursales")} text={t("Administra establecimientos, ubigeo y estado operativo.")} action={<ArticoButton variant="primary" icon="add_business" disabled={loading||busy} onClick={()=>open(null)}>{t("Nueva sucursal")}</ArticoButton>}/>
     {notice&&<div className="notice" role="status"><Symbol name="check_circle"/>{t(notice)}</div>}{error&&<div className="alert" role="alert">{t(error)}{!rows.length&&<ArticoButton compact onClick={()=>setReload(x=>x+1)}>{t("Reintentar")}</ArticoButton>}</div>}
-    <div className="artico-filters org-branch-filters"><label>{t("Buscar")}<input placeholder={t("Código, nombre o ubigeo")} value={query} onChange={e=>setQuery(e.target.value)}/></label><div className="org-filter-group"><span>{t("Estado")}</span><div className="org-segment" aria-label={t("Filtrar por estado")}>{[['','Todos'],['ACTIVA','Activo'],['INACTIVA','Inactivo']].map(([v,l])=><button key={v} type="button" aria-pressed={status===v} className={status===v?'selected':''} onClick={()=>setStatus(v)}>{t(l)}</button>)}</div></div><span className="org-count">{filtered.length} {t("sucursales")}</span></div>
+    <ResponsiveFilters className="artico-filters org-branch-filters" active={!!(query||status)}><SearchField label="Buscar" placeholder="Código, nombre o ubigeo" value={query} onChange={setQuery}/><StatusFilter value={status} onChange={setStatus} options={[['','Todos'],['ACTIVA','Activo'],['INACTIVA','Inactivo']]}/><span className="org-count">{filtered.length} {t("sucursales")}</span></ResponsiveFilters>
     {loading?<div className="loading-state">{t("Consultando sucursales…")}</div>:<GridTable rows={filtered} cols={[
       {key:'code',label:'Código',render:r=><span className="code-text">{String(r.code)}</span>},
       {key:'name',label:'Nombre y ubigeo',render:r=><div className="org-branch-identity"><strong>{String(r.name)}</strong><small>{[r.department,r.province,r.district].filter(Boolean).join(' / ')||t('Sin ubigeo')}{r.ubigeo_code?' ('+String(r.ubigeo_code)+')':''}</small><small>{String(r.address)}</small></div>},
       {key:'establishment_code',label:'Estab. SUNAT'},
       {key:'status',label:'Estado',render:r=><StatusSwitch value={String(r.status)} label={'Estado de '+String(r.name)} disabled={busy} onToggle={()=>{const b=r as Branch;if(b.status==='ACTIVA')setConfirm(b);else void changeState(b)}}/>},
-      {key:'actions',label:'Acciones',render:r=><div className="org-row-actions"><ArticoButton compact icon="edit" onClick={()=>open(r as Branch)}>{t("Editar")}</ArticoButton></div>}
+      {key:'actions',label:'Acciones',render:r=><div className="org-row-actions"><ArticoButton compact icon="edit" onClick={()=>open(r as Branch)}>{t("Editar")}</ArticoButton><ArticoButton compact icon={r.status==='ACTIVA'?'archive':'restore_from_trash'} variant={r.status==='ACTIVA'?'danger':'secondary'} disabled={busy} onClick={()=>{const b=r as Branch;if(b.status==='ACTIVA')setConfirm(b);else void changeState(b)}}>{t(r.status==='ACTIVA'?'Desactivar':'Reactivar')}</ArticoButton></div>}
     ]}/>}
     <dialog ref={dialogRef} className="org-dialog" aria-labelledby="branch-title" onCancel={e=>{e.preventDefault();if(!busy)setDraft(null)}}>
     {draft&&<><header className="org-dialog-header"><div><h2 id="branch-title">{t(draft.id?'Editar sucursal':'Nueva sucursal')}</h2><p>{t("Configura el establecimiento, ubigeo y datos operativos.")}</p></div><button type="button" className="artico-icon-button" aria-label={t("Cerrar diálogo")} disabled={busy} onClick={()=>setDraft(null)}><Symbol name="close"/></button></header>

@@ -68,3 +68,39 @@ export function FieldHelp({title,children}:{title:string;children:ReactNode}){
     </span>}
   </span>;
 }
+
+/** Same labelled search in every list. Each module owns its search logic. */
+export function SearchField({label,placeholder,value,onChange,id}:{
+  label:string;placeholder:string;value:string;onChange:(value:string)=>void;id?:string
+}){
+  const generated=useId();const fieldId=id||generated;
+  return <div className="filter-group artico-search-field"><label htmlFor={fieldId}>{t(label)}</label>
+    <div className="artico-search-input"><Symbol name="search"/><input id={fieldId} type="search" value={value} placeholder={t(placeholder)} onChange={e=>onChange(e.target.value)}/></div>
+  </div>
+}
+
+/** The selection is explicit, including for keyboard and assistive technology. */
+export function StatusFilter({value,onChange,options}:{value:string;onChange:(value:string)=>void;options:readonly (readonly [string,string])[]}){
+  const id=useId();
+  return <div className="org-filter-group artico-status-filter"><span id={id}>{t('Estado')}</span><div className="org-segment" role="group" aria-labelledby={id}>
+    {options.map(([key,label])=><button key={key} type="button" className={value===key?'selected':''} aria-pressed={value===key} onClick={()=>onChange(key)}>{t(label)}</button>)}
+  </div></div>
+}
+
+/** At mobile/tablet size the same controlled filters move into a native bottom sheet. */
+export function ResponsiveFilters({children,className='artico-filters',label='Filtros',active=false}:{
+  children:ReactNode;className?:string;label?:string;active?:boolean
+}){
+  const [small,setSmall]=useState(()=>matchMedia('(max-width: 820px)').matches);
+  const [open,setOpen]=useState(false);const dialog=useRef<HTMLDialogElement>(null);const titleId=useId();
+  useEffect(()=>{const media=matchMedia('(max-width: 820px)');const update=()=>{setSmall(media.matches);setOpen(false)};media.addEventListener('change',update);return()=>media.removeEventListener('change',update)},[]);
+  useEffect(()=>{const d=dialog.current;if(!d)return;if(open&&small&&!d.open)d.showModal();else if(!open&&d.open){d.close()}},[open,small]);
+  if(!small)return <section className={className} aria-label={t(label)}>{children}</section>;
+  return <div className="artico-filter-mobile"><ArticoButton className="artico-filter-trigger" icon="tune" aria-haspopup="dialog" aria-expanded={open} onClick={()=>setOpen(true)}>{t(label)}{active&&<span className="artico-filter-active" aria-label={t('Filtros activos')}>•</span>}</ArticoButton>
+    <dialog ref={dialog} className="artico-filter-sheet" aria-labelledby={titleId} onCancel={e=>{e.preventDefault();setOpen(false)}} onClick={e=>{if(e.target===dialog.current)setOpen(false)}}>
+      <header><h2 id={titleId}>{t(label)}</h2><button type="button" className="artico-icon-button" aria-label={t('Cerrar diálogo')} onClick={()=>setOpen(false)}><Symbol name="close"/></button></header>
+      <div className={className}>{children}</div>
+      <footer><ArticoButton variant="primary" onClick={()=>setOpen(false)}>{t('Ver resultados')}</ArticoButton></footer>
+    </dialog>
+  </div>
+}
