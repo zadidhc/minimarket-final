@@ -219,4 +219,20 @@ describe.skipIf(!url)('PostgreSQL: transferencias entre sucursales',()=>{
     expect(await stock(to.branchId,productId)).toEqual({stock:'2.000',cost:'4.0000'});
     expect(confirmed.items[0]?.impact).toEqual({stockBefore:'1.000',stockAfter:'2.000',costBefore:'2.0000',costAfter:'4.0000'});
   });
+  it('serializa dos transferencias diferentes que compiten por las mismas existencias',async()=>{
+    const productId=await temporaryProduct('contencion',false);
+    const receiving=receipt();
+    const entry=await receiving.create(from,stockIn(productId,10,2.75));
+    await receiving.confirm(from,entry.id);
+    const transferA=await svc.save(from,draft([{productId,quantity:'7'}]));
+    const transferB=await svc.save(from,draft([{productId,quantity:'7'}]));
+    const results=await Promise.allSettled([transferA,transferB].map(x=>svc.action(from,x.id,'dispatch')));
+    expect(results.filter(x=>x.status==='fulfilled')).toHaveLength(1);
+    expect(results.find(x=>x.status==='rejected')).toMatchObject({reason:{code:'TRANSFER_INSUFFICIENT_STOCK',statusCode:409}});
+    expect(await stock(from.branchId,productId)).toEqual({stock:'3.000',cost:'2.7500'});
+    expect(await stock(to.branchId,productId)).toBeUndefined();
+    const [movesA,movesB]=await Promise.all([movements(transferA.id),movements(transferB.id)]);
+    expect([...movesA,...movesB]).toMatchObject([{branch:from.branchId,type:'SALIDA',quantity:'7.000',cost:'2.7500'}]);
+    expect((await Promise.all([transferA,transferB].map(x=>svc.detail(from,x.id)))).map(x=>x.status).sort()).toEqual(['EN_TRANSITO','PENDIENTE']);
+  });
 });
