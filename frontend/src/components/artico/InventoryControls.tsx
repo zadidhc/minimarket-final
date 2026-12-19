@@ -236,7 +236,7 @@ export function InventoryMovementPage({navigate}:{navigate:(path:string)=>void})
         {' '}{l.cost}: {formatCurrency(pending.plan.costAfter,4)}.
         <ul className="inventory-preview-list">{pending.plan.lines.map((row,index)=>{
           const lot=snapshot?.lots.find(x=>x.id===row.batchId);
-          return <li key={index}>{lot?.code??row.newBatch?.code??l.quantity}: {qtyFormat(row.before)} → {qtyFormat(row.after)}.</li>;
+          return <li key={index}>{lot?.code??row.newBatch?.code??l.quantity}. {l.before}: {qtyFormat(row.before)}. {l.after}: {qtyFormat(row.after)}.</li>;
         })}</ul></>}
       onConfirm={()=>void apply()} onCancel={()=>{if(!busy)setPending(null);}}/>
   </FormPage>;

@@ -6,6 +6,6 @@
 .inventory-control fieldset legend{padding-inline:.5rem;font-weight:600;overflow-wrap:anywhere}
 .inventory-more{margin-top:1rem}
 .inventory-alert-tags{display:flex;flex-wrap:wrap;gap:.25rem}
-.inventory-preview-list{padding-inline-start:1.3rem;max-block-size:35vh;overflow-y:auto;overflow-wrap:anywhere}
+.inventory-preview-list{padding-inline-start:1.3rem;overflow-wrap:anywhere}
 .inventory-block{display:block}
 @media(max-width:660px){.inventory-form-grid{grid-template-columns:minmax(0,1fr)}}
