@@ -8,7 +8,7 @@ import { t } from '../../i18n';
 import { OperationDialog } from '../ui/OperationDialog';
 import { ArticoButton, StatusSwitch, SearchField, StatusFilter, ResponsiveFilters } from './Controls';
 import { GridTable, readApi, Title } from './Management';
-import { Symbol, roleLabel } from './ArticoShell';
+import { roleLabel } from './ArticoShell';
 import './users.css';
 import {FormPage,FormField,FormActions} from '../ui/FormComponents';
 import {crudRoute,createPath} from '../ui/formPolicy';
