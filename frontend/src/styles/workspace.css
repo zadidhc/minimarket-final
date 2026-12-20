@@ -43,6 +43,11 @@ button:focus-visible,input:focus-visible,select:focus-visible,a:focus-visible,te
 .sidebar-collapsed .artico-nav button{justify-content:center;padding:10px}
 .sidebar-collapsed .artico-logo{justify-content:center;padding-left:0;padding-right:0}
 .sidebar-collapsed .artico-account{justify-content:center}
+/* Narrow docked sidebars must wrap long translated module names. */
+@media(min-width:821px) and (max-width:1200px){
+  .artico-nav>button{min-inline-size:0}
+  .artico-nav button .artico-nav-text{white-space:normal}
+}
 /* Keep common laptop viewports free of a scrollbar without reducing mobile tap targets. */
 @media(min-width:821px) and (max-height:900px){
   .artico-sidebar .artico-logo{padding-block-end:10px}
