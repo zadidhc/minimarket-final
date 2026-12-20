@@ -121,7 +121,7 @@ button:focus-visible,input:focus-visible,select:focus-visible,a:focus-visible,te
 /* Login, using the same header and centered card as the user-provided prototype. */
 .artico-login-layout{min-height:100vh;display:flex;flex-direction:column;background:var(--bg)}
 .artico-login-header{display:flex;justify-content:space-between;align-items:center;gap:12px;background:#fff;border-bottom:1px solid var(--line);padding:16px 32px}
-.artico-login-logo small{color:var(--muted)}.artico-login-logo .artico-logo-icon{background:#0f172a}
+.artico-login-logo small{color:var(--muted)}.artico-login-logo .artico-logo-icon{background:#0f172a;color:var(--artico-accent)}
 .artico-login-layout .login-page{min-height:0;flex:1;padding:40px 16px;background:none}
 .artico-login-layout .login-card{width:min(448px,100%);padding:30px 32px;border:1px solid var(--line);border-radius:12px;box-shadow:0 2px 5px #0f172a11;gap:18px}
 .artico-login-layout .login-brand{justify-content:center;margin:0}
